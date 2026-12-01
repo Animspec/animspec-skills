@@ -1,0 +1,11 @@
+{
+  "name": "animspec-music-video",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agent Skill: long- and short-form music videos with animspec",
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node --test --test-timeout=300000" },
+  "dependencies": { "@napi-rs/canvas": "1.0.11", "animspec": "0.12.0" }
+}

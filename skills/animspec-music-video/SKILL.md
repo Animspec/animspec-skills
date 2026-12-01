@@ -1,0 +1,174 @@
+---
+name: animspec-music-video
+description: Plan and render music videos with animspec, long form (16:9, a whole song) and short form (9:16, a section), synced to the song's beats, sections and lyrics. Use when someone wants a music video, lyric video, visualiser, or a vertical short, reel or TikTok cut from a song. Covers local audio analysis or Suno timing, an attention map built on graded psychological evidence (anticipation and payoff, beat-aligned cuts, related change, one focus, a strong ending), section specs, rendering with the song, a contact sheet and a mandatory flash-safety check. Draws motion graphics and characters; it does not generate photographic footage or music.
+license: Apache-2.0
+compatibility: Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux. The Suno connector is optional.
+metadata:
+  author: tosin2013
+  version: "0.1"
+  animspec: "0.12.0"
+---
+
+# animspec music video
+
+Turn a song into a full 16:9 video and a recomposed 9:16 short. The aim is a
+video people choose to keep watching and remember, not one that tricks them
+into staying. Paths below are relative to this skill's folder.
+
+## Workflow
+
+### 0. Inventory
+
+```bash
+node --version; ffmpeg -version | head -1; ffprobe -version | head -1
+npm install animspec@0.12.0 @napi-rs/canvas@1.0.11   # once, in the folder that holds this skill
+```
+
+Record whether you can view images. Ask whether the user has the right to use
+the song, if they haven't said. Work in a project folder that is not the skill.
+
+### 1. Timing
+
+```bash
+node scripts/analyze.mjs song.wav timing.json            # any audio file
+node scripts/analyze.mjs song.wav timing.json --bpm 174  # tempo known
+```
+
+For a song in the user's Suno library, use
+[references/suno.md](references/suno.md) instead: it adds bars, section names and
+word timings. **Show the user the tempo, the sections and every warning**, and
+correct `timing.json` by hand where they disagree
+([references/timing-file.md](references/timing-file.md)). Then:
+
+```bash
+node scripts/track.mjs song.wav timing.json track.asft   # 30 fps
+```
+
+Frame of a time: `Math.round(seconds * 30)`. Take every edge and cut from that, never
+from a counted grid: 60-frame bars drift a frame from the real beats. Edit the timing first; rerun
+`track.mjs` after any change. If bars are unknown and the user can't say, count 4 beats
+from each section start and **report that as an assumption**.
+
+### 2. Creative direction: a conversation, before anything is rendered
+
+Follow [references/creative-direction.md](references/creative-direction.md). In short:
+
+1. Read the lyrics and find the song's turn. Ask what the user wants, and what they **don't**.
+2. Propose **three directions that differ in kind**, at most one built on figures, and draw stills:
+   `node scripts/look.mjs looks.json looks.png`. Look at the sheet before showing it.
+3. Recommend one, name its weaknesses, and **stop until the user answers**.
+4. Write `direction.md`, quoting the answer. A final render is refused without it.
+
+### 3. Attention map, before any spec
+
+Read [references/attention.md](references/attention.md). Fill one row per section:
+
+| Section (frames) | Viewer expects | Payoff or change | Scene and motif | Cuts | The one thing that moves |
+|---|---|---|---|---|---|
+
+Show it to the user and get a yes. This is the cheapest point to change the video.
+
+### 4. Specs
+
+One spec file per section. Every spec is a `sequence`, and its clips tile the
+section's frames exactly: no gaps, no overlaps, at most 64 clips. `from` and `to`
+are **absolute song frames**; animation inside a clip, `startFrame` and camera frames
+start from the clip's first frame. The renderer refuses anything else. Binds, camera,
+transitions, colour and the known traps are in
+[references/spec-grammar.md](references/spec-grammar.md): read it before the first spec.
+
+Select primitives and read their params first. `contrib` types such as
+`type-reveal` and `line-chart` appear only when named:
+
+```bash
+node scripts/primitives.mjs                                # every primitive and kit
+node scripts/primitives.mjs retro stickman type-reveal     # a kit plus named types, with all params
+node scripts/primitives.mjs check 01-intro.json -- retro stickman type-reveal   # before rendering
+```
+
+`extended` types come only with their kit. `check` reports anything outside the
+selection and every value the validator would silently change. An example, using
+`retro` (which supplies `gridhorizon`) plus three named types:
+
+Selection: `selectDetailed("retro", 0.3, 0, ["dots", "stickman", "chapter-card"])`
+
+```json
+{ "background": "black", "accent": "#ff2d2d", "sequence": [
+  { "from": 0, "to": 120, "layers": [
+    { "type": "dots", "count": 60 },
+    { "type": "chapter-card", "title": "NIGHT DRIVE" } ] },
+  { "from": 120, "to": 240, "transition": { "type": "fade", "frames": 15 }, "layers": [
+    { "type": "gridhorizon" },
+    { "type": "stickman", "action": "walk", "drive": "none", "colour": "accent",
+      "bind": { "scale": { "from": "beat", "out": [0.42, 0.5] } } } ] }
+] }
+```
+
+- **Beat sync is `bind` with `from: "beat"`.** stickman's `drive: "beat"` follows
+  loudness, and its walk and dance cycles are not beat-locked. Give every busy scene one
+  bound motion big enough to see.
+- The track also gives `amplitude`, `energy` and `band:0` (low) to `band:63` (high).
+- Lyrics are in the frame's label: add a `caption` layer to show them.
+- **You can draw your own pixels**, frame by frame, when no primitive is the thing you want: a creature, an
+  object, lettering, anything. Read [references/pixel-art.md](references/pixel-art.md).
+- Keep one `background`, `profile` and accent across all specs.
+- The first clip of a spec can't transition in, so section joins are hard cuts.
+
+### 5. Project file and draft
+
+```json project
+{ "song": "song.wav", "timing": "timing.json", "track": "track.asft",
+  "width": 1920, "height": 1080, "seed": 7, "creative": true, "direction": "direction.md",
+  "segments": [ { "spec": "01-intro.json", "from": 0, "to": 240 },
+                { "spec": "02-verse.json", "from": 240, "to": 720 } ] }
+```
+
+```bash
+node scripts/render.mjs long.json long-draft.mp4 --draft
+node scripts/contact-sheet.mjs long-draft.mp4 sheet.png 0.5,4,8.1,23.9,32.1,63
+```
+
+A draft is drawn at full size, so text is true, and encoded small. **Drafts are flash
+checked too**: on failure only `long-draft.unchecked.mp4` exists, and you may look at that one.
+Pick sheet times just after each section starts, at the payoff and at the end.
+**Look at the sheet**: is the subject clear, is text inside the frame, does the
+payoff look different from what came before? Fix and repeat. If you can't view
+images, say the video is visually unverified and give the sheet to the user. A sheet can't
+show motion or sync: ask the user to watch the draft.
+
+### 6. Final long form
+
+```bash
+node scripts/render.mjs long.json long.mp4
+```
+
+The renderer screens every frame for flashes. On failure it exits 3, leaves only
+`long.unchecked.mp4`, and lists the moments. Slow or soften them and rerender.
+**Never deliver or rename an unchecked file, and never edit the checker to pass.**
+Pacing for long form: [references/long-form.md](references/long-form.md).
+
+### 7. Short form
+
+Follow [references/short-form.md](references/short-form.md): choose a section,
+then **recompose** it at 1080 × 1920 with new specs and a new opening. Reuse the
+same `timing.json` and `track.asft`; the project's frames are the section's
+absolute frames, and the renderer cuts the audio to match. Never crop or
+letterbox the long version.
+
+### 8. Deliver
+
+Give the user both files, each `.manifest.json`, and: the direction, how the
+attention map was followed, the timing warnings, the flash result in its exact
+terms ("passed a WCAG 2.2 screening", not "safe"), assumptions and substitutions. Say whether
+you viewed a sheet made **after the last render**, naming the manifest's `videoSha256`. Never edit a
+manifest.
+
+## Rules
+
+1. Timing comes from the file. Never guess a beat, a section name or a lyric.
+2. One idea, one motif, one accent, one thing moving. No video before the user has answered on the direction.
+3. Validate, stay in your selection, render with the scripts.
+4. The flash check is never skipped, weakened or worked around.
+5. No deceptive or hidden technique ([references/safety.md](references/safety.md)).
+6. Report evidence at its grade. Never promise views, retention or virality.
+7. If animspec can't draw it, substitute and say so.

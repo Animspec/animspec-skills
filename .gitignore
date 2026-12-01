@@ -1,0 +1,7 @@
+node_modules/
+out/
+*.mp4
+*.wav
+*.asft
+*.ndjson
+.DS_Store
