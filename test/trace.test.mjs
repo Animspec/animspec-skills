@@ -45,3 +45,16 @@ test("autorig: bones come from the shape itself; more levels mean more joints; p
   const an = await analyze(src); assert.equal(an.mode.use, "trace", JSON.stringify(an.mode)); assert.ok(an.fidelity.retention >= 0.6); assert.ok(an.figure && an.figure.limbs.length >= 4);
   assert.ok(Math.hypot(moved[1] - 300, moved[2] - 80) > 5, "the tip moves"); assert.ok(Math.hypot(moved[4] - 300, moved[5] - 300) < 8, "the centre stays (near the root)");
 });
+
+import { newStory, promptFor, fixesFrom } from "../packages/kit/src/story.mjs";
+test("story: one character bible across scene prompts; refusals refine the prompt; existing characters are refused", () => {
+  const s = newStory({ idea: "A fox knight guards a lighthouse", character: "a small red fox knight with a long green scarf", scenes: ["standing guard", "waving at a ship"], style: "flat" });
+  assert.deepEqual(s.scenes.map((x) => x.status), ["needs picture", "needs picture"]);
+  const p1 = promptFor(s, 1), p2 = promptFor(s, 2);
+  for (const p of [p1, p2]) { assert.match(p, /long green scarf/); assert.match(p, /bold, clean, dark outlines/); assert.match(p, /not in the style of any named artist/); }
+  assert.doesNotMatch(p1, /exactly the same as in the earlier pictures/); assert.match(p2, /exactly the same as in the earlier pictures/);
+  s.scenes[0].tries.push({ fixes: fixesFrom({ fidelity: { retention: 0.3 }, figure: null, flashRisk: true }) });
+  assert.match(promptFor(s, 1), /from the last attempt: use only flat colours.*plain, empty, light background.*no glow/);
+  assert.throws(() => newStory({ idea: "Pikachu at the beach", character: "x", scenes: ["y"] }), /existing character/);
+  assert.throws(() => newStory({ idea: "x", character: "y", scenes: [] }), /at least one/);
+});
