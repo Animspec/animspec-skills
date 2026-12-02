@@ -87,3 +87,24 @@ row per loop (feet), the seam, strays and duplicates: read its output, then the 
 - **light score**: the summed brightness difference left-minus-right (and top-minus-bottom on idle). Only its sign matters: above 0
   is lit from the upper left; it has no scale to aim for.
 - **edge**: names the drawing and the side (`drawing 2: top`) that touches the canvas, so you know what to move.
+
+## Long loops: a scene that plays for minutes
+
+For a lofi or ambient piece, render one short loop and repeat it; never render three minutes of frames.
+
+1. **Pick a loop length** in whole bars (100 BPM, 12 bars = 48 beats = 28.8 s = 864 frames at 30 fps).
+2. **Every motion repeats a whole number of times in it.** Use `cyc(f, times, N)` and `wave(f, times, N, phase)` from
+   `loop.mjs`; `loopSafe(period, N)` turns "about every 100 frames" into a whole count (9 in 864). A blink, a window that
+   lights, rain speed, a steam puff: each needs its own whole count. Random values must come from a seeded hash of the
+   element, not of the frame, or the last frame can't match the first.
+3. **Render the loop** with `scene.mjs`, then `node loop.mjs seam video loop.mp4`. It compares the jump from the last frame
+   to the first with the loop's usual frame-to-frame change and fails over 2.5x; fix the motion it points to (usually a
+   count that isn't whole).
+4. **Cut the music to the same bars**: `node loop.mjs cut song.mp3 loop.wav --bpm 100 --bars 12 --timing timing.json`
+   picks the whole-bar section whose end flows best back into its start and crossfades the seam (20 ms). Then
+   `audio.mjs finish loop.wav loop-final.wav --tp -1.5` and `loop.mjs seam audio loop-final.wav --bpm 100`. The sound check
+   catches clicks, level jumps and cuts off the bar grid; whether the phrase *feels* finished is for your ears.
+5. **Extend**: `node loop.mjs extend loop.mp4 long.mp4 --to 3m --audio loop-final.wav` repeats the picture without
+   re-encoding it, lays the sound loop under it, fades only the file's own start and end, runs the flash check and
+   measures loudness (`loudness.ok`).
+
