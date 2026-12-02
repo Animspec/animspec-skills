@@ -28,7 +28,7 @@ test("animation: keys ease, controls carry between keys, overlap lags, and a loo
   const { sample, timing } = await import("../packages/kit/src/animate.mjs"), mv = { beats: 2, overlap: { arm: 0.5 }, keys: [{ at: 0, c: { y: 0, arm: 0 } }, { at: 1, c: { y: 10, arm: 10 } }] }, d = { y: 0, arm: 0, z: 5 };
   assert.equal(sample(mv, d, 0).y, 0); assert.equal(sample(mv, d, 1).y, 10); assert.equal(sample(mv, d, 0.5).y, 5); assert.ok(sample(mv, d, 0.25).y < 2.5, "eased: slow out");
   assert.equal(sample(mv, d, 1.5).y, 5, "wraps back toward the first key"); assert.equal(sample(mv, d, 1).arm, 5, "overlap: the arm is half a beat behind"); assert.equal(sample(mv, d, 0.7).z, 5);
-  assert.deepEqual(timing(mv, 60, 12), { n: 24, fps: 12, secs: 2 });
+  assert.deepEqual(timing(mv, 60, 12), { n: 24, fps: 12, secs: 2, beatFrames: [0, 12] });
 });
 test("pen groups transform their drawing; visemes follow the words", async () => {
   const { Pen, matrixOf, apply } = await import("../packages/kit/src/pen.mjs"), m = matrixOf({ origin: [10, 10], scale: [2, 0.5], translate: [5, 0] });
@@ -54,3 +54,41 @@ test("in animspec: a part lands centred where asked, at the height asked, and a 
   const b = box(draw({})); assert.ok(b.y1 - b.y0 <= 0.8 * 360 && b.y1 - b.y0 > 0.4 * 360, `height ${b.y1 - b.y0}`); assert.ok(Math.abs((b.y0 + b.y1) / 2 - 180) < 40, "centred on y"); assert.ok(Math.abs((b.x0 + b.x1) / 2 - 192) < 40, "centred on x");
   const f = box(draw({ flip: true })); assert.ok(Math.abs((b.x0 + b.x1) / 2 - (f.x0 + f.x1) / 2) < 20, "flip stays in place");
 });
+
+test("rig timing: every whole beat lands on a drawing (4 beats at 100 BPM: 28 drawings, beats on 0, 7, 14, 21)", async () => {
+  const { timing } = await import("../packages/kit/src/animate.mjs"), t = timing({ beats: 4, keys: [] }, 100, 12);
+  assert.equal(t.n, 28); assert.deepEqual(t.beatFrames, [0, 7, 14, 21]); assert.ok(Math.abs(t.n / t.fps - 2.4) < 1e-9, "still lasts exactly its beats");
+  for (const bpm of [60, 71, 100, 128, 174]) for (const beats of [1, 2, 3, 4]) { const u = timing({ beats, keys: [] }, bpm, 12); assert.equal(u.beatFrames.length, beats, `${beats} beats at ${bpm}`); }
+});
+
+test("rig angles: listed angle controls take the short way round; unlisted long jumps are reported", async () => {
+  const { sample, angleJumps } = await import("../packages/kit/src/animate.mjs"), mv = { beats: 2, linear: ["armL"], keys: [{ at: 0, c: { armL: -165 } }, { at: 1, c: { armL: 120 } }] };
+  const mid = sample(mv, { armL: 0 }, 0.5, { angles: ["armL"] }).armL, plain = sample(mv, { armL: 0 }, 0.5).armL;
+  assert.ok(Math.abs((((mid % 360) + 360) % 360) - 157.5) < 1e-6, `short way: ${mid}`); assert.ok(Math.abs(plain - -22.5) < 1e-6, "unlisted: plain numbers, through 0");
+  const j = angleJumps({ ring: mv }); assert.equal(j.length, 2); assert.deepEqual([j[0].control, j[0].from, j[0].to], ["armL", -165, 120]); assert.equal(angleJumps({ ring: mv }, ["armL"]).length, 0);
+});
+
+test("character check: the era examples pass their own rules; a hose drawing with tapered lines and hue is flagged", async () => {
+  const { checkDrawing } = await import("../packages/kit/src/character.mjs");
+  for (const n of ["whistle", "fenwick", "dot", "pip"]) { const r = await checkDrawing(path.join(EX, `${n}.mjs`), { bpm: 100 }); assert.deepEqual(r.problems, [], n); assert.deepEqual(r.warnings.filter((w) => !w.startsWith("pass --bpm")), [], `${n}: ${r.warnings.join("; ")}`); assert.ok(r.look.length); }
+  const bad = path.join(tmp, "badhose.mjs"); fs.writeFileSync(bad, `export const meta = { name: "Bad", era: "hose", recipe: { sparkle: 1 } };
+export function draw(p) { p.fill("M 400 400 L 600 400 L 600 600 Z", "#e03030"); p.stroke("M 400 400 L 600 600", 6, { taper: [0.2, 0.2], wobble: 0.5 }); p.fill("M 0 0 L 9 0 L 9 9 Z", "#000000", null, { shade: true }); }`);
+  const r = await checkDrawing(bad); assert.ok(r.problems.some((x) => /recipe.sparkle/.test(x)));
+  for (const rule of ["Line (no taper", "Colour (no hue)", "Shading (none)"]) assert.ok(r.warnings.some((w) => w.startsWith(rule)), `${rule}: ${r.warnings.join("; ")}`);
+});
+
+test("pen highlights: cel drops light fills unless recipe.highlights keeps them; shadows stay hard", async () => {
+  const { Pen } = await import("../packages/kit/src/pen.mjs"), px = (recipe) => { const p = new Pen(100, 100); p.fill("M 20 20 L 80 20 L 80 80 L 20 80 Z", "#ff0000", null, { light: true }); return [...p.render({ recipe: { grain: false, paper: "#000000", ...recipe } }).getContext("2d").getImageData(50, 50, 1, 1).data.slice(0, 3)]; };
+  assert.deepEqual(px({ shading: "cel" }), [0, 0, 0]); assert.deepEqual(px({ shading: "cel", highlights: "hard" }), [255, 0, 0]);
+});
+
+test("character preview: the draw-on then a move over the set, a flash-checked MP4; the sheet sits on a light checkerboard", async () => {
+  const { previewCharacter } = await import("../packages/kit/src/character.mjs"), { modelSheet } = await import("../packages/kit/src/pack.mjs"), dir = path.join(tmp, "prev");
+  await drawCharacter(path.join(EX, "whistle.mjs"), dir, { size: 192, bpm: 100 });
+  const r = await previewCharacter(path.join(EX, "whistle.mjs"), dir, path.join(tmp, "prev.mp4"), { move: "hop", seconds: 1.2 });
+  assert.equal(r.pass, true); assert.equal(r.part, "whist-hop"); assert.ok(fs.existsSync(path.join(tmp, "prev.mp4"))); assert.equal(r.frames, Math.round((8 / 4 + 1.2) * 30));
+  await assert.rejects(previewCharacter(path.join(EX, "whistle.mjs"), dir, path.join(tmp, "x.mp4"), { move: "moonwalk" }), /no part whist-moonwalk/);
+  await modelSheet(readPack(dir), path.join(tmp, "sheet.png")); const img = await loadImage(path.join(tmp, "sheet.png")), c = createCanvas(img.width, img.height), g = c.getContext("2d"); g.drawImage(img, 0, 0);
+  assert.deepEqual([...g.getImageData(2, 2, 1, 1).data.slice(0, 3)], [0xf2, 0xef, 0xe8], "a light ground");
+});
+

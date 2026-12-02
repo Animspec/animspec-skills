@@ -57,7 +57,9 @@ export class Pen {
       // an ink fill (a solid black shape in line art, a traced ink line) is revealed with the strokes, in order, and shows in both phases
       if (o.kind === "fill" && o.ink) { const part = shown - k; k++; if (part <= 0) return; g.save(); for (const cl of [o.clip ?? []].flat()) { g.beginPath(); for (const s3 of flattenM(cl, o.m)) { g.moveTo(...s3.pts[0]); for (const q of s3.pts.slice(1)) g.lineTo(...q); g.closePath(); } g.clip(); } g.fillStyle = o.color; g.beginPath(); for (const s2 of flattenM(o.d, o.m)) { g.moveTo(...s2.pts[0]); for (const q of s2.pts.slice(1)) g.lineTo(...q); g.closePath(); } g.fill("evenodd"); g.restore(); return; }
       if (o.kind === "fill") { if (!fills && o.detail) return; g.save(); for (const cl of [o.clip ?? []].flat()) { g.beginPath(); for (const s of flattenM(cl, o.m)) { g.moveTo(...s.pts[0]); for (const q of s.pts.slice(1)) g.lineTo(...q); g.closePath(); } g.clip(); }
-        if (fills && (o.shade || o.light) && this.recipe.shading === "airbrush") g.filter = `blur(${this.recipe.soft}px)`; if (o.light && this.recipe.shading === "cel") { g.restore(); return; }
+        // shading sets the defaults; shadows ("hard"|"soft") and highlights ("drop"|"hard"|"soft") override each on its own
+        const air = this.recipe.shading === "airbrush", sh = this.recipe.shadows ?? (air ? "soft" : "hard"), hl = this.recipe.highlights ?? (air ? "soft" : "drop");
+        if (o.light && hl === "drop") { g.restore(); return; } if (fills && ((o.shade && sh === "soft") || (o.light && hl === "soft"))) g.filter = `blur(${this.recipe.soft}px)`;
         g.fillStyle = fills ? o.color : paper; if (!fills && clear) g.globalCompositeOperation = "destination-out"; g.beginPath(); for (const s of flattenM(o.d, o.m)) { g.moveTo(...s.pts[0]); for (const q of s.pts.slice(1)) g.lineTo(...q); g.closePath(); } g.fill("evenodd"); g.restore(); return; }
       const part = Math.max(0, Math.min(1, shown - k)); k++; if (part <= 0) return; for (const s of flattenM(o.d, o.m)) this.#brush(g, s, o, part, idx); });
     return c;
@@ -80,6 +82,19 @@ export const shift = (d, dx, dy) => d.replace(/(-?\d*\.?\d+)\s+(-?\d*\.?\d+)/g, 
 /** An ellipse as a path string. */
 export const oval = (cx, cy, rx, ry) => `M ${cx} ${cy - ry} C ${cx + rx * 1.33} ${cy - ry} ${cx + rx * 1.33} ${cy + ry} ${cx} ${cy + ry} C ${cx - rx * 1.33} ${cy + ry} ${cx - rx * 1.33} ${cy - ry} ${cx} ${cy - ry} Z`;
 /** The era render recipes. A drawing names its era and may override any field. paper: null renders a transparent cutout. */
+/** Every field a drawing's meta.recipe may override, with what it does (the era sets the defaults: ERAS). */
+export const RECIPE_FIELDS = {
+  paper: "page colour (hex); null for a transparent page",
+  ink: "line colour (hex)",
+  grain: "paper grain speckle (true/false)",
+  wobble: "how much lines shake (0 = none; multiplies each stroke's own wobble)",
+  shading: '"cel" (hard shadows, highlights dropped) or "airbrush" (soft shadows and highlights): sets the two below',
+  shadows: '"hard" or "soft": how shade: true fills are drawn (default from shading)',
+  highlights: '"drop", "hard" or "soft": how light: true fills are drawn (default from shading)',
+  soft: "blur radius in pixels for soft shadows and highlights (default 14)",
+  outer: "outline weight multiplier", inner: "inner line weight multiplier",
+  vignette: "darkened page corners, 0..1",
+};
 export const ERAS = {
   hose: { paper: "#efe2c4", grain: true, wobble: 0, shading: "cel", outer: 1, inner: 1, ink: "#1a1410", vignette: 0.55 },
   midcentury: { paper: "#efe6d2", grain: true, wobble: 1.4, shading: "cel", outer: 1, inner: 1, ink: "#2a2420" },
