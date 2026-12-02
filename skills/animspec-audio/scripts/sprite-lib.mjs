@@ -278,12 +278,26 @@ export async function feetFraction(pack, id) {
   for (let y = p.cellHeight - 1; y >= 0; y--) for (let x = 0; x < p.cellWidth; x++) if (d[(y * p.cellWidth + x) * 4 + 3] > 16) return (y + 1) / p.cellHeight;
   return 1;
 }
+/** Where a part's drawing starts and ends vertically in cell 0, as fractions of the cell height: { top, feet }. */
+export async function boundsOf(pack, id) {
+  const p = pack.parts[id], img = await loadImage(path.join(pack.dir, p.file)), c = createCanvas(p.cellWidth, p.cellHeight), g = c.getContext("2d");
+  g.drawImage(img, 0, 0, p.cellWidth, p.cellHeight, 0, 0, p.cellWidth, p.cellHeight);
+  const d = g.getImageData(0, 0, p.cellWidth, p.cellHeight).data, row = (y) => { for (let x = 0; x < p.cellWidth; x++) if (d[(y * p.cellWidth + x) * 4 + 3] > 16) return true; return false; };
+  let top = 0, feet = p.cellHeight; while (top < p.cellHeight - 1 && !row(top)) top++; while (feet > top + 1 && !row(feet - 1)) feet--;
+  return { top: top / p.cellHeight, feet: feet / p.cellHeight };
+}
 /** An image layer for ANY pack part (sprite or vector) standing on a ground line, so two styles share one floor.
  *  ground: the floor as a fraction of the frame height. height: the part's cell height as a fraction of the frame height
- *  (for a sprite prefer placeSprite, which picks a whole-pixel scale). Feet are found from the pixels, not guessed. */
-export async function placeOnGround(pack, id, { x = 0.5, ground = 0.88, height = 0.4, dims = { width: 1920, height: 1080 }, play = true, ...rest } = {}) {
-  const p = pack.parts[id], feet = await feetFraction(pack, id), ay = p.anchor[1], hCell = height;   // partLayer puts the anchor at y
-  return partLayer(pack, id, { x, y: ground - (feet - ay) * hCell, height, play, dims, ...rest });
+ *  (for a sprite prefer placeSprite, which picks a whole-pixel scale). Feet are found from the pixels, not guessed.
+ *  Pass drawn (instead of height) to size by the drawing itself. */
+export async function placeOnGround(pack, id, opts = {}) { return groundLayer(pack, id, await boundsOf(pack, id), opts); }
+/** placeOnGround with the part's bounds already measured (boundsOf), for building many clips without decoding images. */
+export function groundLayer(pack, id, b, { x = 0.5, ground = 0.88, height = 0.4, drawn, flip, dims = { width: 1920, height: 1080 }, play = true, ...rest } = {}) {
+  // drawn: the DRAWING's height (top of the head to the feet) as a fraction of the frame, so characters whose cells are padded
+  // differently come out the same size. flip "y"/"xy": upside down, its head on the floor.
+  const p = pack.parts[id], ay = p.anchor[1], hCell = drawn ? drawn / Math.max(0.05, b.feet - b.top) : height;
+  const low = flip === "y" || flip === "xy" ? 1 - b.top : b.feet;   // the drawn bottom after a vertical flip about the cell centre
+  return partLayer(pack, id, { x, y: ground - (low - ay) * hCell, height: hCell, play, dims, flip, ...rest });
 }
 /** Screen pixels per art pixel for a pixel aspect ("8:7": each pixel 8 wide for 7 tall, the SNES picture). k is the height in
  *  screen pixels; kx = k x 8 / 7. exact is true when both are whole numbers, so every column has the same width. */
