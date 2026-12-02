@@ -86,14 +86,14 @@ export function mixPlan(plan, out, { duck = { threshold: 0.03, ratio: 8, attack:
   const s = mixOf(bus.sfx, "sfx"); if (s) { g.push(s); outs.push("[sfx]"); }
   if (!outs.length) throw new Error("no cue has a file yet: nothing to mix");
   g.push(`${outs.join("")}amix=inputs=${outs.length}:normalize=0:dropout_transition=0,apad,atrim=0:${plan.duration}[out]`);
-  execFileSync("ffmpeg", ["-v", "error", "-y", ...inputs, "-filter_complex", g.join(";"), "-map", "[out]", "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", out]);
+  execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", ...inputs, "-filter_complex", g.join(";"), "-map", "[out]", "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", out]);
   const manifest = { plan: plan.title ?? "", duration: plan.duration, out: path.basename(out), sha256: sha(out), cues: cues.map((c) => ({ id: c.id, layer: c.layer, at: +cueStart(plan, c).toFixed(3), file: c.file, sha256: sha(path.join(plan.dir, c.file)), provider: providerOf(plan, c) })) };
   fs.writeFileSync(out.replace(/\.wav$/, "") + ".mix.json", JSON.stringify(manifest, null, 1)); return manifest;
 }
 
 /** Integrated loudness (LUFS), true peak (dBTP) and loudness range (LU) of any file with audio. */
 export function measure(file) {
-  const r = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", file, "-af", "loudnorm=print_format=json", "-f", "null", "-"], { encoding: "utf8" }), err = r.stderr ?? "";
+  const r = spawnSync("ffmpeg", ["-nostdin", "-hide_banner", "-nostats", "-i", file, "-af", "loudnorm=print_format=json", "-f", "null", "-"], { encoding: "utf8" }), err = r.stderr ?? "";
   if (!err.includes("input_i")) throw new Error(`could not measure ${file}: ${err.split("\n").slice(-3).join(" ")}`);
   const j = JSON.parse(err.slice(err.lastIndexOf("{"), err.lastIndexOf("}") + 1));
   return { lufs: Number(j.input_i), truePeak: Number(j.input_tp), lra: Number(j.input_lra), threshold: Number(j.input_thresh), offset: Number(j.target_offset) };
@@ -101,7 +101,7 @@ export function measure(file) {
 /** Two-pass loudness normalisation to a target, then a re-measure of the written file. ok when within 1 LU and under the peak. */
 export function finish(inp, out, { lufs = -14, tp = -1, lra = 11 } = {}) {
   const m = measure(inp), af = `loudnorm=I=${lufs}:TP=${tp}:LRA=${lra}:measured_I=${m.lufs}:measured_TP=${m.truePeak}:measured_LRA=${m.lra}:measured_thresh=${m.threshold}:offset=${m.offset}:linear=true,aresample=48000`;
-  execFileSync("ffmpeg", ["-v", "error", "-y", "-i", inp, "-af", af, "-ar", "48000", "-c:a", "pcm_s16le", out]);
+  execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-i", inp, "-af", af, "-ar", "48000", "-c:a", "pcm_s16le", out]);
   const r = measure(out); return { before: m, after: r, target: { lufs, tp }, ok: Math.abs(r.lufs - lufs) <= 1 && r.truePeak <= tp + 0.1 };
 }
 /** Attribution lines from the plan: every cue whose licence carries a credit, plus a sources list. Markdown. */
@@ -126,7 +126,7 @@ export function words(plan) {
 }
 function audible(f) {
   const d = probe(f); let s = 0, e = d;
-  try { const log = execFileSync("sh", ["-c", `ffmpeg -hide_banner -nostats -i "$1" -af silencedetect=n=-40dB:d=0.08 -f null - 2>&1`, "sh", f], { encoding: "utf8" }); const st = [...log.matchAll(/silence_start: ([\d.]+)/g)].map((m) => +m[1]), en = [...log.matchAll(/silence_end: ([\d.]+)/g)].map((m) => +m[1]); if (st[0] === 0 && en[0]) s = en[0]; const last = st.at(-1); if (last > s && last > d - 1.5) e = last; } catch { /* keep the whole file */ }
+  try { const log = execFileSync("sh", ["-c", `ffmpeg -nostdin -hide_banner -nostats -i "$1" -af silencedetect=n=-40dB:d=0.08 -f null - 2>&1`, "sh", f], { encoding: "utf8" }); const st = [...log.matchAll(/silence_start: ([\d.]+)/g)].map((m) => +m[1]), en = [...log.matchAll(/silence_end: ([\d.]+)/g)].map((m) => +m[1]); if (st[0] === 0 && en[0]) s = en[0]; const last = st.at(-1); if (last > s && last > d - 1.5) e = last; } catch { /* keep the whole file */ }
   return [s, e];
 }
 
@@ -142,7 +142,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     else if (cmd === "measure" && pos[0]) console.log(JSON.stringify(measure(pos[0])));
     else if (cmd === "mux" && pos.length === 3) {
       // the DELIVERED file is what counts: AAC encoding can lift true peak by a few tenths of a dB, so re-measure it here
-      execFileSync("ffmpeg", ["-v", "error", "-y", "-i", pos[0], "-i", pos[1], "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", pos[2]]);
+      execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-i", pos[0], "-i", pos[1], "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", pos[2]]);
       const m = measure(pos[2]), lufs = Number(flag("lufs", -14)), tp = Number(flag("tp", -1)), ok = Math.abs(m.lufs - lufs) <= 1 && m.truePeak <= tp + 0.05;
       console.log(JSON.stringify({ out: pos[2], ...m, target: { lufs, tp }, ok }));
       if (!ok) die(`delivered file is off target (${m.lufs} LUFS, ${m.truePeak} dBTP): finish the WAV with a lower --tp (e.g. ${tp - 0.5}) and mux again`, 1);

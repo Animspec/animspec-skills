@@ -24,7 +24,7 @@
 //   PELL (over): Mm-hm.            starts 0.4 s before the previous line ends (a back-channel or an interruption)
 //   PELL (quick): ...              a tight 0.1 s gap; (slow) a 0.8 s gap
 //   (header) gaps: turn 0.3 same 0.12 head 0.6 tail 1   seconds between speakers, the same speaker going on, before the first line, after the last
-//   # a comment
+//   # Chapter title                a chapter starts with the next line (podcast chapters); // starts a comment
 import fs from "node:fs"; import path from "node:path"; import { execFileSync, spawnSync } from "node:child_process"; import { fileURLToPath } from "node:url";
 import { readPlan, measure } from "./audio.mjs";
 
@@ -38,9 +38,9 @@ export function parseSpeaker(line) {
 }
 /** Parse a dialogue script into { title, speakers, music, gaps, lines }. */
 export function parseScript(text) {
-  const out = { title: "", speakers: {}, music: {}, gaps: {}, lines: [] }; let body = false, pause = 0;
+  const out = { title: "", speakers: {}, music: {}, gaps: {}, lines: [] }; let body = false, pause = 0, chapter;
   for (const [n, raw] of text.split(/\r?\n/).entries()) {
-    const line = raw.trim(); if (!line || line.startsWith("#")) continue;
+    const line = raw.trim(); if (!line || line.startsWith("//") || (!body && line.startsWith("#"))) continue;   // comments: // anywhere, # in the header
     if (!body) {
       if (line === "---") { body = true; continue; }
       let m;
@@ -52,11 +52,12 @@ export function parseScript(text) {
       continue;
     }
     let m;
+    if ((m = line.match(/^#{1,2}\s+(.+)$/))) { chapter = m[1].trim(); continue; }
     if ((m = line.match(/^\(pause\s+([\d.]+)\)$/i))) { pause += Number(m[1]); continue; }
     if ((m = line.match(/^([A-Za-z][A-Za-z0-9_-]*)\s*(?:\(([^)]*)\))?\s*:\s*(.+)$/))) {
       const id = m[1].toLowerCase(); if (!out.speakers[id]) throw new Error(`line ${n + 1}: speaker "${m[1]}" is not declared (speaker ${id}: provider voice ...)`);
       const how = (m[2] ?? "").toLowerCase().split(/[,\s]+/).filter(Boolean), bad = how.filter((h) => !["over", "quick", "slow"].includes(h)); if (bad.length) throw new Error(`line ${n + 1}: unknown direction (${bad.join(", ")}); use over, quick or slow`);
-      out.lines.push({ speaker: id, text: m[3], pause, over: how.includes("over"), quick: how.includes("quick"), slow: how.includes("slow"), line: n + 1 }); pause = 0; continue;
+      out.lines.push({ speaker: id, text: m[3], pause, over: how.includes("over"), quick: how.includes("quick"), slow: how.includes("slow"), line: n + 1, ...(chapter ? { chapter } : {}) }); pause = 0; chapter = undefined; continue;
     }
     throw new Error(`line ${n + 1}: expected "NAME: words" or "(pause N)", got "${line}"`);
   }
@@ -67,7 +68,7 @@ export function parseScript(text) {
 /** A plan from a script: speakers, one voice cue per line (file voice/NNN-speaker.wav, placed later by layout), music beds. */
 export function scriptToPlan(s) {
   const cues = s.lines.map((l, i) => ({ id: `l${String(i + 1).padStart(3, "0")}`, layer: "voice", at: 0, speaker: l.speaker, text: l.text, file: `voice/${String(i + 1).padStart(3, "0")}-${l.speaker}.wav`,
-    turn: { pause: l.pause, ...(l.over ? { over: true } : {}), ...(l.quick ? { quick: true } : {}), ...(l.slow ? { slow: true } : {}) } }));
+    ...(l.chapter ? { chapter: l.chapter } : {}), turn: { pause: l.pause, ...(l.over ? { over: true } : {}), ...(l.quick ? { quick: true } : {}), ...(l.slow ? { slow: true } : {}) } }));
   for (const [k, m] of Object.entries(s.music)) cues.push({ id: k, layer: "music", at: 0, file: m.file, gain: m.gain, fadeIn: k === "intro" ? 0 : m.fade, fadeOut: m.fade, duck: true, source: { provider: m.provider } });
   return { format: "animspec-audio/1", title: s.title, duration: 1, rights: "", speakers: s.speakers, dialogue: { music: s.music, gaps: s.gaps }, cues };
 }
@@ -75,7 +76,7 @@ export function scriptToPlan(s) {
 const probe = (f) => Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f], { encoding: "utf8" }).trim());
 /** Where speech starts and ends inside a file (leading and trailing silence skipped). */
 export function speechSpan(f) {
-  const d = probe(f), log = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", f, "-af", "silencedetect=n=-42dB:d=0.06", "-f", "null", "-"], { encoding: "utf8" }).stderr ?? "";
+  const d = probe(f), log = spawnSync("ffmpeg", ["-nostdin", "-hide_banner", "-nostats", "-i", f, "-af", "silencedetect=n=-42dB:d=0.06", "-f", "null", "-"], { encoding: "utf8" }).stderr ?? "";
   const st = [...log.matchAll(/silence_start: (-?[\d.]+)/g)].map((m) => Math.max(0, +m[1])), en = [...log.matchAll(/silence_end: ([\d.]+)/g)].map((m) => +m[1]);
   let s = 0, e = d; if (st.length && st[0] <= 0.01 && en.length) s = en[0]; const last = st.at(-1); if (last !== undefined && last > s && (en.length < st.length || en.at(-1) >= d - 0.02)) e = last;
   return { s, e, d };
@@ -96,7 +97,7 @@ export function layout(plan, { level = -20, seed = 7 } = {}) {
     const lv = (() => { try { return measure(f).lufs; } catch { return NaN; } })(); c.gain = Number.isFinite(lv) && lv > -70 ? +Math.max(-12, Math.min(12, level - lv)).toFixed(1) : 0;
     const s = plan.speakers?.[c.speaker]; if (s?.pan !== undefined) c.pan = s.pan;
     const words = fs.existsSync(f + ".words.json") ? JSON.parse(fs.readFileSync(f + ".words.json", "utf8")).words.map((w) => ({ t0: +(c.at + w.t0).toFixed(3), t1: +(c.at + w.t1).toFixed(3), text: w.text })) : null;
-    segments.push({ id: c.id, speaker: c.speaker, name: s?.name ?? c.speaker, t0: +(c.at + sp.s).toFixed(3), t1: +(c.at + sp.e).toFixed(3), text: c.text, ...(words ? { words } : {}), ...(t.over ? { over: true } : {}) });
+    segments.push({ id: c.id, speaker: c.speaker, name: s?.name ?? c.speaker, ...(c.chapter ? { chapter: c.chapter } : {}), t0: +(c.at + sp.s).toFixed(3), t1: +(c.at + sp.e).toFixed(3), text: c.text, ...(words ? { words } : {}), ...(t.over ? { over: true } : {}) });
     prevEnd = c.at + sp.e; prevSp = c.speaker;
   }
   const outroLen = music.outro ? probe(path.join(plan.dir, music.outro.file)) : 0;
@@ -119,8 +120,10 @@ export function speakerSpans(segments, duration, { backchannel = 1.2 } = {}) {
 }
 const stamp = (t, vtt) => { const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = Math.floor(t % 60), ms = Math.round((t % 1) * 1000); return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}${vtt ? "." : ","}${String(ms).padStart(3, "0")}`; };
 /** Captions from dialogue.json segments: SRT with "Name: " prefixes, or WebVTT with <v Name> voice tags. Long lines split at ~84 chars. */
+/** Caption-sized pieces of every line: [{ t0, t1, text, name, speaker }], long lines split at punctuation by their words. */
+export function captionChunks(segments, max = 84) { const cues = []; for (const g of segments) { const parts = g.text.length > max && g.words ? splitWords(g) : [{ t0: g.t0, t1: g.t1, text: g.text }]; for (const p of parts) cues.push({ ...p, name: g.name, speaker: g.speaker }); } return cues; }
 export function captions(segments, vtt = false) {
-  const cues = []; for (const g of segments) { const parts = g.text.length > 84 && g.words ? splitWords(g) : [{ t0: g.t0, t1: g.t1, text: g.text }]; for (const p of parts) cues.push({ ...p, name: g.name }); }
+  const cues = captionChunks(segments);
   return (vtt ? "WEBVTT\n\n" : "") + cues.map((c, i) => `${vtt ? "" : `${i + 1}\n`}${stamp(c.t0, vtt)} --> ${stamp(c.t1, vtt)}\n${vtt ? `<v ${c.name}>${c.text}` : `${c.name}: ${c.text}`}\n`).join("\n");
 }
 function splitWords(g) {   // split the ORIGINAL text at punctuation into chunks of ~60 characters, then time each chunk by its words

@@ -63,3 +63,23 @@ test("dialogue: a script becomes ordered voice cues; layout times turns from the
   const srt = captions(r.segments), vtt = captions(r.segments, true);
   assert.match(srt, /^1\n00:00:00,6\d\d --> .*\nAnn: Hello there, friend\./); assert.match(vtt, /^WEBVTT[\s\S]*<v B>Hi\./);
 });
+
+import { importTranscript, moments, build as buildPodcast } from "../packages/kit/src/podcast.mjs";
+import { validateAnimSpec } from "animspec";
+test("podcast: transcripts import with speakers, moments avoid back-channels, build writes a renderable project", async () => {
+  const vtt = "WEBVTT\n\n00:00:00.500 --> 00:00:02.000\n<v Dana>Welcome back to the show.\n\n00:00:02.100 --> 00:00:03.000\n<v Dana>Today, shadows.\n\n00:00:03.300 --> 00:00:03.700\n<v Lee>Mm.\n\n00:00:04.000 --> 00:00:06.000\n<v Lee>What casts a cube, though?\n";
+  const d = importTranscript(vtt, 8);
+  assert.deepEqual(d.segments.map((g) => [g.speaker, g.text]), [["dana", "Welcome back to the show. Today, shadows."], ["lee", "Mm. What casts a cube, though?"]]);   // one speaker's cues close together merge
+  assert.equal(importTranscript("1\n00:00:01,000 --> 00:00:02,000\nAnn: Hi there friend.\n", 3).speakers.ann.name, "Ann");
+  assert.throws(() => importTranscript("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nno speaker here\n"), /no speaker/);
+  const segs = [{ speaker: "a", t0: 0.5, t1: 3, text: "One two three four." }, { speaker: "b", t0: 2.6, t1: 3, text: "Mm.", over: true }, { speaker: "b", t0: 3.3, t1: 6, text: "Five six seven eight?" }, { speaker: "a", t0: 6.3, t1: 9, text: "Nine ten eleven twelve." }];
+  const m = moments({ segments: segs }, { min: 4, max: 10 }); assert.ok(m.length); assert.ok(m.every((x) => x.first !== "Mm."));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pod-")), wavf = path.join(dir, "ep.wav"), b = new Float32Array(RATE * 10); for (let i = 0; i < b.length; i++) b[i] = 0.2 * Math.sin(i / 20); fs.writeFileSync(wavf, wav(b));
+  const r = await buildPodcast({ title: "T", speakers: { a: { name: "Ann" }, b: { name: "Bo" } }, segments: segs }, wavf, path.join(dir, "out"), { show: "S" });
+  assert.deepEqual(r.speakers, ["a", "b"]); assert.ok(r.clips >= 3);
+  const proj = JSON.parse(fs.readFileSync(path.join(dir, "out", "project.json"), "utf8")), spec = JSON.parse(fs.readFileSync(path.join(dir, "out", proj.segments[0].spec), "utf8")), v = validateAnimSpec(spec);
+  assert.ok(v.valid && !v.errors.length && !v.dropped.length, JSON.stringify(v.errors.concat(v.dropped)));
+  assert.equal(spec.sequence.at(-1).to, 300); assert.match(fs.readFileSync(path.join(dir, "out", "captions.vtt"), "utf8"), /<v Bo>Five six/);
+  const clip = await buildPodcast({ title: "T", speakers: { a: { name: "Ann" }, b: { name: "Bo" } }, segments: segs }, wavf, path.join(dir, "clip"), { format: "9:16", from: 3, to: 9 });
+  assert.equal(clip.format, "9:16"); assert.ok(Math.abs(clip.seconds - 6) < 0.1);
+});
