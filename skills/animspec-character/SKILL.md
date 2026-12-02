@@ -1,6 +1,6 @@
 ---
 name: animspec-character
-description: "Design and build reusable characters for animspec videos as asset packs: original cartoon characters drawn as clean vector-style art in American cartoon eras (1930s rubber hose, 1950s mid-century modern, 1990s Saturday morning, 2010s modern flat), with a transparent cutout, an animated loop, a draw-on sequence and a card, plus 16-bit and late-90s versus fighting-game sprites with move cycles. Use when a music video, documentary or other animspec production needs a character that stays on model across scenes, or when someone asks for a cartoon character, a mascot, a presenter or a pixel fighter."
+description: "Design and build reusable characters for animspec videos as asset packs: original cartoon characters drawn as clean vector-style art in American cartoon eras (1930s rubber hose, 1950s mid-century modern, 1990s Saturday morning, 2010s modern flat), with a transparent cutout, an animated loop, a transparent draw-on sequence and a card, plus 16-bit and late-90s versus fighting-game sprites with move cycles. Use when a music video, documentary or other animspec production needs a character that stays on model across scenes, or when someone asks for a cartoon character, a mascot, a presenter or a pixel fighter."
 license: Apache-2.0
 compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux."
 metadata:

@@ -2,7 +2,7 @@
 // Generated from packages/kit/src by scripts/sync-skills.mjs: edit it there.
 // character.mjs draw <drawing.mjs> <pack-dir> [--size 512]: a cartoon character pack from a drawing module (an era
 //   rulebook in references/eras.md, drawn with the pen). Parts: a transparent cutout, an animated loop when the
-//   drawing has frames, a draw-on sheet on the era's page, and a card on the page with the drawing's set.
+//   drawing has frames, a transparent draw-on sheet, and a card on the page with the drawing's set.
 // character.mjs build <design.json> <pack-dir>: a pixel fighter pack: "pixel16" (a 64 x 96 16-bit fighter) or "versus"
 //   (a late-90s versus fighter in 168 x 144 cells: fighting style, costume with follow-through, hit-stop, a super).
 // character.mjs sheet <pack-dir> <sheet.png>: the pack's model sheet, to look at before anyone uses it.
@@ -42,13 +42,14 @@ export async function drawCharacter(file, dir, { size = 512 } = {}) {
   const mod = await import(pathToFileURL(file).href), m = mod.meta ?? {};
   if (!m.name || typeof mod.draw !== "function") throw new Error("a drawing exports meta { name, era } and draw(pen, helpers)");
   if (!ERAS[m.era]) throw new Error(`era must be ${Object.keys(ERAS).join(", ")}, not ${m.era}`);
+  const frames = Math.max(1, Math.min(48, m.frames ?? 1)); if (Math.max(frames, 8) * size > 8192) throw new Error(`${Math.max(frames, 8)} frames of ${size} px make a strip wider than animspec's 8192 px image limit: use --size ${Math.floor(8192 / Math.max(frames, 8))} or fewer frames`);
   const recipe = { ...ERAS[m.era], ...(m.recipe ?? {}) }, cut = { ...recipe, paper: null }, k = short(m.name), n = Math.max(1, Math.min(48, m.frames ?? 1)), parts = {};
-  parts[`${k}-still`] = { canvas: scaled(penFor(mod, 0, false).render({ recipe: cut }), size), role: "cutout", anchor: [0.5, 0.5], note: "transparent: place it over any background" };
-  if (n > 1) parts[`${k}-loop`] = { canvas: strip(Array.from({ length: n }, (_, f) => scaled(penFor(mod, f, false).render({ recipe: cut }), size)), size), cols: n, fps: m.fps ?? 12, role: "loop", anchor: [0.5, 0.5], note: "loops seamlessly; transparent" };
+  parts[`${k}-still`] = { canvas: scaled(penFor(mod, 0, false).render({ recipe: cut, pencilAlpha: 0 }), size), role: "cutout", anchor: [0.5, 0.5], note: "transparent: place it over any background" };
+  if (n > 1) parts[`${k}-loop`] = { canvas: strip(Array.from({ length: n }, (_, f) => scaled(penFor(mod, f, false).render({ recipe: cut, pencilAlpha: 0 }), size)), size), cols: n, fps: m.fps ?? 12, role: "loop", anchor: [0.5, 0.5], note: "loops seamlessly; transparent" };
   const card = penFor(mod, 0, true), steps = [0.1, 0.25, 0.4, 0.55, 0.68, 0.8, 0.9, 1];
-  parts[`${k}-drawon`] = { canvas: strip(steps.map((q) => scaled(card.render({ recipe, progress: q, pencilAlpha: 0.4 }), size)), size), cols: steps.length, fps: 4, role: "drawon", anchor: [0.5, 0.5], note: "pencil, then ink stroke by stroke, then colour; play once and hold the last frame" };
+  const bare = penFor(mod, 0, false); parts[`${k}-drawon`] = { canvas: strip(steps.map((q) => scaled(bare.render({ recipe: cut, progress: q, pencilAlpha: 0.5 }), size)), size), cols: steps.length, fps: 4, role: "drawon", anchor: [0.5, 0.5], note: "transparent: pencil, then ink stroke by stroke, then colour; place it exactly where the still or loop will be, play once, then cut to it" };
   parts[`${k}-card`] = { canvas: scaled(card.render({ recipe, pencilAlpha: 0 }), size), role: "card", anchor: [0.5, 0.5], note: "the character on the era's page, with its set" };
-  return writePack(dir, { kind: "character", name: m.name, style: `cartoon-${m.era}`, design: { era: m.era, drawing: file.split("/").pop(), frames: n }, parts, notes: `${size} x ${size} cells. still and loop are transparent cutouts; drawon and card carry the ${m.era} page. Show with smoothing "smooth" (not pixel art).` });
+  return writePack(dir, { kind: "character", name: m.name, style: `cartoon-${m.era}`, design: { era: m.era, drawing: file.split("/").pop(), frames: n }, parts, notes: `${size} x ${size} cells. still, loop and drawon are transparent; card carries the ${m.era} page and set. Show with smoothing "smooth" (not pixel art).` });
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

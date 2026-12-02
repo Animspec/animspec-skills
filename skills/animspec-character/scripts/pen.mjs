@@ -39,7 +39,7 @@ export class Pen {
   #draw({ paper, pencilAlpha, strokes, fills }) {
     const clear = this.recipe.paper === null, c = createCanvas(this.c.width, this.c.height), g = c.getContext("2d"); if (!clear) { g.fillStyle = paper; g.fillRect(0, 0, c.width, c.height); }
     const r = rnd(this.seed); if (this.recipe.grain && !clear) for (let i = 0; i < c.width * c.height / 90; i++) { g.fillStyle = `rgba(110,90,60,${r() * 0.07})`; g.fillRect(r() * c.width, r() * c.height, 1 + r() * 2, 1); }
-    if (clear) pencilAlpha = 0; g.save(); g.strokeStyle = `rgba(80,120,210,${pencilAlpha})`; g.lineWidth = 1.3; for (const o of this.ops.filter((o) => o.kind === "pencil")) for (const s of flatten(o.d)) { g.beginPath(); g.moveTo(...s.pts[0]); for (const q of s.pts) g.lineTo(q[0] + (r() - 0.5) * 1.5, q[1] + (r() - 0.5) * 1.5); if (s.closed) g.closePath(); g.stroke(); } g.restore();
+    g.save(); g.strokeStyle = `rgba(80,120,210,${pencilAlpha})`; g.lineWidth = 1.3; for (const o of this.ops.filter((o) => o.kind === "pencil")) for (const s of flatten(o.d)) { g.beginPath(); g.moveTo(...s.pts[0]); for (const q of s.pts) g.lineTo(q[0] + (r() - 0.5) * 1.5, q[1] + (r() - 0.5) * 1.5); if (s.closed) g.closePath(); g.stroke(); } g.restore();
     const drawn = this.ops.filter((o) => o.kind !== "pencil"), shown = strokes * drawn.filter((o) => o.kind === "stroke").length; let k = 0;
     drawn.forEach((o, idx) => {
       if (o.kind === "fill") { if (!fills && o.detail) return; g.save(); for (const cl of [o.clip ?? []].flat()) { g.beginPath(); for (const s of flatten(cl)) { g.moveTo(...s.pts[0]); for (const q of s.pts.slice(1)) g.lineTo(...q); g.closePath(); } g.clip(); }
