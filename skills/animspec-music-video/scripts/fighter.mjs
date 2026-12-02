@@ -68,3 +68,55 @@ export function sheetPng(cellsList, pal) {
   cellsList.forEach((cells, k) => cells.forEach((row, y) => row.forEach((ch, x) => { if (ch === ".") return; const [r, gg, b] = hex(pal[names[parseInt(ch, 16) - 1]]), i = (y * c.width + k * W + x) * 4; img.data.set([r, gg, b, 255], i); })));
   g.putImageData(img, 0, 0); return c;
 }
+
+// ---- versus 2: fighting styles, costumes with follow-through, arcade timing, a super --------------------------
+/** 15 colours: ink, skin 3, hair 3, outfit 3, coat 3, accent 2. */
+export function paletteVs(d) {
+  const r = (c, ks) => ks.map((k, i) => toHex(hex(c).map((v, j) => v * k + [[-8, -6, 18], [0, 0, 0], [12, 10, 0]][i][j])));
+  const [s, h, g, c] = [r(d.skin, [0.62, 1, 1.18]), r(d.hair, [0.55, 1, 1.3]), r(d.gi, [0.6, 1, 1.18]), r(d.coat ?? toHex(hex(d.gi).map((v) => v * 0.55)), [0.55, 1, 1.25])];
+  return { ink: "#10080c", s1: s[0], s2: s[1], s3: s[2], h1: h[0], h2: h[1], h3: h[2], g1: g[0], g2: g[1], g3: g[2], c1: c[0], c2: c[1], c3: c[2], a1: toHex(hex(d.belt).map((v) => v * 0.62)), a2: d.belt };
+}
+export const RAMPS_VS = { skin: "234", hair: "567", gi: "89A", coat: "BCD", belt: "EF", pit: "11" };
+/** How each style stands and moves: a change applied to every pose. */
+export const STYLES = {
+  brawler: (p) => p,
+  agile: (p) => ({ ...p, dy: (p.dy ?? 0) + 4, lean: (p.lean ?? 0) + 16, thighB: p.thighB - 18, shinB: p.shinB + 34, thighF: p.thighF + 22, shinF: p.shinF - 36, armB: p.armB + 30, armF: p.armF + 10 }),
+  duelist: (p) => ({ ...p, lean: (p.lean ?? 0) - 8, thighB: p.thighB * 0.6, thighF: p.thighF * 0.6, shinB: p.shinB * 0.5, shinF: p.shinF * 0.5, armB: p.armB - 60, foreB: p.foreB - 60, armF: p.armF + 18, foreF: p.foreF - 46 }),
+  heavy: (p) => ({ ...p, dy: (p.dy ?? 0) + 3, lean: (p.lean ?? 0) - 4, thighB: p.thighB - 12, thighF: p.thighF + 12, armB: p.armB - 18, armF: p.armF - 22, foreB: p.foreB - 30, foreF: p.foreF - 34 }),
+};
+const KS = { ...KV, super: (i) => { const k = [-0.6, -1, -1, 0.4, 1, 1, 1, 0.6][i]; return { dx: k * 4, lean: 14 + k * 10, thighB: -30, shinB: 16, thighF: 34, shinF: -8, armB: k < 0 ? 40 : 84, foreB: k < 0 ? 170 : 92, armF: k < 0 ? 30 : 90, foreF: k < 0 ? 180 : 90 }; } };
+/** Frame order per move, timing baked in: the coil holds, the strike is one frame, the impact freezes (hit-stop). */
+export const TIMING = { idle: [0, 1, 2, 3, 4, 5], walk: [0, 1, 2, 3, 4, 5, 6, 7], punch: [0, 0, 1, 2, 3, 3, 3, 4], kick: [0, 1, 2, 3, 3, 3, 4, 5], hit: [0, 1, 1, 2, 2], win: [0, 1, 2, 2], super: [0, 1, 2, 2, 3, 4, 5, 5, 5, 6, 7] };
+const POSES_VS = { idle: 6, walk: 8, punch: 5, kick: 6, hit: 3, win: 3, super: 8 };
+/** body() plus costume: coat tails, a scarf and long hair that trail by `sway`, and a blade in the front hand. */
+function dressed(d, p, b) {
+  const base = body(d, p, b), c = d.costume ?? {}, lean = p.lean ?? 0, sway = Math.max(-22, Math.min(22, p.sway ?? 0)), hip = [32 + (p.dx ?? 0), 62 + (p.dy ?? 0)], neck = at(hip[0], hip[1], -22, -lean), head = at(neck[0], neck[1], -7, -lean), sh = at(hip[0], hip[1], -19, -lean);
+  const extra = [];
+  if (c.coat) for (const [off, len, w, a] of [[-4, 27, 4.2, -14], [-1, 30, 3.8, -6]]) { const top = at(hip[0] + off, hip[1], -6, -lean), bot = at(top[0], top[1], len, a + sway * 0.8); extra.push(["coat", top, bot, w, -0.06, -1]); }
+  if (c.scarf) { let q = at(neck[0], neck[1], 1, -lean); for (let i = 0; i < 4; i++) { const n = at(q[0], q[1], 6, -100 - sway * (1 + i * 0.6) + i * 12); extra.push(["belt", q, n, 2.6 - i * 0.35, 0, -1]); q = n; } }
+  if (c.hair === "long") { let q = at(head[0], head[1], -4, -lean); for (let i = 0; i < 5; i++) { const n = at(q[0], q[1], 7.5, -62 - i * 8 + sway * (0.8 + i * 0.4)); extra.push(["hair", q, n, 4.8 - i * 0.7, 0, 1]); q = n; } }
+  if (c.blade) { const elbow = at(sh[0], sh[1], 11, p.armF), hand = at(elbow[0], elbow[1], 13, p.foreF), dir = p.foreF - 70, tip = at(hand[0], hand[1], 26, dir); extra.push(["coat", at(hand[0], hand[1], -3, dir), at(hand[0], hand[1], 2, dir), 2.4, 0.3, 1], ["belt", at(hand[0], hand[1], 2, dir), tip, 1.4, 0.4, 1]); }
+  return (x, y) => { let best = base(x, y);
+    for (const [m, a, q, r, l, z] of extra) { const dd = seg(x, y, a[0], a[1], q[0], q[1]); if (dd < r) { const h = (z > 0 ? 200 : -50) + Math.sqrt(r * r - dd * dd); if (!best || (z > 0 ? h > best.h : false)) best = { h, m, l }; else if (!best) best = { h, m, l }; } }
+    if (c.coat && best?.m === "gi") { const torso = seg(x, y, hip[0], hip[1], sh[0], sh[1]); if (torso < b.torso + 1.5 && Math.abs(x - (hip[0] + Math.sin(R(-lean)) * -10)) > 3) best = { ...best, m: "coat" }; }
+    return best; };
+}
+/** A versus fighter in a style, with costume and follow-through: cells per pose, then the timed order. */
+export function framesVs2(d, move, S = 1.5) {
+  const style = STYLES[d.fightStyle ?? "brawler"], n = POSES_VS[move], poses = Array.from({ length: n }, (_, i) => style(KS[move](i)));
+  let sway = 0; const swayed = poses.map((p, i) => { const q = poses[(i - 1 + n) % n]; sway = sway * 0.5 - ((p.dx ?? 0) - (q.dx ?? 0)) * 6 - ((p.lean ?? 0) - (q.lean ?? 0)) * 1.2 + (move === "idle" || move === "walk" ? Math.sin((i / n) * Math.PI * 2) * 6 : 0); return { ...p, sway }; });
+  const cells = swayed.map((p) => shade(dressed(d, p, BUILDS[d.build ?? "heroic"]), Math.round(112 * S), Math.round(96 * S), S, -24, 6, { ramps: RAMPS_VS, fall: 0.0015 }));
+  return TIMING[move].map((i) => cells[i]);
+}
+export const MOVES_VS2 = Object.fromEntries(Object.entries(TIMING).map(([k, v]) => [k, v.length]));
+/** A super's effect, full comic book: a jagged energy burst with speed lines and halftone dots, 8 frames. */
+export function superFx(d, W = 288, H = 144) {
+  const pal = paletteVs(d), cols = ["#ffffff", "#fff2a0", pal.a2, pal.a1, "#10080c"], c = createCanvas(W * 8, H), g = c.getContext("2d");
+  for (let f = 0; f < 8; f++) { const k = [0.1, 0.3, 0.7, 1, 1, 0.9, 0.6, 0.3][f], x0 = f * W, cy = H / 2;
+    g.save(); g.beginPath(); g.rect(x0, 0, W, H); g.clip();
+    for (let i = 0; i < 26; i++) { const y = ((i * 37) % H), len = W * (0.3 + ((i * 13) % 10) / 14) * k; g.fillStyle = i % 3 ? cols[2] : cols[3]; g.fillRect(x0 + W - len, y, len, 2); }
+    cols.slice(0, 4).forEach((col, j) => { const L = W * 0.95 * k * (1 - j * 0.05), Hh = H * 0.42 * k * (1 - j * 0.22); g.fillStyle = cols[3 - j]; g.beginPath(); g.moveTo(x0, cy); for (let s = 0; s <= 24; s++) { const t = s / 24, jag = s % 2 ? 0.55 : 1; g.lineTo(x0 + t * L, cy - Hh * jag * Math.sin(Math.PI * Math.min(1, t * 1.6)) * (1 - t * 0.3)); } for (let s = 24; s >= 0; s--) { const t = s / 24, jag = s % 2 ? 1 : 0.55; g.lineTo(x0 + t * L, cy + Hh * jag * Math.sin(Math.PI * Math.min(1, t * 1.6)) * (1 - t * 0.3)); } g.fill(); });
+    g.fillStyle = cols[2]; for (let y = 4; y < H; y += 9) for (let x = 4; x < W; x += 9) { const r = 3.2 * k * (1 - Math.abs(y - cy) / (H / 2)) * (x / W); if (r > 0.6) { g.beginPath(); g.arc(x0 + x, y, r, 0, 7); g.fill(); } }
+    g.restore(); }
+  const img = g.getImageData(0, 0, c.width, H); for (let i = 3; i < img.data.length; i += 4) img.data[i] = img.data[i] > 127 ? 255 : 0; g.putImageData(img, 0, 0); return c;
+}

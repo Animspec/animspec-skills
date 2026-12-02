@@ -2,13 +2,14 @@
 // character.mjs build <design.json> <pack-dir>: a character pack from a design.
 // character.mjs sheet <pack-dir> <sheet.png>: its model sheet, to look at before anyone uses it.
 // Styles: "anime" (modern cel bust) and "anime90" (early-90s cel bust), each in layers per expression: body, eyes
-// sheet, mouth sheet; "pixel16" (a 64 x 96 16-bit fighter) and "versus" (a 96 x 144 late-90s versus fighter with a
-// kick and a hit spark), one sprite sheet per move.
+// sheet, mouth sheet; "pixel16" (a 64 x 96 16-bit fighter) and "versus" (a late-90s versus fighter in 168 x 144
+// cells: a fighting style, costume pieces with follow-through, arcade timing with hit-stop baked into each sheet,
+// a kick, a super with its comic-book effect, and a hit spark), one sprite sheet per move.
 import fs from "node:fs"; import { pathToFileURL } from "node:url";
 import { die, readJson } from "./lib.mjs";
 import { bust } from "./anime.mjs";
 import { bust90 } from "./anime90.mjs";
-import { MOVES, MOVES_VS, frames, framesVs, palette, sheetPng, spark } from "./fighter.mjs";
+import { MOVES, MOVES_VS2, STYLES, TIMING, frames, framesVs2, palette, paletteVs, sheetPng, spark, superFx } from "./fighter.mjs";
 import { modelSheet, readPack, writePack } from "./pack.mjs";
 
 export const EXPRESSIONS = ["neutral", "smile", "surprised", "determined", "sad"];
@@ -24,9 +25,11 @@ export function buildCharacter(design, dir) {
     return writePack(dir, { kind: "character", name: design.name, style: "pixel16", design, parts, notes: "64 x 96 cells facing right; flip for left. Feet at the bottom edge: place the anchor on the ground line. Show with pixelMode and smoothing nearest." });
   }
   if (design.style === "versus") {
-    const pal = palette(design); for (const m of Object.keys(MOVES_VS)) parts[`${k}-${m}`] = { canvas: sheetPng(framesVs(design, m), pal), cols: MOVES_VS[m], fps: m === "walk" ? 12 : m === "idle" ? 8 : 15, role: m, anchor: [0.5, 1] };
+    if (design.fightStyle && !STYLES[design.fightStyle]) throw new Error(`fightStyle must be ${Object.keys(STYLES).join(", ")}`);
+    const pal = paletteVs(design); for (const m of Object.keys(TIMING)) parts[`${k}-${m}`] = { canvas: sheetPng(framesVs2(design, m), pal), cols: MOVES_VS2[m], fps: m === "walk" ? 12 : m === "idle" ? 8 : 20, role: m, anchor: [0.5, 1 - 6 / 96], note: m === "super" ? "play once at 20 fps, with the super effect" : undefined };
+    parts[`${k}-superfx`] = { canvas: superFx(design), cols: 8, fps: 20, role: "effect", anchor: [0, 0.5], note: "the super's energy: anchor its left edge at the hands, facing the way the fighter faces" };
     parts[`${k}-spark`] = { canvas: spark(64), cols: 4, fps: 20, role: "effect", anchor: [0.5, 0.5], note: "a hit spark; place it where the blow lands" };
-    return writePack(dir, { kind: "character", name: design.name, style: "versus", design, parts, notes: "96 x 144 cells facing right; flip for left. Feet at the bottom edge. Show with pixelMode and smoothing nearest. Place the spark where a punch or kick lands, for 4 frames." });
+    return writePack(dir, { kind: "character", name: design.name, style: "versus", design, parts, notes: "168 x 144 cells facing right; flip for left. The feet stand 6 units above the cell's bottom edge, which the anchor accounts for. Moves play at 20 fps with hold frames and hit-stop already in the sheet. Show with pixelMode and smoothing nearest." });
   }
   throw new Error(`style must be anime, anime90, pixel16 or versus, not ${design.style}`);
 }

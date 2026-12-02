@@ -41,7 +41,7 @@ Who the character is, what they do in the production, the style, and what to avo
 | `anime` | modern cel shading, large round eyes, line art; a bust (head and shoulders) | expressions, blinks (eyes frames), talking (mouth frames), camera moves |
 | `anime90` | early-90s cel anime: long faces, pointed chins, tall angular eyes with heavy lids, big clumped hair with a hard highlight, thick lines | the same as `anime` |
 | `pixel16` | a 16-bit fighting-game sprite, 15 colours, 64 x 96 | real cycles: idle, walk, punch, hit, win |
-| `versus` | a late-90s arcade versus fighter, 96 x 144: heroic build, broad shoulders, big fists, heavy boots | idle (6 frames), walk (8), punch with wind-up (5), kick (6), hit (3), win (3), and a hit spark |
+| `versus` | a late-90s arcade versus fighter: heroic build, a fighting style, costume that changes the silhouette and trails the motion | idle, walk, punch, kick, hit, win and a **super** with a comic-book effect; coil, one-frame snap and hit-stop are baked into each sheet |
 
 Era styles are fair game; particular games and shows are not. Never draw an existing character, a real person's likeness, or a design that copies a particular show or game.
 
@@ -55,11 +55,14 @@ Write a design file. Every look is a field, so the character stays on model in e
 ```
 
 ```json
-{ "name": "Rook", "style": "versus", "skin": "#c88858", "hair": "#20202c", "gi": "#e8e0d0", "belt": "#c02020" }
+{ "name": "Sol", "style": "versus", "fightStyle": "duelist", "skin": "#e8c0a0", "hair": "#d8d8e8", "gi": "#1a1a28",
+  "coat": "#7a1020", "belt": "#c0c0d0", "costume": { "coat": true, "blade": true } }
 ```
 
 Options: anime and anime90 `hair.style` is `puff`, `bob`, `long` or `spiky`; `top.style` is `hoodie` or `jacket`.
-Fighters (`pixel16`, `versus`) take `skin`, `hair`, `gi` (outfit) and `belt` (belt, headband and boots). Colours are
+Fighters (`pixel16`, `versus`) take `skin`, `hair`, `gi` (outfit) and `belt` (belt, headband, boots and accents).
+`versus` adds `fightStyle` (`brawler`, `agile`, `duelist`, `heavy`), `coat` (a colour) and `costume`
+(`coat`, `scarf`, `blade`: true; `hair`: `"long"`). See [references/fighters.md](references/fighters.md). Colours are
 `#rrggbb`. Make two or three variants (different hair, palette, outfit), build each, and show their model sheets
 (step 3). Recommend one and **stop until the user picks.** Quote their answer in `design.md` in the pack folder.
 
@@ -95,3 +98,4 @@ The pack folder (`pack.json`, PNGs, `design.md`, `sheet.png`) and how to use it;
 ## Reference
 
 - [references/using-packs.md](references/using-packs.md): the pack format and how a video skill uses a pack
+- [references/fighters.md](references/fighters.md): designing a versus fighter: silhouette, stance, follow-through, timing

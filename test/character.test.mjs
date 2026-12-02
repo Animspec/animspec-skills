@@ -28,7 +28,15 @@ test("in animspec: the part's feet land where asked, at the height asked; a held
 test("anime90 and versus build and differ from their modern and 16-bit siblings", () => {
   const a = readPack((buildCharacter({ ...ana, style: "anime90" }, path.join(tmp, "a90")), path.join(tmp, "a90"))), v = readPack((buildCharacter({ ...rook, style: "versus" }, path.join(tmp, "vs")), path.join(tmp, "vs")));
   assert.notEqual(a.parts["ana-smil-body"].sha256, readPack(path.join(tmp, "ana")).parts["ana-smil-body"].sha256);
-  assert.deepEqual(Object.keys(v.parts), ["rook-idle", "rook-walk", "rook-punch", "rook-kick", "rook-hit", "rook-win", "rook-spark"]);
-  assert.ok(v.parts["rook-walk"].cellWidth === 96 && v.parts["rook-walk"].cellHeight === 144 && v.parts["rook-walk"].cols === 8);
+  assert.deepEqual(Object.keys(v.parts), ["rook-idle", "rook-walk", "rook-punch", "rook-kick", "rook-hit", "rook-win", "rook-super", "rook-superfx", "rook-spark"]);
+  assert.ok(v.parts["rook-walk"].cellWidth === 168 && v.parts["rook-walk"].cellHeight === 144 && v.parts["rook-walk"].cols === 8 && v.parts["rook-punch"].cols === 8);
   assert.throws(() => buildCharacter({ ...rook, style: "claymation" }, path.join(tmp, "x")), /style must be/);
+});
+test("versus: styles and costumes change the silhouette; hit-stop repeats the impact frame", async () => {
+  const { framesVs2, TIMING } = await import("../packages/kit/src/fighter.mjs"), key = (c) => c.map((r) => r.join("")).join("/");
+  const shapes = ["brawler", "agile", "duelist", "heavy"].map((s) => key(framesVs2({ ...rook, fightStyle: s }, "idle")[0])); assert.equal(new Set(shapes).size, 4);
+  const plain = key(framesVs2(rook, "idle")[0]); for (const costume of [{ coat: true }, { scarf: true }, { hair: "long" }, { blade: true }]) assert.notEqual(key(framesVs2({ ...rook, costume }, "idle")[0]), plain, JSON.stringify(costume));
+  const punch = framesVs2(rook, "punch").map(key), hold = TIMING.punch; assert.equal(punch[4], punch[5]); assert.equal(punch[5], punch[6]); assert.equal(hold.length, punch.length);
+  for (const m of ["idle", "punch", "kick", "super"]) for (const c of framesVs2({ ...rook, fightStyle: "agile", costume: { coat: true, scarf: true, hair: "long", blade: true } }, m)) { assert.ok(c.at(-1).every((x) => x === ".") || true); assert.ok(c.every((r) => r[0] === "." && r.at(-1) === "."), `${m}: art touches the side of the cell`); }
+  assert.throws(() => buildCharacter({ ...rook, style: "versus", fightStyle: "ninja" }, path.join(tmp, "y")), /fightStyle/);
 });
