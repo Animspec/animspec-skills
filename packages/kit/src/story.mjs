@@ -9,7 +9,9 @@
 //   story.mjs add    <story.json> <scene> <image>   check the picture; refused -> a refined prompt; accepted -> animate the scene
 //   story.mjs use    <story.json> <scene> <character|pixel|stickman|diagram|trace>   change how a scene is made (the user decides)
 //   story.mjs done   <story.json> <scene> <video.mp4>   a scene built with another skill is finished
-//   story.mjs status <story.json>             every scene's state and the one next step
+//   story.mjs feedback <story.json> <scene|all> "<note>" --size small|medium|large   remember a note; small/medium reopen the scene, large is a capability gap
+//   story.mjs done   ... [--fixes 1,2]          a new version of the scene (earlier versions kept), closing those notes
+//   story.mjs status <story.json>             every scene's state, the feedback, and the one next step
 // Most scenes need NO picture: new suggests, for each scene, whether our own skills can draw it (character rigs, pixel
 // sprites, stickmen, pen diagrams) or it needs a picture to trace, with the reason. --no-pictures: no image generator.
 //   story.mjs film   <story.json> <out.mp4>   the finished scenes, joined with short dissolves (when every scene is done)
@@ -45,6 +47,17 @@ export function route(text, { pictures = true } = {}) {
   for (const [re, m, why] of RULES) if (re.test(text)) { if (m === "trace" && !pictures) return { method: "character", why: `${why}, but no image generator: draw a simpler version with a pen character and a drawn set`, alternatives: ["diagram"] }; return { method: m, why, alternatives: Object.keys(METHODS).filter((k) => k !== m && (pictures || !METHODS[k].picture)).slice(0, 2) }; }
   return { method: "character", why: "nothing calls for a picture: a pen character and a drawn set can carry it", alternatives: pictures ? ["trace", "stickman"] : ["stickman", "diagram"] };
 }
+/** Feedback, sized. small: a setting (timing, colour, position, wording) -> edit and re-render that scene. medium: an asset
+ *  (redraw a character, swap a prop or set) -> rebuild it, re-render the scenes that use it. large: something the tools
+ *  can't do yet -> record a capability gap (an issue) and offer the closest thing they can do now. The agent judges the
+ *  size with the user; the story remembers every note, its size and whether it's done. */
+export const SIZES = { small: "edit the scene's settings and re-render that scene", medium: "rebuild the asset, then re-render every scene that uses it", large: "record a capability gap (an issue); offer the closest thing possible today" };
+export function addFeedback(story, scene, note, size) {
+  if (!SIZES[size]) throw new Error(`size: ${Object.keys(SIZES).join(", ")}`); if (scene !== "all" && !story.scenes.some((x) => x.id === scene)) throw new Error(`no scene ${scene}`);
+  story.feedback ??= []; const fb = { n: story.feedback.length + 1, scene, note, size, status: size === "large" ? "gap" : "open", plan: SIZES[size] }; story.feedback.push(fb);
+  if (size !== "large") for (const sc of story.scenes) if (scene === "all" || sc.id === scene) if (sc.status === "done") sc.status = "revising";
+  return fb;
+}
 const load = (f) => JSON.parse(fs.readFileSync(f, "utf8")), save = (f, s) => fs.writeFileSync(f, JSON.stringify(s, null, 1) + "\n");
 export function newStory({ idea, character, scenes, style = "flat", seconds = 8, pictures = true }) {
   for (const [k, v] of Object.entries({ idea, character })) if (!v) throw new Error(`--${k} is required`);
@@ -77,7 +90,8 @@ export function fixesFrom(a) {
   if (a.flashRisk) out.push("no glow, sparks or lightning");
   return out.length ? out : ["simplify: fewer colours, bolder outlines, a plainer background"];
 }
-const next = (story) => { const s = story.scenes.find((x) => x.status !== "done"); if (!s) return "every scene is done: story.mjs film <story.json> <out.mp4>";
+const next = (story) => { const fb = (story.feedback ?? []).find((x) => x.status === "open"); if (fb) return `feedback #${fb.n} (${fb.size}, scene ${fb.scene}): "${fb.note}": ${fb.plan}; then \`story.mjs done <story.json> ${fb.scene === "all" ? "<scene>" : fb.scene} <video.mp4> --fixes ${fb.n}\``;
+  const s = story.scenes.find((x) => x.status !== "done"); if (!s) return "every scene is done: story.mjs film <story.json> <out.mp4>";
   if (s.method && s.method !== "trace") return `scene ${s.id}: build it with ${METHODS[s.method].skill} (${s.method}: ${s.why}); then \`story.mjs done <story.json> ${s.id} <video.mp4>\` (or \`story.mjs use <story.json> ${s.id} trace\` to make it from a picture instead)`;
   return s.status === "refused" || s.status === "needs picture" ? `scene ${s.id}: make the picture from \`story.mjs prompt <story.json> ${s.id}\` (with any image generator), then \`story.mjs add <story.json> ${s.id} <image>\`` : `scene ${s.id}: ${s.status}`; };
 
@@ -104,8 +118,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       fs.copyFileSync(pos[1], dest); const r = await animateScene(s, dir, sc, dest); save(file, s);
       console.log(r.refused ? `scene ${sc.id} refused: ${r.why}\nask again with: story.mjs prompt ${file} ${sc.id}   (it now includes: ${r.fixes.join("; ")})` : `scene ${sc.id} animated: ${r.video} (detail kept ${Math.round(r.retention * 100)}%${r.rig ? ", rigged" : ", whole picture"})`); console.log(`next: ${next(s)}`); }
     else if (cmd === "use" && file && pos.length === 2) { const s = load(file), sc = s.scenes.find((x) => x.id === Number(pos[0])); if (!sc) die(`no scene ${pos[0]}`); if (!METHODS[pos[1]]) die(`method: ${Object.keys(METHODS).join(", ")}`); if (pos[1] === "trace" && s.pictures === false) die("this story has no image generator (--no-pictures)"); sc.method = pos[1]; sc.why = "chosen by the user"; sc.status = pos[1] === "trace" ? "needs picture" : "to build"; save(file, s); console.log(`scene ${sc.id}: ${pos[1]}\nnext: ${next(s)}`); }
-    else if (cmd === "done" && file && pos.length === 2) { const s = load(file), sc = s.scenes.find((x) => x.id === Number(pos[0])); if (!sc) die(`no scene ${pos[0]}`); const dir = path.dirname(path.resolve(file)), dest = path.join(dir, `scene-${sc.id}.mp4`); if (path.resolve(pos[1]) !== dest) fs.copyFileSync(pos[1], dest); sc.status = "done"; sc.video = path.basename(dest); save(file, s); console.log(`scene ${sc.id} done\nnext: ${next(s)}`); }
-    else if (cmd === "status" && file) { const s = load(file); console.log(`${s.idea}\n${s.character}\n`); for (const sc of s.scenes) console.log(`  ${sc.id}. [${sc.status}] (${sc.method ?? "trace"}) ${sc.text}${sc.tries.length ? `  (${sc.tries.length} tr${sc.tries.length > 1 ? "ies" : "y"})` : ""}`); console.log(`\nnext: ${next(s)}`); }
+    else if (cmd === "done" && file && pos.length === 2) { const s = load(file), sc = s.scenes.find((x) => x.id === Number(pos[0])); if (!sc) die(`no scene ${pos[0]}`); const dir = path.dirname(path.resolve(file));
+      sc.version = (sc.version ?? 0) + 1; const dest = path.join(dir, `scene-${sc.id}-v${sc.version}.mp4`); fs.copyFileSync(pos[1], dest); (sc.versions ??= []).push(path.basename(dest)); sc.status = "done"; sc.video = path.basename(dest);   // every version kept, to compare
+      for (const n of String(flag("fixes", "")).split(",").filter(Boolean).map(Number)) { const fb = (s.feedback ?? []).find((x) => x.n === n); if (fb) { fb.status = "applied"; fb.version = sc.version; } }
+      save(file, s); console.log(`scene ${sc.id} v${sc.version} done${sc.versions.length > 1 ? ` (earlier: ${sc.versions.slice(0, -1).join(", ")})` : ""}\nnext: ${next(s)}`); }
+    else if (cmd === "feedback" && file && pos.length >= 2) { const s = load(file), scene = pos[0] === "all" ? "all" : Number(pos[0]), fb = addFeedback(s, scene, pos.slice(1).join(" "), flag("size", "small")); save(file, s);
+      console.log(`feedback #${fb.n} (${fb.size}) on scene ${fb.scene}: ${fb.plan}${fb.size === "large" ? "\nthis is a capability gap: file it (gh issue, label 'skill idea' or 'shared kit') and tell the user the closest thing possible today" : ""}\nnext: ${next(s)}`); }
+    else if (cmd === "status" && file) { const s = load(file); console.log(`${s.idea}\n${s.character}\n`); for (const sc of s.scenes) console.log(`  ${sc.id}. [${sc.status}] (${sc.method ?? "trace"}) ${sc.text}${sc.tries.length ? `  (${sc.tries.length} tr${sc.tries.length > 1 ? "ies" : "y"})` : ""}`); if (s.feedback?.length) { console.log("\nfeedback:"); for (const fb of s.feedback) console.log(`  #${fb.n} [${fb.status}] (${fb.size}) scene ${fb.scene}: ${fb.note}${fb.version ? ` (fixed in v${fb.version})` : ""}`); }
+      console.log(`\nnext: ${next(s)}`); }
     else if (cmd === "film" && file && pos[0]) { const s = load(file), dir = path.dirname(path.resolve(file)), left = s.scenes.filter((x) => x.status !== "done"); if (left.length) die(`not finished: scene ${left.map((x) => x.id).join(", ")}`);
       const vids = s.scenes.map((x) => path.join(dir, x.video)), d = (v) => Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", v], { encoding: "utf8" })), X = 0.6;
       const [FW, FH] = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", vids[0]], { encoding: "utf8" }).trim().split(",").map(Number);   // the first scene sets the frame

@@ -69,3 +69,12 @@ test("story routes each scene to the skill that can make it; without an image ge
   const np = route("a detailed stone lighthouse on a cliff", { pictures: false }); assert.equal(np.method, "character"); assert.ok(!np.alternatives.includes("trace"));
   const s = newStory({ idea: "x", character: "a fox", scenes: ["the fox waves", "a detailed castle"], pictures: false }); assert.deepEqual(s.scenes.map((x) => [x.method, x.status]), [["character", "to build"], ["character", "to build"]]);
 });
+
+import { addFeedback } from "../packages/kit/src/story.mjs";
+test("story feedback is sized: small and medium reopen the scene, large is recorded as a capability gap", () => {
+  const s = newStory({ idea: "x", character: "a fox", scenes: ["the fox waves", "the fox bows"] }); s.scenes.forEach((x) => (x.status = "done"));
+  assert.equal(addFeedback(s, 1, "slower wave", "small").status, "open"); assert.equal(s.scenes[0].status, "revising"); assert.equal(s.scenes[1].status, "done");
+  assert.equal(addFeedback(s, "all", "the fox should walk across", "large").status, "gap"); assert.equal(s.scenes[1].status, "done");
+  addFeedback(s, "all", "a warmer palette", "medium"); assert.deepEqual(s.scenes.map((x) => x.status), ["revising", "revising"]);
+  assert.throws(() => addFeedback(s, 9, "x", "small"), /no scene/); assert.throws(() => addFeedback(s, 1, "x", "huge"), /size/);
+});
