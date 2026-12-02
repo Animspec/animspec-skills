@@ -48,8 +48,8 @@ character), then fill it. A scene module is `export const scene = { bpm, beats, 
 
 ## Check before you show it
 
-- Put your candidate next to the examples' silhouettes (`sprite.mjs sheet` prints silhouettes). If it reads as Mote in
-  black, change the body plan.
+- `sprite.mjs candidates a.mjs b.mjs c.mjs out.png` shows your candidates' silhouettes beside the bundled example's. If one
+  reads as the example in black, change its body plan.
 - Say what is original and what was borrowed as technique ("the outline and quantizing recipe from the skill; the
   character, palette and puzzle are new").
 - Never use an existing game's character, logo, level, font or sound, even "as a reference".

@@ -24,6 +24,7 @@ export async function renderScene(scene, out, { par = "1:1", scale, size = [1280
   const { bpm, beats, fps = 30, frame, caption } = scene; if (!(bpm > 0 && beats > 0 && typeof frame === "function")) throw new Error("scene needs bpm, beats and frame(f, b)");
   const w = scene.w ?? 256, h = scene.h ?? 224, [W, H] = size, k = scale ?? scene.scale ?? Math.max(1, Math.floor(Math.min((H - 40) / h, W / (w * parScale(1, par).kx)))), sc = parScale(k, par);
   if (Math.round(w * sc.kx) > W || h * sc.ky > H) throw new Error(`a ${w}x${h} stage at ${+sc.kx.toFixed(2)}x${sc.ky} does not fit ${W}x${H}; lower --scale`);
+  fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
   const tag = par === "1:1" ? "" : `-${par.replace(":", "x")}`, total = beatFrame(beats, bpm, fps), shot = (f) => { const st = frame(f, (f * bpm) / (fps * 60)); if (st.w !== w || st.h !== h) throw new Error(`frame ${f} returned a ${st.w}x${st.h} stage, not ${w}x${h}`); return st; };
   for (const b of stills) fs.writeFileSync(`${out}${tag}-beat${b}.png`, shot(beatFrame(b, bpm, fps)).toCanvas(sc.kx, sc.ky).toBuffer("image/png"));
   if (stillOnly) return { stills: stills.length, scale: sc };

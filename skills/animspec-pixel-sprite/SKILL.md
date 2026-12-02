@@ -21,8 +21,9 @@ The scripts import `@napi-rs/canvas` and `animspec` by bare name, and Node looks
 script, not in your project. Install them in the project, then link them in:
 
 ```bash
+npm init -y                                                  # a new, empty project folder needs a package.json first
 npm install animspec@0.13.0 @napi-rs/canvas@1.0.11          # in the project
-ln -s "$PWD/node_modules" <this skill>/node_modules           # or copy this skill folder into the project
+ln -s "$PWD/node_modules" <this skill>/node_modules           # skip this if the skill folder is INSIDE the project: Node finds the project's node_modules by itself
 node <this skill>/scripts/doctor.mjs                          # all "ok", or it prints the fix
 ```
 
@@ -59,7 +60,9 @@ Before drawing loops, settle the character and the style with a still:
 2. Pick the canvas: **16** (icon, crowd), **32** (the default: a face plus a body language), **64** (a hero
    with a hand and a prop). Read [references/canvas-and-palette.md](references/canvas-and-palette.md).
 3. Pick the palette: ink plus 3 to 5 ramps, at most 15 colours. If the video has brand colours, start from them.
-4. Draw **one pose** and look at it as a sheet (step 3 below). Offer the user two or three alternatives that
+4. Draw **one pose** for each of three candidates: a module whose `loops` is `{ pose: { beats: 1, fpb: 1 } }`. Then
+   `node scripts/sprite.mjs candidates a.mjs b.mjs c.mjs candidates.png` puts their first drawings side by side, big and at 1x, with
+   silhouettes and the bundled example's silhouette for contrast. Offer the user two or three alternatives that
    differ in kind (proportion, palette, prop), recommend one and name its weakness. **Stop for their answer.**
    Write `direction.md` with the answer under `## The user's answer`, as a `>` quote. A final video render needs it.
 
@@ -97,10 +100,20 @@ Without `era`, only the general rules apply.
 **Maps.** For a field screen or level, [references/tiles-and-maps.md](references/tiles-and-maps.md): `tiles-lib.mjs` draws 16 x 16 tiles at high resolution
 and quantizes them to background palettes, `tilemap.mjs` checks a map module, and `examples/mote-rpg-level.mjs` puts sprites, a text box and a
 beat timeline on `examples/rpg-level.mjs`; `examples/mote-rpg-scroll.mjs` scrolls a camera (`stage.view`) over a map two screens wide.
-**Any other screen** is a scene module rendered by `scripts/scene.mjs`: `export const scene = { bpm, beats, frame(f, b) }`
+**Any other screen** is a scene module. Import the screen buffer from `tiles-lib.mjs`, **not** `stage.mjs` (that one builds
+animspec spec layers, a different thing with the same name):
+
+```js
+import { Stage, mode7 } from "./scripts/tiles-lib.mjs";   // st.rect(x, y, w, h, hex), st.line(x0, y0, x1, y1, hex), st.text(str, x, y, hex, { shadow }) -> width,
+import { sparks, ring, twinkle, dust, hitSwap } from "./scripts/fx.mjs";   // st.panel(x, y, w, h, { ink, frame, lit, fill }), st.blit(pixels, palette, x, y), st.draw(layer, x, y, { wrap })
+```
+
+It is rendered by `scripts/scene.mjs`: `export const scene = { bpm, beats, frame(f, b) }`
 returns a 256 x 224 `Stage` per frame; `scene.mjs` keeps the beat clock, scales in whole pixels (or 8:7), encodes, runs
 the flash check and writes stills and a GIF. The `Stage` has `rect`, `ellipse`, `line`, `panel`, `text` (capitals and
 digits), `blit` (sprites), `draw` (layers, parallax with `wrap: "x"`), `view` (camera) and `mode7()` (a perspective floor).
+`scene.mjs` does not read `direction.md`: the stop for the user's answer is yours to keep. If the user is not there, render a
+draft, say in `direction.md` that the pick is your recommendation awaiting their answer, and never write an answer for them.
 A sprite at overworld size (16 x 24) is **its own pixel drawing**, not the big one shrunk (`examples/mote-rpg.mjs`). Hits and effects come
 from `scripts/fx.mjs` (palette colours, small, flash-aware).
 

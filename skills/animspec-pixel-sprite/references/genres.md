@@ -25,6 +25,10 @@ levels, characters, logo, music or exact layout.
 
 Not covered here: head-to-head fighting games (out of scope for this skill).
 
+**Puzzles on a symmetric shape.** A cube, a tesseract or any regular polytope looks the same after a quarter-turn in any
+plane: its outline "matches" after every move. Mark a part (a lit cell, a coloured face, one gem vertex) and make the
+goal about where that part lands.
+
 ## Choosing
 
 1. **What does the music want?** Steady and busy: platformer, shmup, rhythm. Calm or thoughtful: puzzle, adventure, RPG

@@ -3,7 +3,8 @@
 // animspec-pixel-sprite: build, sheet and check. Run `node sprite.mjs` for usage.
 import fs from "node:fs"; import path from "node:path";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
-import { buildSprite, loadModule, SIZES, ERAS, isRgb555, dimsOf, renderHi, quantizeCanvas, cleanup, autoPalette, exactScale } from "./sprite-lib.mjs";
+import { buildSprite, loadModule, SIZES, ERAS, isRgb555, dimsOf, renderHi, quantizeCanvas, cleanup, autoPalette, exactScale, drawLoops, DIGITS } from "./sprite-lib.mjs";
+import { fileURLToPath } from "node:url";
 import { readPack } from "./pack.mjs";
 import { die } from "./lib.mjs";
 
@@ -13,7 +14,8 @@ const USAGE = `usage:
   sprite.mjs sheet <pack-dir> <out.png> [--scale N] [--par 8:7]    model sheet: every drawing, 1x strip, silhouettes, palette
   sprite.mjs check <pack-dir>                                      pixel rules: palette, seams, ground, strays, timing (exit 1 on errors)
   sprite.mjs hires <sprite.mjs> <out.png> [--loop L --frame N]     the high-resolution drawing of a drawHi sprite, before quantizing
-  sprite.mjs quantize <in.png> <out.png> --size 32x48 [--colours 15]  any picture -> palette (median cut, RGB555) -> clusters cleaned`;
+  sprite.mjs quantize <in.png> <out.png> --size 32x48 [--colours 15]  any picture -> palette (median cut, RGB555) -> clusters cleaned
+  sprite.mjs candidates <a.mjs> <b.mjs> [c.mjs] <out.png> [--scale 8]  design step: each candidate's first drawing side by side, 1x, silhouettes, and the bundled example's silhouette to compare`;
 
 async function frames(pack, id) {
   const p = pack.parts[id], img = await loadImage(path.join(pack.dir, p.file)), c = createCanvas(p.width, p.height), g = c.getContext("2d"); g.drawImage(img, 0, 0);
@@ -79,10 +81,10 @@ if (cmd === "build") {
   for (const [id, p] of Object.entries(pack.parts)) {
     if (p.cellWidth !== SW || p.cellHeight !== SH) { errors.push(`${id}: cell is ${p.cellWidth}x${p.cellHeight}, not ${SW}x${SH}; keep sheets at true pixels`); continue; }
     const { frames: fr } = await frames(pack, id), loopName = id.split("-").slice(1).join("-"), lt = pack.design.loops[loopName];
-    const mask = fr.map((f) => f.px.map((q) => q[3] > 0)), bottoms = [], seam = [], diffs = []; let dup = 0, strays = 0, edges = 0;
+    const mask = fr.map((f) => f.px.map((q) => q[3] > 0)), bottoms = [], seam = [], diffs = [], edgeAt = new Map(); let dup = 0, strays = 0, edges = 0;
     fr.forEach((f, i) => {
-      let any = false, bottom = -1;
-      f.px.forEach((q, k) => { if (q[3] === 0) return; if (q[3] !== 255) errors.push(`${id}[${i}]: semi-transparent pixel (alpha ${q[3]}); sprites are hard-edged`); colours.add(hexOf(q)); any = true; const x = k % SW, y = Math.floor(k / SW); bottom = Math.max(bottom, y); if (x === 0 || y === 0 || x === SW - 1 || y === SH - 1) edges++;
+      let any = false, bottom = -1; const side = new Set();
+      f.px.forEach((q, k) => { if (q[3] === 0) return; if (q[3] !== 255) errors.push(`${id}[${i}]: semi-transparent pixel (alpha ${q[3]}); sprites are hard-edged`); colours.add(hexOf(q)); any = true; const x = k % SW, y = Math.floor(k / SW); bottom = Math.max(bottom, y); if (x === 0 || y === 0 || x === SW - 1 || y === SH - 1) { edges++; if (!edgeAt.has(i)) edgeAt.set(i, side); if (x === 0) side.add("left"); if (x === SW - 1) side.add("right"); if (y === 0) side.add("top"); if (y === SH - 1) side.add("bottom"); }
         let n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && x + dx >= 0 && y + dy >= 0 && x + dx < SW && y + dy < SH && f.px[(y + dy) * SW + x + dx][3]) n++; if (!n) strays++; });
       if (!any) errors.push(`${id}[${i}] is empty`); bottoms.push(bottom);
     });
@@ -105,7 +107,7 @@ if (cmd === "build") {
     if (fr.length > 1 && seamD > Math.max(big * 1.5, 12)) warns.push(`${id}: loop seam jumps ${seamD} pixels (the biggest step inside the loop is ${big}); the last drawing should lead into the first`);
     if (dup > fr.length / 2) warns.push(`${id}: ${dup} of ${fr.length - 1} drawings repeat the one before; fewer drawings per beat would do`);
     if (strays) warns.push(`${id}: ${strays} stray pixel${strays > 1 ? "s" : ""} with no neighbour (unless it is a spark on purpose, remove it)`);
-    if (edges) (pack.design.fit === "box" ? info : warns).push(`${id}: ${edges} drawn pixels touch the canvas edge; ${pack.design.fit === "box" ? "meta.fit is \"box\", so that is meant" : "art may be clipped (set meta.fit: \"box\" if the art is meant to fill its box)"}`);
+    if (edges) (pack.design.fit === "box" ? info : warns).push(`${id}: ${edges} drawn pixels touch the canvas edge (${[...edgeAt].map(([i, s]) => `drawing ${i}: ${[...s].join("+")}`).join(", ")}); ${pack.design.fit === "box" ? "meta.fit is \"box\", so that is meant" : "art may be clipped (set meta.fit: \"box\" if the art is meant to fill its box)"}`);
     const lo = Math.min(...bottoms), hi = Math.max(...bottoms);
     if (!/jump|hop|fall|fly|float|dodge/.test(loopName) && hi - lo > 1 && p.role === "loop") warns.push(`${id}: feet move ${hi - lo} rows (${lo}..${hi}); a grounded loop should keep its lowest pixel within 1 row`);
     if (lt) { const sec = fr.length / p.fps; if (Math.abs(sec - lt.beats * 60 / pack.design.bpm) > 0.002) errors.push(`${id}: ${fr.length} drawings at ${p.fps} fps last ${sec.toFixed(3)}s, not ${lt.beats} beats at ${pack.design.bpm} BPM`); if (lt.hitFrame !== undefined && lt.hitFrame >= fr.length) errors.push(`${id}: hit drawing ${lt.hitFrame} is outside the loop`); info.push(`${id}: ${fr.length} drawings, ${lt.beats} beat${lt.beats > 1 ? "s" : ""} (${(fr.length / p.fps).toFixed(3)}s), feet rows ${lo}..${hi}, seam ${seamD}px${lt.hitFrame !== undefined ? `, hit ${lt.hitFrame}` : ""}`); }
@@ -145,4 +147,16 @@ if (cmd === "build") {
   const pal = autoPalette([cv], Number(flag("colours", 15))), px = cleanup(quantizeCanvas(cv, W2, H2, pal, { exclude: [] }), { minCluster: Number(flag("min-cluster", 3)) }), o = createCanvas(W2, H2), g = o.getContext("2d");
   px.cells.forEach((r, y) => r.forEach((c, x) => { if (c !== ".") { g.fillStyle = pal.colors["123456789ABCDEF".indexOf(c)]; g.fillRect(x, y, 1, 1); } }));
   fs.writeFileSync(args[1], o.toBuffer("image/png")); console.log(`${W2}x${H2}, ${pal.colors.length} colours (RGB555): ${pal.colors.join(" ")} -> ${args[1]}`);
+} else if (cmd === "candidates") {
+  // the design step's sheet: each candidate module's first drawing, big and at 1x, its silhouette, and an example's silhouette for contrast
+  if (args.length < 3) die(USAGE, 2);
+  const files = args.slice(0, -1), out = args.at(-1), K = Number(flag("scale", 8)), mods = [];
+  for (const f of files) { const m = await loadModule(f), d = drawLoops(m, m.meta.bpm ?? 100), first = Object.values(d)[0].frames[0]; mods.push({ name: m.meta.name, px: first, colors: m.meta.palette.colors, ...dimsOf(m.meta) }); }
+  const ex = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "examples", "mote-snes2.mjs");
+  if (fs.existsSync(ex)) { const m = await loadModule(ex); mods.push({ name: "example (do not resemble)", px: drawLoops(m, 100).idle.frames[0], colors: m.meta.palette.colors, ...dimsOf(m.meta), example: true }); }
+  const cellW = Math.max(...mods.map((m) => m.w)) * K + 24, maxH = Math.max(...mods.map((m) => m.h)), W = cellW * mods.length + 10, H = maxH * K + maxH + 70, c = createCanvas(W, H), g = c.getContext("2d");
+  g.fillStyle = "#2b2838"; g.fillRect(0, 0, W, H); g.fillStyle = "#e9e4d6"; g.fillRect(0, maxH * K + 40, W, H - maxH * K - 40);
+  const paint = (m, x0, y0, k, sil) => m.px.cells.forEach((r, y) => r.forEach((d, x) => { if (d !== ".") { g.fillStyle = sil ? "#17141f" : m.colors[DIGITS.indexOf(d)] ?? "#ff00ff"; g.fillRect(x0 + x * k, y0 + y * k, k, k); } }));
+  mods.forEach((m, i) => { const x = 10 + i * cellW; g.font = "bold 14px sans-serif"; g.fillStyle = m.example ? "#8f89ad" : "#ffffff"; g.fillText(`${String.fromCharCode(65 + i)}. ${m.name}  ${m.w}x${m.h}`, x, 22); if (!m.example) paint(m, x, 32, K, false); paint(m, x, maxH * K + 50, 1, false); paint(m, x + m.w + 8, maxH * K + 50, 1, true); });
+  fs.writeFileSync(out, c.toBuffer("image/png")); console.log(`wrote ${out}: ${mods.filter((m) => !m.example).length} candidates${mods.some((m) => m.example) ? " + the example's silhouette" : ""}`);
 } else die(USAGE, 2);
