@@ -1,0 +1,53 @@
+# Adding a skill
+
+Every skill here follows the [Agent Skills specification](https://agentskills.io/specification), uses
+[animspec](https://github.com/tosin2013/animspec) to draw, and shares one kit.
+
+## 1. Create it
+
+```bash
+node scripts/new-skill.mjs animspec-documentary "Plan and render documentaries with animspec: narration-timed chapters, sourced claims, archive images and data. Use when someone wants a documentary, explainer or video essay."
+```
+
+This copies `templates/skill`, fills in the name and description, and copies the kit into `scripts/`.
+The name: lowercase letters, digits and single hyphens, matching the folder; start it with `animspec-`.
+
+## 2. Write SKILL.md
+
+- **The description decides when an agent loads the skill.** Say what it makes and when to use it, with the
+  words a user would type. Up to 1,024 characters, in double quotes.
+- **The body is the workflow, step by step**, under 500 lines. Move detail into `references/*.md` files, one
+  subject each, linked from SKILL.md with relative paths, one level deep.
+- **Keep the shared steps**: creative direction with stills before any render (`direction.md` quoting the user),
+  the flash check, and an honest delivery report.
+- Snippets: put `Selection: \`selectDetailed(...)\`` on the line above each JSON spec. The tests validate every
+  snippet and check its layers are in that selection.
+
+## 3. Code goes in the kit
+
+Scripts live in `packages/kit/src`, never in a skill. After any change:
+
+```bash
+npm run sync   # copy the kit into every skill's scripts/
+npm test       # fails if a copy is stale
+```
+
+- **Shared by more than one skill**, or likely to be: the kit.
+- **One production's art** (a particular mask or set): that production's folder under `out/`, not the repo.
+- **A rendering feature** (something every animspec user would want drawn the same way): an animspec issue, not
+  the kit. Examples: a pixel font (#171), grids larger than 64 × 64.
+
+What the kit has: timing (`analyze`, `suno-timing`), signal tracks (`track`), rendering and flash screening
+(`render`, `check-flash`), stills (`look`, `contact-sheet`), the vocabulary (`primitives`), pixels (`pixels`), and
+16-bit art (`art`: `shade`, `word`, `tiles`, `PAL`, `RAMPS`; `stage`: `Stage`).
+
+## 4. Test it
+
+`npm test` checks every skill: the frontmatter rules, links, script names, snippets, and that `scripts/` matches
+the kit. Add tests in `test/` for new kit code. Then try the skill cold: give a fresh agent only the skill folder
+and a small task, and fix every place it guesses.
+
+## 5. Keep out of git
+
+Songs, scripts with lyrics, voice recordings, rendered video and anything a user made: `out/` is ignored for this.
+Tests use synthesised audio and invented words.
