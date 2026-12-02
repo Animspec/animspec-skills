@@ -11,15 +11,17 @@ metadata:
 
 # __TITLE__
 
-What this skill makes, for whom, and what it never does. Paths are relative to this folder.
+What this skill makes, for whom, and what it never does. References are in this folder; commands run from your project.
 
 ## Workflow
 
 ### 0. Inventory
 
 ```bash
-node --version; ffmpeg -version | head -1
-npm install animspec@0.13.0 @napi-rs/canvas@1.0.11   # once, in the folder that holds this skill
+mkdir ~/videos/my-project && cd ~/videos/my-project && npm init -y
+npm install animspec@0.13.0 @napi-rs/canvas@1.0.11
+cp -R "/path/to/__NAME__/scripts" ./scripts   # the scripts beside node_modules: Node finds packages from the script's folder
+node scripts/doctor.mjs                         # all "ok", or it prints the fix
 ```
 
 ### 1. Creative direction, before anything is rendered
