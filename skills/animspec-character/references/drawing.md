@@ -13,7 +13,9 @@ export function draw(p, { frame, frames, oval, shift, mirror }) {
 }
 ```
 
-`meta` may also set `seed` (line wobble) and `recipe` (override fields of the era's recipe). A character that moves
+`meta` may also set `seed` (line wobble) and `recipe` (override fields of the era's recipe, below). `frames` and
+`fps` make a flipbook loop; a rig (a character with controls and moves) uses `rate` instead and is timed by the song:
+see [animation.md](animation.md). A character that moves
 should be a **rig** instead (controls and moves on beats): see [animation.md](animation.md). Don't draw outside the
 page; keep the character centred with some margin, its feet (if any) near y = 900.
 
@@ -48,3 +50,34 @@ Calls draw in order: later is on top.
 
 Build it and look at the sheet. A stray line, a part drawn behind the wrong thing, or a broken era rule is fixed in
 the module, then rebuilt.
+
+## The recipe: what `meta.recipe` can override
+
+Each era sets these (`ERAS` in `scripts/pen.mjs`); a drawing overrides any of them. `character.mjs check` rejects an
+unknown field.
+
+| Field | Does |
+|---|---|
+| `paper` | the page colour (hex). A drawing's `set()` paints over it; with no set, this is the page you see. `null` makes it transparent |
+| `ink` | the line colour |
+| `grain` | paper speckle, true or false |
+| `wobble` | how much lines shake; it multiplies each stroke's own `wobble` (0 makes every line even) |
+| `shading` | `"cel"` or `"airbrush"`: sets the defaults of the next two |
+| `shadows` | `"hard"` or `"soft"`: how `shade: true` fills draw (cel: hard, airbrush: soft) |
+| `highlights` | `"drop"`, `"hard"` or `"soft"`: how `light: true` fills draw (cel: dropped, airbrush: soft) |
+| `soft` | blur radius for soft fills, in page pixels (default 14) |
+| `outer`, `inner` | outline and inner line weight multipliers |
+| `vignette` | darkened page corners, 0 to 1 |
+
+**Highlights and the era rules.** Cel drops highlights; airbrush makes *every* shade and highlight soft, which breaks a
+rule like Saturday morning's "one hard shadow". For a glossy highlight on a hard-shadow era, keep cel and add
+`recipe: { highlights: "hard" }` (or `"soft"`): shadows stay hard. A soft fill is blurred inside its `clip` only, so
+give every soft fill a clip, or its blur spreads past the shape (a shoe shadow that reads as a second shine).
+
+## Helpers a drawing may import
+
+- `scripts/font.mjs` exports `GLYPHS`, a 5 x 7 capital font (A-Z, 0-9 and `' ’ - ? / +`), for a title or a
+  wordmark drawn with fills. It has no lower case and no `. _ >`: spell those out or draw them.
+- The helpers passed to `draw` (`oval`, `shift`, `mirror`) are described above; `animate.mjs` is for rigs
+  ([animation.md](animation.md)).
+

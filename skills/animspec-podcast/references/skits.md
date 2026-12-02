@@ -14,8 +14,8 @@ change, all timed to a voiced dialogue. You describe the staging in `timeline.js
 4. **The timeline**: `examples/kitchen-timeline.json` stages "The Kitchen After Dark".
 
 ```bash
-node $S/scripts/skit.mjs build timeline.json        # timing, track, specs/skit-N.json, project.json
-node $S/scripts/render.mjs project.json skit.mp4 --draft    # look, then without --draft
+node scripts/skit.mjs build timeline.json        # timing, track, specs/skit-N.json, project.json
+node scripts/render.mjs project.json skit.mp4 --draft    # look, then without --draft
 ```
 
 ## Beats

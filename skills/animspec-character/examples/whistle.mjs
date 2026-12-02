@@ -58,7 +58,8 @@ export function draw(p, c, { oval }) {
     p.fill("M 500 418 C 604 418 650 492 648 566 C 646 646 590 702 500 702 C 410 702 354 646 352 566 C 350 492 396 418 500 418 Z", W);
     p.group({ origin: [560, 404], translate: [0, -70 * c.lid], rotate: -22 * c.lid }, () => {
       p.fill("M 372 404 C 396 346 604 346 628 404 Z", K).fill(oval(500, 330, 30, 24), K).fill(oval(490, 322, 10, 7), W).fill("M 356 398 L 644 398 L 644 420 L 356 420 Z", K); });
-    for (const [cx, dir] of [[456, 1], [544, -1]]) { const px = cx + dir * 6 + c.look * 9; p.fill(oval(cx, 506, 34, 54), W).stroke(oval(cx, 506, 34, 54), 7, LINE);
+    // pie-cut pupils, both looking the same way (the hose rule): one offset and one wedge side for both eyes
+    for (const cx of [456, 544]) { const dir = 1, px = cx + 4 + c.look * 9; p.fill(oval(cx, 506, 34, 54), W).stroke(oval(cx, 506, 34, 54), 7, LINE);
       p.fill(oval(px, 524, 22, 34), K, oval(cx, 506, 34, 54)).fill(`M ${px} 522 L ${px + dir * 8} 484 L ${px + dir * 28} 500 Z`, W, [oval(cx, 506, 34, 54), oval(px, 524, 22, 34)]); }
     p.fill(oval(500, 586, 22, 14), K).fill(oval(494, 582, 6, 4), W);
     const d = 26 + c.mouth * 84, grin = `M 408 606 C 436 ${606 + d} 564 ${606 + d} 592 606 C 548 626 452 626 408 606 Z`;

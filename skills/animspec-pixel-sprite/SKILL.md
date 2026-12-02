@@ -18,16 +18,18 @@ folder as a vector character from [animspec-character](../animspec-character/SKI
 ## Set up once
 
 The scripts import `@napi-rs/canvas` and `animspec` by bare name, and Node looks for those next to the
-script, not in your project. Install them in the project, then link them in:
+script, not in your project. So copy the scripts into the project, beside its `node_modules`:
 
 ```bash
 npm init -y                                                  # a new, empty project folder needs a package.json first
 npm install animspec@0.13.0 @napi-rs/canvas@1.0.11          # in the project
-ln -s "$PWD/node_modules" <this skill>/node_modules           # skip this if the skill folder is INSIDE the project: Node finds the project's node_modules by itself
-node <this skill>/scripts/doctor.mjs                          # all "ok", or it prints the fix
+cp -R "<this skill>/scripts" ./scripts                        # copy again after updating the skill
+node scripts/doctor.mjs                                       # all "ok", or it prints the fix
 ```
 
-Every command below is written `node scripts/...`: run it with the skill folder's path in front.
+Every command below runs from the project folder. (If you'd rather run the skill's own copy, link the project's
+`node_modules` into the skill folder instead: `ln -s "$PWD/node_modules" <this skill>/node_modules`.) Examples import
+`../scripts/…`, so copy one into a folder beside `scripts/` (for example `art/`) before running it.
 
 ## What this skill does not do
 

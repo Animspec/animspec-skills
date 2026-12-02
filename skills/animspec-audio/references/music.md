@@ -29,7 +29,7 @@ they change. Summary as of 2026-12, from the user's own notes; the track page is
 ## The chip synth (built in, local, no licence)
 
 ```bash
-node $S/scripts/chip.mjs bed music/bed.wav --bpm 100 --bars 4 --mood calm --key D    # moods: calm, bright, tense
+node scripts/chip.mjs bed music/bed.wav --bpm 100 --bars 4 --mood calm --key D    # moods: calm, bright, tense
 ```
 
 A triangle bass, a square arpeggio, a noise hat and a kick, exactly `bars x 4` beats long so it lines up with a beat-timed
