@@ -59,7 +59,9 @@ that costs them. Quote it in `direction.md` under `## The user's answer`.
 - **Voice**: [references/voice.md](references/voice.md). Kokoro: `python providers/kokoro_say.py --plan audio-plan.json`
   with the caller's Python fills every Kokoro cue and saves each line's word timings.
 - **Music**: [references/music.md](references/music.md). Suno through the connector, a library track (save the
-  licence proof), or `chip.mjs bed`.
+  licence proof), or `chip.mjs bed`. For a **looping bed** (lofi, ambient, idle screens): `loop.mjs cut` picks the
+  whole-bar section that loops best and crossfades the seam; `audio.mjs finish` it; `loop.mjs seam audio --bpm B` checks
+  it; `loop.mjs extend` repeats picture and sound to any length (see the pixel-sprite loops reference).
 - **Dialogue** (podcasts, interviews, two characters talking): [references/dialogue.md](references/dialogue.md). Write a
   speaker-tagged script; `dialogue.mjs plan` turns it into cues, and after voicing, `dialogue.mjs layout` times the turns
   from the real audio (natural gaps, pauses, interruptions), matches levels, pans the speakers and writes `dialogue.json`
@@ -98,7 +100,7 @@ a TTS sidecar are estimated), and that nobody has listened to it but the user.
 
 ## Scripts
 
-`audio.mjs` (plan, check, mix, finish, measure, mux, credits, words), `dialogue.mjs` (script, layout, captions) and `chip.mjs` (a deterministic chip synth for
-retro effects and beds) come from the kit, synced into `scripts/`. `providers/kokoro_say.py` runs under the
+`audio.mjs` (plan, check, mix, finish, measure, mux, credits, words), `dialogue.mjs` (script, layout, captions) `chip.mjs` (a deterministic chip synth for
+retro effects and beds) and `loop.mjs` (seamless loops: cut, seam check, extend) come from the kit, synced into `scripts/`. `providers/kokoro_say.py` runs under the
 caller's Python. `examples/shadow-match-plan.json` is a finished plan: two Kokoro voices, a chip bed and chip effects
 scored to a 16-beat puzzle animation; `examples/two-voices.txt` is a two-character dialogue script.
