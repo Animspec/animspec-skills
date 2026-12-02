@@ -1,0 +1,132 @@
+---
+name: animspec-pixel-sprite
+description: "Draw an original pixel-art character as sprite sheets, animate it in beat-timed loops (idle, walk, attack, jump, hurt, dance) for a known BPM, and export a pack that animspec videos can use next to vector character packs. Use when the user wants pixel art, a sprite, a sprite sheet, 8-bit or 16-bit style characters, a chiptune or arcade look, an SNES-style era, a tile-based RPG field map, or a video that mixes pixel sprites with other styles. Draws 16, 32 or 64, and non-square sizes such as 32x48, with 15-colour RGB555 palettes, a hi-res-to-quantize pipeline, tile maps, true-pixel sheets and pack.json with pixelArt set; previews an MP4 or GIF (square or 8:7 pixels) and runs the flash check. Not for smooth cartoon rigs (use animspec-character) or full-screen LED pixel scenes (see the pixel-art reference in animspec-music-video)."
+license: Apache-2.0
+compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux."
+metadata:
+  author: tosin2013
+  version: "0.1"
+  animspec: "0.13.0"
+---
+
+# Pixel sprites for animspec
+
+Make an **original** pixel character, a few loops timed to the song's beat, and a pack the video skills
+can place. A sprite pack is an `animspec-pack/1` pack like any other, so it sits in the same `assets`
+folder as a vector character from [animspec-character](../animspec-character/SKILL.md), and one spec can show both.
+
+## Set up once
+
+The scripts import `@napi-rs/canvas` and `animspec` by bare name, and Node looks for those next to the
+script, not in your project. Install them in the project, then link them in:
+
+```bash
+npm install animspec@0.13.0 @napi-rs/canvas@1.0.11          # in the project
+ln -s "$PWD/node_modules" <this skill>/node_modules           # or copy this skill folder into the project
+node <this skill>/scripts/doctor.mjs                          # all "ok", or it prints the fix
+```
+
+Every command below is written `node scripts/...`: run it with the skill folder's path in front.
+
+## What this skill does not do
+
+- It does not copy existing characters, games or artists. Invent the character, and say so.
+- Sprites are **hand-built from code**: shapes, ramps, a few pixels placed on purpose. It will not match a pixel
+  artist's hand-pushed work; a 32 px character with 3 loops is the honest target. Say that in the delivery.
+- No photo-to-pixel conversion, no tilesets or levels, no audio.
+- `check` and the flash screen catch rule breaks and risky flashing, not bad taste. Look at the sheet.
+
+## Workflow
+
+### 0. Inventory
+
+Ask for, or look for: the BPM (a click track from the music-video skill's `analyze.mjs` gives it), the video size
+and where the sprite will stand, the palette or brand colours if any, and which vector packs it will share
+a scene with. No song yet: ask for a BPM and keep it as a variable, loops are cheap to rebuild.
+
+### 1. Creative direction: look first, then the loops
+
+Before drawing loops, settle the character and the style with a still:
+
+1. Write down the character in one line: silhouette (what you'd recognise in black), the one colour that is
+   theirs, one prop, one attitude. A prop that swings gives the attack a shape for free.
+2. Pick the canvas: **16** (icon, crowd), **32** (the default: a face plus a body language), **64** (a hero
+   with a hand and a prop). Read [references/canvas-and-palette.md](references/canvas-and-palette.md).
+3. Pick the palette: ink plus 3 to 5 ramps, at most 15 colours. If the video has brand colours, start from them.
+4. Draw **one pose** and look at it as a sheet (step 3 below). Offer the user two or three alternatives that
+   differ in kind (proportion, palette, prop), recommend one and name its weakness. **Stop for their answer.**
+   Write `direction.md` with the answer under `## The user's answer`, as a `>` quote. A final video render needs it.
+
+### 2. Draw the loops
+
+Copy [examples/starter.mjs](examples/starter.mjs) (or the finished character beside it) and edit. A sprite
+module exports three things:
+
+```js
+export const meta  = { name, id, size: 32, bpm: 100, palette: palette({ ink: "#..", skin: ramp("#.."), ... }) };
+export const loops = { idle: { beats: 2, fpb: 2 }, walk: { beats: 2, fpb: 4 }, attack: { beats: 2, fpb: 4, hit: 1 } };
+export function draw(px, { loop, frame, frames, t, beat, hit, c }) { /* draw one frame onto px */ }
+```
+
+`draw` runs once per drawing with a blank canvas; `t` goes 0 to just under 1 over the loop, `c` holds the palette
+digits. Draw from a formula of `t`, so loops close by construction and no frame depends on a random call.
+Helpers in `scripts/sprite-lib.mjs`: `palette`, `ramp`, `ball`, `slab`, `poly`, `line`, `fill`, `outline`, `selout`, `shadow`,
+`mirror`, `track` (keyframes over `t`), plus the kit's `Pixels` (`set`, `rect`, `stamp`, `paint`). Loops, frame counts
+and the move recipes are in [references/loops-and-timing.md](references/loops-and-timing.md).
+
+```bash
+node scripts/sprite.mjs build character.mjs packs/hero --bpm 100    # sheets + pack.json, prints each loop's timing
+node scripts/sprite.mjs sheet packs/hero hero-sheet.png             # LOOK at it before anything else
+node scripts/sprite.mjs check packs/hero                            # rules: palette, seams, feet, strays, timing
+```
+
+Look at `hero-sheet.png` at true size too (the light strip): a sprite that reads at 1x reads everywhere.
+Fix what you see, rebuild, look again. **Three rounds is a reasonable budget**; say how many you used.
+
+**Eras.** For a period look, set `era: "snes"` in `meta` and build the palette with `palette({...}, { era: "snes" })`. The
+rulebook, a drawing recipe and what `check` enforces (15 colours, RGB555, coloured outline, hue-shifted ramps, upper-left
+light, little dithering, size) are in [references/eras.md](references/eras.md); `examples/mote-snes.mjs` (pixel-placed, 32 x 32) and `examples/mote-snes2.mjs` (drawn at high resolution with `drawHi`, quantized and cleaned, 32 x 48) are finished ones. Prefer the second recipe for characters; preview with `--par 8:7` as well as square pixels.
+Without `era`, only the general rules apply.
+
+**Maps.** For a field screen or level, [references/tiles-and-maps.md](references/tiles-and-maps.md): `tiles-lib.mjs` draws 16 x 16 tiles at high resolution
+and quantizes them to background palettes, `tilemap.mjs` checks a map module, and `examples/mote-rpg-level.mjs` puts sprites, a text box and a
+beat timeline on `examples/rpg-level.mjs`. A sprite at overworld size is the same `drawHi` drawing at half size.
+
+### 3. Preview and flash check
+
+```bash
+node scripts/sprite-preview.mjs packs/hero hero.mp4 --loops idle,walk,attack --click --gif hero.gif
+```
+
+Plays each loop for a bar (4 beats), with a beat counter; `--click` adds a metronome so you can hear the timing
+(the hit of the attack should land on a click). The MP4 is kept **only if `check-flash` passes**, which the script runs.
+Never skip or weaken it. A hit flash or aura is where sprites fail: [references/safety.md](references/safety.md).
+
+### 4. Put it in a video
+
+Pixel sprites mix with other styles: use the pack's `useParts` and `placeSprite`, keep `smoothing: nearest`, scale in
+whole pixels, stand on the same ground line as the vector characters, cut between styles on the bar line.
+Read [references/mixing-styles.md](references/mixing-styles.md) before the first spec, and
+[references/export-and-packs.md](references/export-and-packs.md) for what the pack holds. The music-video skill's
+`render.mjs` and `contact-sheet.mjs` come along in `scripts/` for the render and for checking stills.
+
+### 5. Deliver, honestly
+
+Report: the files (sheet, `pack.json`, preview), each loop's beats, drawings and fps, the flash result in the words
+**"passed a WCAG 2.2 screening"** (it is not a certification), how many rounds you used, and what is still rough.
+Keep the sheets and `pack.json` together: the digests in `pack.json` fail if a PNG changes.
+
+## Rules
+
+- Original characters only. No real artists, games or characters by name, and no tracing existing sprites.
+- One palette per character, at most 15 colours, no half-transparent pixels; in-palette anti-aliasing is fine. An `era` adds its own rules (and warns on pillow shading and 1 px limbs).
+- Loops last whole beats. Pick `fpb` so a hit or footfall lands exactly on a drawing.
+- Sheets stay at **true pixels** (32 px cells for a 32 px sprite). The video scales them, with `nearest`.
+- Never skip the flash check. Never ship a preview that failed it.
+- No video before the user has answered on the direction.
+
+## Scripts
+
+All scripts are copies of the kit (see [references/vendored-scripts.md](references/vendored-scripts.md)). This skill adds
+`sprite-lib.mjs`, `sprite.mjs`, `sprite-preview.mjs`, `doctor.mjs`, `tiles-lib.mjs` and `tilemap.mjs`, and uses
+`pixels.mjs`, `art.mjs`, `stage.mjs`, `font.mjs`, `pack.mjs`, `check-flash.mjs` and the rest of the kit.

@@ -1,0 +1,63 @@
+// animspec-pixel-sprite: a tile-based map builder. Tiles are drawn at HIGH resolution (vector shapes, gradients), then
+// quantized cell by cell to a 15-colour RGB555 background palette: the same idea as drawHi sprites, for backgrounds.
+import { createCanvas, ImageData } from "@napi-rs/canvas";
+import { GLYPHS } from "./font.mjs";
+import { DIGITS, quantizeCanvas, isRgb555 } from "./sprite-lib.mjs";
+
+/** A seeded random number generator (mulberry32): the same seed always gives the same tile texture. */
+export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const hexRgb = (hx) => [1, 3, 5].map((i) => parseInt(hx.slice(i, i + 2), 16));
+const colourNames = (pal) => Object.fromEntries(Object.entries(pal.c).map(([n, d]) => [n, Array.isArray(d) ? d.map((x) => pal.colors[DIGITS.indexOf(x)]) : pal.colors[DIGITS.indexOf(d)]]));
+
+/** A screen: w x h opaque pixels in an RGBA buffer. Everything drawn onto it is a flat palette colour (no blending). */
+export class Stage {
+  constructor(w, h) { this.w = w; this.h = h; this.d = new Uint8ClampedArray(w * h * 4); }
+  clone() { const s = new Stage(this.w, this.h); s.d.set(this.d); return s; }
+  set(x, y, hx) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= this.w || y >= this.h) return this; const o = (y * this.w + x) * 4, [r, g, b] = hexRgb(hx); this.d[o] = r; this.d[o + 1] = g; this.d[o + 2] = b; this.d[o + 3] = 255; return this; }
+  get(x, y) { const o = (y * this.w + x) * 4; return "#" + [0, 1, 2].map((i) => this.d[o + i].toString(16).padStart(2, "0")).join(""); }
+  rect(x, y, w, h, hx) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.set(x + i, y + j, hx); return this; }
+  ellipse(cx, cy, rx, ry, hx) { for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) if (((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1) this.set(x, y, hx); return this; }
+  /** Draw a Pixels (digits) with its palette at x, y; "." is transparent; `swap` maps a digit to another hex (a hit flash). */
+  blit(px, pal, x, y, { flip = false, swap } = {}) { px.cells.forEach((r, j) => (flip ? [...r].reverse() : r).forEach((c, i) => { if (c !== ".") this.set(x + i, y + j, swap?.(c) ?? pal.colors[DIGITS.indexOf(c)]); })); return this; }
+  /** 5 x 7 capitals from the kit's font plus . , ! : (own marks); returns the pixel width drawn. `shadow` draws a 1 px drop shadow first. */
+  text(str, x, y, hx, { shadow } = {}) {
+    const P = { ".": [[0, 6]], ",": [[0, 6], [0, 7]], "!": [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4], [0, 6]], ":": [[0, 2], [0, 4]] }, draw = (ox, oy, col) => { let cx = x + ox; for (const ch of str.toUpperCase()) { if (ch === " ") { cx += 4; continue; } if (P[ch]) { for (const [i, j] of P[ch]) this.set(cx + i, y + oy + j, col); cx += 3; continue; } const g = GLYPHS[ch]; if (!g) throw new Error(`no pixel letter for "${ch}"`); for (let c = 0; c < 5; c++) { const bits = parseInt(g.slice(c * 2, c * 2 + 2), 16); for (let r = 0; r < 7; r++) if ((bits >> r) & 1) this.set(cx + c, y + oy + r, col); } cx += 6; } return cx - x; };
+    if (shadow) draw(1, 1, shadow); return draw(0, 0, hx);
+  }
+  /** A canvas at kx x ky screen pixels per stage pixel (nearest neighbour: no smoothing, no blending). */
+  toCanvas(kx = 1, ky = kx) { const n = createCanvas(this.w, this.h); n.getContext("2d").putImageData(new ImageData(this.d, this.w, this.h), 0, 0); const c = createCanvas(Math.round(this.w * kx), Math.round(this.h * ky)), g = c.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(n, 0, 0, c.width, c.height); return c; }
+}
+
+/** Build a tile map.
+ *  spec = { map: ["tttt...", ...] (one character a tile), legend: { ch: { pal, draw(g, c), post?(px, c) } },
+ *           objects?: [{ x, y, w, h, pal, draw(g, c), post?(put, c) }]   (metatiles in tile units, drawn over the ground),
+ *           palettes: { name: palette() }, tile = 16, scale = 6 (hi-res pixels per pixel), seed = 1, variants = 4 (texture variants per tile situation: a tile with the same neighbours repeats, so the map reuses tiles) }
+ *  draw(g, c) draws one tile on a canvas where 1 unit = 1 pixel (0..tile): c = { col (name -> "#hex" or [hexes]), v (a variant 0..variants-1 that varies by position), at(dx, dy) (the neighbouring
+ *  tile characters; off the map = this tile's own), ch, cx, cy, rnd(), phase, T }. An object's draw gets c.w, c.h in pixels, drawn from its top-left.
+ *  post(px, c) places pixel-exact details on the quantized tile (c.d = palette digits). Each tile takes the palette of its legend entry, or of the object on it.
+ *  phase: any number, passed to draw (animated water). Returns { stage, ids, tiles, stats }. */
+export function buildMap(spec, { phase = 0 } = {}) {
+  const { map, legend, palettes, tile: T = 16, scale: S = 6, seed = 1, variants = 4, objects = [] } = spec, rows = map.length, cols = map[0].length, stage = new Stage(cols * T, rows * T), ids = [], uniq = new Map(), used = {};
+  for (const [y, r] of map.entries()) if (r.length !== cols) throw new Error(`map row ${y} has ${r.length} tiles, row 0 has ${cols}`);
+  for (let cy = 0; cy < rows; cy++) { ids.push([]); for (let cx = 0; cx < cols; cx++) {
+    const ch = map[cy][cx], e = legend[ch]; if (!e) throw new Error(`no legend entry for "${ch}" at ${cx},${cy}`);
+    const objs = objects.filter((o) => cx >= o.x && cx < o.x + o.w && cy >= o.y && cy < o.y + o.h), palName = objs[0]?.pal ?? e.pal, pal = palettes[palName]; if (!pal) throw new Error(`no palette "${palName}"`);
+    const col = colourNames(pal), at = (dx, dy) => map[cy + dy]?.[cx + dx] ?? ch, v = (cx * 7 + cy * 13) % variants, sig = [ch, ...[[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]].map(([a, b]) => at(a, b))].join(""), rnd = rng(seed * 7919 + v * 104729 + [...sig].reduce((h, k) => (h * 31 + k.charCodeAt(0)) >>> 0, 7)), c = { col, d: pal.c, at, ch, cx, cy, v, rnd, phase, T, pal: palName };
+    const cv = createCanvas(T * S, T * S), g = cv.getContext("2d"); g.scale(S, S); e.draw(g, c);
+    for (const o of objs) { g.save(); g.translate((o.x - cx) * T, (o.y - cy) * T); o.draw(g, { ...c, w: o.w * T, h: o.h * T }); g.restore(); }
+    const px = quantizeCanvas(cv, T, T, pal, { exclude: [], aa: true }); e.post?.(px, c);
+    for (const o of objs) o.post?.((ox, oy, dg) => { const x = Math.round(ox - (cx - o.x) * T), y = Math.round(oy - (cy - o.y) * T); if (x >= 0 && y >= 0 && x < T && y < T) px.set(x, y, dg); }, c);
+    const key = palName + "|" + px.toString(); if (!uniq.has(key)) uniq.set(key, { id: uniq.size, pal: palName, px }); ids[cy].push(uniq.get(key).id);
+    (used[palName] ??= new Set()); px.cells.forEach((row, j) => row.forEach((d, i) => { if (d === ".") throw new Error(`tile ${cx},${cy} has a transparent pixel: draw an opaque ground`); used[palName].add(d); stage.set(cx * T + i, cy * T + j, pal.colors[DIGITS.indexOf(d)]); }));
+  } }
+  // hardware-ish counts: 8 x 8 tiles of a 4bpp layer (VRAM holds 1024 of them per layer)
+  const u8 = new Set(); for (let y = 0; y < stage.h; y += 8) for (let x = 0; x < stage.w; x += 8) { let k = ""; for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) k += stage.get(x + i, y + j) + ";"; u8.add(k); }
+  const stats = { cells: cols * rows, unique16: uniq.size, unique8: u8.size, palettes: Object.fromEntries(Object.entries(palettes).map(([n, p]) => [n, { defined: p.colors.length, used: used[n]?.size ?? 0, rgb555: p.colors.every(isRgb555) }])) };
+  return { stage, ids, tiles: [...uniq.values()], stats, cols, rows, T };
+}
+
+/** The unique 16 x 16 tiles as one sheet (8 across), true pixels, for tiles/*.png and reference. */
+export function tileset(tiles, palettes, T = 16) {
+  const across = 8, n = tiles.length, st = new Stage(across * T, Math.ceil(n / across) * T); st.rect(0, 0, st.w, st.h, "#ff00ff");
+  tiles.forEach((t, i) => st.blit(t.px, palettes[t.pal], (i % across) * T, Math.floor(i / across) * T)); return st;
+}

@@ -5,10 +5,11 @@ kit they share.
 
 | Path | What |
 |---|---|
-| `packages/kit/src` | the shared kit: timing, signal tracks, rendering, flash screening, look stills, and 16-bit art (shading, palettes, lettering, tiling, stages) |
+| `packages/kit/src` | the shared kit: timing, signal tracks, rendering, flash screening, look stills, 16-bit art (shading, palettes, lettering, tiling, stages), pixel sprites and tile maps |
 | `skills/animspec-music-video` | long and short music videos |
 | `skills/animspec-documentary` | narrated documentaries with sourced claims |
 | `skills/animspec-character` | reusable characters as asset packs: cartoon-era characters drawn with the pen, rigged to move on the beat and talk or sing |
+| `skills/animspec-pixel-sprite` | original pixel-art characters as sprite packs: SNES-era palettes, a hi-res-to-quantize pipeline, beat-timed loops, and tile-based field maps; mixes with vector character packs |
 
 To add one, see [docs/adding-a-skill.md](docs/adding-a-skill.md).
 
