@@ -1,0 +1,100 @@
+---
+name: animspec-audio
+description: "Plan, source, mix and finish the sound for a video: voice (narration, dialogue, characters), music (songs, beds, scores) and sound effects, as one cue sheet timed to the picture. Provider-neutral: the caller chooses where each sound comes from (Suno through its connector, Kokoro or another TTS run locally, a human recording, a licensed library, or the built-in chip synth), and the skill checks rights, mixes with music ducked under voice, finishes loudness to a platform target, re-measures the delivered file, writes the credits and gives word timings for captions and lip sync. Use when a video needs narration, a voice cast, a music bed, sound effects, a soundtrack for an animspec render, loudness normalisation, or an attribution list."
+license: Apache-2.0
+compatibility: "Requires Node.js 22+, ffmpeg and ffprobe on macOS or Linux. Providers are the caller's: Kokoro needs the caller's own Python with kokoro installed; Suno needs its connector and the user's account."
+metadata:
+  author: tosin2013
+  version: "0.1"
+---
+
+# animspec audio
+
+Sound for a video, in three layers (**voice, music, sound effects**) on one cue sheet, timed to the picture. The skill
+does not choose the sources: **the caller does**. It tells you what each cue needs, checks what comes back, and
+finishes it. Paths below are relative to this skill's folder; run scripts as `node $S/scripts/<name>.mjs`.
+
+## What this skill does not do
+
+- It does not install or pick a provider for you. Kokoro, Suno, a TTS service or a library account are the caller's.
+- It never spends credits or money on its own: **any generation that costs the user (Suno song creation, stems, paid
+  TTS, a library purchase) needs the user's explicit yes in this conversation**, every time.
+- No cloned or imitated real voices, and no songs "in the style of" a named living artist's voice. Original voices only.
+- No mastering beyond loudness and peak: no EQ, no stem separation, no restoration.
+- Listening is the user's: the checks catch levels, rights and timing, not taste. Say what you could not hear.
+
+## Workflow
+
+### 0. Inventory
+
+Ask for, or find: the picture (an MP4, or a render's duration, fps and BPM), where it will be published (sets the
+loudness target, [references/finishing.md](references/finishing.md)), **which providers the caller has** (the Suno
+connector? Kokoro in a Python env? a library account? recordings?), and who holds the rights to each. Then pick the
+route with the fallback order:
+
+| Available | Voice | Music | Effects |
+|---|---|---|---|
+| Suno + Kokoro (normal) | Kokoro for speech; Suno when it must sing | Suno for songs, sung hooks, custom beds | library or chip synth |
+| No Suno | Kokoro for all speech, multi-voice if needed | a licensed library bed, or the chip synth for 8/16-bit pieces | library or chip synth |
+| Nothing generative | a human recording, or no narration | library | library or chip synth |
+
+Only the voice has no library substitute. The chip synth (`chip.mjs`) is always there for retro pieces.
+
+### 1. Plan: write `audio-plan.json`
+
+One cue per sound, placed in seconds (`at`) or beats (`beat`, with the plan's `bpm`). Speakers are declared once
+with their provider and voice, so a scene can switch voices per line. The format is in
+[references/plan.md](references/plan.md). For story pieces, **plan the audio first** and cut the picture to it:
+voice, placed pauses and the music as one designed track. Silence is a cue too: leave it on purpose.
+
+```bash
+node $S/scripts/audio.mjs todo audio-plan.json     # what each cue still needs, grouped by provider
+```
+
+Show the user the cue list and the provider per layer, and **stop for their answer** before generating anything
+that costs them. Quote it in `direction.md` under `## The user's answer`.
+
+### 2. Fill the cues: one provider at a time
+
+- **Voice**: [references/voice.md](references/voice.md). Kokoro: `python providers/kokoro_say.py --plan audio-plan.json`
+  with the caller's Python fills every Kokoro cue and saves each line's word timings.
+- **Music**: [references/music.md](references/music.md). Suno through the connector, a library track (save the
+  licence proof), or `chip.mjs bed`.
+- **Effects**: [references/sfx.md](references/sfx.md). Freesound (CC0 first), Pixabay, or `chip.mjs sfx <preset>`.
+
+### 3. Check, mix, finish, deliver
+
+```bash
+node $S/scripts/audio.mjs check  audio-plan.json                 # every cue has a file and its rights paperwork
+node $S/scripts/audio.mjs mix    audio-plan.json mix.wav         # placed, music ducked under voice, cut to the picture's length
+node $S/scripts/audio.mjs finish mix.wav final.wav --tp -1.5     # two-pass loudness to -14 LUFS; -1.5 dBTP leaves room for AAC
+node $S/scripts/audio.mjs mux    picture.mp4 final.wav out.mp4   # the delivered file is re-measured; exit 1 if off target
+node $S/scripts/audio.mjs credits audio-plan.json credits.md     # attribution lines for the description, every source listed
+node $S/scripts/audio.mjs words  audio-plan.json timing.json     # word timings for captions and visemes (lip sync)
+```
+
+The animspec render scripts take the result directly: `scene.mjs --audio final.wav` (pixel scenes), and the
+music-video and documentary skills' `timing.json` + `track.mjs` read `words` for captions and mouth shapes.
+
+### 4. Deliver, honestly
+
+Hand over `out.mp4`, `final.wav`, `credits.md`, the licence folder, `mix.mix.json` (every input's digest) and the
+measured loudness of the delivered file. Say which provider made each layer, what was estimated (word timings without
+a TTS sidecar are estimated), and that nobody has listened to it but the user.
+
+## Rules
+
+- **The caller picks providers; the user approves spending.** Reading a Suno library or analysis is free; creating,
+  extending or separating is not.
+- **Rights travel with the file.** A library track's licence proof sits in the project next to it
+  ([references/licensing.md](references/licensing.md)); CC-BY needs its credit line; `check` fails without them.
+- **Measure the delivered file**, not the WAV: encoding moves true peak.
+- **Original voices only.** Kokoro's stock voices are fine; cloning a real person's voice is not.
+- Never put the user's songs, voices or client material into a repository.
+
+## Scripts
+
+`audio.mjs` (plan, check, mix, finish, measure, mux, credits, words) and `chip.mjs` (a deterministic chip synth for
+retro effects and beds) come from the kit, synced into `scripts/`. `providers/kokoro_say.py` runs under the
+caller's Python. `examples/shadow-match-plan.json` is a finished plan: two Kokoro voices, a chip bed and chip effects
+scored to a 16-beat puzzle animation.
