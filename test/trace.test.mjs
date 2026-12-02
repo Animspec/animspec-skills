@@ -30,7 +30,7 @@ test("trace --lineart: ink splits from paper at Otsu's cut, keeps thin lines, an
   const a = dark(0.15), b = dark(0.45), z = dark(1); assert.ok(a > 0 && a < b && b < z, `${a} < ${b} < ${z}`);
 });
 
-import { rigImage, pose, motion, deformPath, weights } from "../packages/kit/src/autorig.mjs";
+import { rigImage, pose, motion, deformPath, weights, analyze } from "../packages/kit/src/autorig.mjs";
 test("autorig: bones come from the shape itself; more levels mean more joints; points bend with their own limb", async () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), "rig-")), src = path.join(d, "x.png"), c = createCanvas(600, 600), g = c.getContext("2d");
   g.fillStyle = "#f7f3e8"; g.fillRect(0, 0, 600, 600); g.strokeStyle = "#c8783c"; g.lineCap = "round"; g.lineWidth = 70;   // a plus sign: four limbs from a centre
@@ -42,5 +42,6 @@ test("autorig: bones come from the shape itself; more levels mean more joints; p
   assert.ok(Math.hypot(r1.root[0] - 300, r1.root[1] - 300) < 30, `root at the centre: ${r1.root}`); assert.ok(r1.map?.rle);
   const tip = [300, 80], w = weights(r1, tip); assert.ok(w.every(([b]) => b >= 0), "a tip belongs to a limb, not the root");
   const P = pose(r1, motion(r1, 0.5, { beats: 2 }).angles), moved = deformPath("M 300 80 L 300 300", r1, P).split(" ").map(Number);
+  const an = await analyze(src); assert.equal(an.mode.use, "trace", JSON.stringify(an.mode)); assert.ok(an.fidelity.retention >= 0.6); assert.ok(an.figure && an.figure.limbs.length >= 4);
   assert.ok(Math.hypot(moved[1] - 300, moved[2] - 80) > 5, "the tip moves"); assert.ok(Math.hypot(moved[4] - 300, moved[5] - 300) < 8, "the centre stays (near the root)");
 });

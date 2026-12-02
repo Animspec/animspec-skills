@@ -11,7 +11,7 @@
 //       draws the trace on (pencil, ink, colour), then brings it alive: a wave runs down each limb on the beat, tips lag
 import fs from "node:fs"; import os from "node:os"; import path from "node:path"; import { execFileSync } from "node:child_process"; import { fileURLToPath, pathToFileURL } from "node:url";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
-import { skeletonize } from "./trace.mjs";
+import { skeletonize, traceImage } from "./trace.mjs";
 import { Pen } from "./pen.mjs";
 
 const SEG = { 1: Infinity, 2: 2.6, 3: 1.2 };   // a bone's length in units of the limb's thickness (1: one bone per limb)
@@ -117,8 +117,21 @@ export async function analyze(image, { work = 320 } = {}) {
   if (!separable) ideas.push("animate the whole picture: draw it on (pencil, ink, colour), then a slow camera push or parallax; no rig (the figure doesn't separate from the background)");
   else { ideas.push(`draw it on, then bring it alive with an auto-rig at level ${level}`); for (const l of limbs) ideas.push(`${l.dir === "up" ? "raise or wave" : l.dir === "down" ? "step or kick" : "swing or point"} the ${l.dir}-pointing limb (${l.length}x the body's thickness long${l.length > 3 ? ": long enough to bend smoothly" : ""})`); }
   if (flashRisk) ideas.push("CAUTION: many small bright shapes on dark (lightning, sparks): keep them still or fade them slowly; flickering them would fail the flash check");
+  // trace or puppet? Measure it: trace the picture small, render the trace, and compare edge detail with the original.
+  // Retention = how much of the original's edge energy the trace reproduces (1 = all of it).
+  const measure = async () => { const W2 = 320, data = await traceImage(image, { colours: 12, detail: kind.startsWith("line") ? 4 : 3, width: W2, lineart: kind.startsWith("line") }), H2 = data.height;
+    const p = new Pen(W2, H2); if (data.base) p.fill(`M 0 0 L ${W2} 0 L ${W2} ${H2} L 0 ${H2} Z`, data.base); for (const r of data.regions) p.fill(r.d, r.fill); const tr = p.render({ progress: 1, recipe: { grain: false, wobble: 0 } });
+    const o = createCanvas(W2, H2); o.getContext("2d").drawImage(img, 0, 0, W2, H2); const A = o.getContext("2d").getImageData(0, 0, W2, H2).data, B = tr.getContext("2d").getImageData(0, 0, W2, H2).data;
+    const L = (D, i) => 0.2126 * D[i] + 0.7152 * D[i + 1] + 0.0722 * D[i + 2], grad = (D, x, y) => { const i = (y * W2 + x) * 4; return Math.abs(L(D, i + 4) - L(D, i - 4)) + Math.abs(L(D, i + W2 * 4) - L(D, i - W2 * 4)); };
+    let ea = 0, kept = 0, err = 0; for (let y = 1; y < H2 - 1; y++) for (let x = 1; x < W2 - 1; x++) { const ga = grad(A, x, y), gb = grad(B, x, y); ea += ga; kept += Math.min(ga, gb); const i = (y * W2 + x) * 4; err += Math.abs(L(A, i) - L(B, i)); }
+    return { retention: +(kept / (ea || 1)).toFixed(2), toneError: +(err / ((W2 - 2) * (H2 - 2))).toFixed(1) }; };
+  const fidelity = await measure();
+  const mode = !separable ? { use: "whole picture", why: "no figure separates from the background: draw it on, then move the camera (nothing to rig)" }
+    : fidelity.retention >= 0.6 ? { use: "trace", why: `the trace keeps ${Math.round(fidelity.retention * 100)}% of the picture's edge detail: the pen version is faithful, editable, and draws itself on` }
+    : fidelity.retention >= 0.4 ? { use: "trace, then puppet", why: `the trace keeps ${Math.round(fidelity.retention * 100)}% of the edge detail: draw it on as a trace, then dissolve into the original artwork and bring that alive (puppet) to keep faces and shading` }
+    : { use: "puppet", why: `the trace keeps only ${Math.round(fidelity.retention * 100)}% of the edge detail: animate the original picture itself (an image warp on the same rig) so its detail survives` };
   const prompt = [!separable && "a single character on a plain, light, empty background", cover > 0.6 && "the whole figure in frame with space around it", kind.startsWith("painting") && "flat colours with clean dark outlines (cartoon or cel style), not painterly shading", limbs.length < 2 && separable && "arms and legs clearly apart from the body (an open pose: a star jump, a wave)", flashRisk && "no lightning, sparks or glow effects"].filter(Boolean);
-  return { kind, flatness: +flatness.toFixed(2), separatedBy: sil.method ?? "background colour", colours: colours.size, figure: separable ? { cover: +cover.toFixed(2), limbs, bones } : null, background: sil.bg, flashRisk, recommend: { detail, level, lineart: kind.startsWith("line"), renderSecondsPer10s: Math.round(({ 1: 60, 2: 90, 3: 150, 4: 260, 5: 360 })[detail] * (kind.startsWith("line") ? 1.4 : 1)) }, ideas, betterPrompt: prompt.length ? `For a cleaner animation, ask the image generator for: ${prompt.join("; ")}.` : "This picture already suits tracing and rigging." };
+  return { mode, fidelity, kind, flatness: +flatness.toFixed(2), separatedBy: sil.method ?? "background colour", colours: colours.size, figure: separable ? { cover: +cover.toFixed(2), limbs, bones } : null, background: sil.bg, flashRisk, recommend: { detail, level, lineart: kind.startsWith("line"), renderSecondsPer10s: Math.round(({ 1: 60, 2: 90, 3: 150, 4: 260, 5: 360 })[detail] * (kind.startsWith("line") ? 1.4 : 1)) }, ideas, betterPrompt: prompt.length ? `For a cleaner animation, ask the image generator for: ${prompt.join("; ")}.` : "This picture already suits tracing and rigging." };
 }
 
 // ---------- skinning ----------
