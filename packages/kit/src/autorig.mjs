@@ -3,6 +3,7 @@
 // ends become tips, junctions become joints, the thickest point becomes the root, and the level decides how many bones
 // each limb gets. Every traced point is skinned to its nearest bones, so the drawing bends instead of breaking.
 //
+//   autorig.mjs analyze <image>      what the picture is, what could move, flash risks, a recommendation and a better prompt
 //   autorig.mjs rig     <image> <trace.mjs> <rig.json> [--level 1|2|3]   bones from the picture the trace was made from
 //   autorig.mjs show    <trace.mjs> <rig.json> <out.png>                 the trace with its bones and joints drawn over it
 //   autorig.mjs animate <trace.mjs> <rig.json> <out.mp4> [--draw 4] [--alive 6] [--bpm 100] [--swing 1]
@@ -15,13 +16,23 @@ import { Pen } from "./pen.mjs";
 const SEG = { 1: Infinity, 2: 2.6, 3: 1.2 };   // a bone's length in units of the limb's thickness (1: one bone per limb)
 
 /** The figure's silhouette: everything that isn't the background colour (sampled on the border), holes filled. */
-function silhouette(img, w) {
+function silhouette(img, w, { close = 0, outline = false } = {}) {
   const h = Math.round((img.height / img.width) * w), c = createCanvas(w, h), g = c.getContext("2d"); g.drawImage(img, 0, 0, w, h);
   const d = g.getImageData(0, 0, w, h).data, n = w * h, border = [];
   for (let x = 0; x < w; x++) border.push(x, (h - 1) * w + x); for (let y = 0; y < h; y++) border.push(y * w, y * w + w - 1);
   const med = [0, 1, 2].map((k) => border.map((i) => d[i * 4 + k]).sort((a, b) => a - b)[border.length >> 1]), far = (i) => Math.abs(d[i * 4] - med[0]) + Math.abs(d[i * 4 + 1] - med[1]) + Math.abs(d[i * 4 + 2] - med[2]) > 60;
-  const outside = new Uint8Array(n), st = border.filter((i) => !far(i)); for (const i of st) outside[i] = 1;   // flood the background from the border
-  while (st.length) { const i = st.pop(), x = i % w, y = (i / w) | 0; for (const [a, b] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { if (a < 0 || b < 0 || a >= w || b >= h) continue; const j = b * w + a; if (!outside[j] && !far(j)) { outside[j] = 1; st.push(j); } } }
+  if (outline) {   // the outline wall: a cartoon figure is ringed by dark ink; flood the background from the edges and stop at the ink
+    const L = (i) => 0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2], wall2 = new Uint8Array(n);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (L(y * w + x) < 60) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const a = x + i, b = y + j; if (a >= 0 && b >= 0 && a < w && b < h) wall2[b * w + a] = 1; }
+    const out2 = new Uint8Array(n), q = []; for (const i of border) if (!wall2[i] && !out2[i]) { out2[i] = 1; q.push(i); }
+    for (let k = 0; k < q.length; k++) { const i = q[k], x = i % w, y = (i / w) | 0; for (const [a, b] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { if (a < 0 || b < 0 || a >= w || b >= h) continue; const j = b * w + a; if (!out2[j] && !wall2[j]) { out2[j] = 1; q.push(j); } } }
+    // keep only the biggest enclosed piece (the figure), not every outlined pebble
+    const m = Uint8Array.from(out2, (v) => (v ? 0 : 1)), lab = new Int32Array(n).fill(-1), sizes = []; for (let s0 = 0; s0 < n; s0++) { if (!m[s0] || lab[s0] >= 0) continue; const id = sizes.length, st2 = [s0]; lab[s0] = id; let c2 = 0; while (st2.length) { const i = st2.pop(); c2++; const x = i % w, y = (i / w) | 0; for (const [a, b] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { if (a < 0 || b < 0 || a >= w || b >= h) continue; const j = b * w + a; if (m[j] && lab[j] < 0) { lab[j] = id; st2.push(j); } } } sizes.push(c2); }
+    const big = sizes.indexOf(Math.max(...sizes)); return { w, h, mask: Uint8Array.from(lab, (v) => (v === big ? 1 : 0)), bg: "#" + med.map((v) => v.toString(16).padStart(2, "0")).join(""), method: "outline" };
+  }
+  let wall = null; if (close) { wall = new Uint8Array(n); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (far(y * w + x)) for (let j = -close; j <= close; j++) for (let i = -close; i <= close; i++) { const a = x + i, b = y + j; if (a >= 0 && b >= 0 && a < w && b < h) wall[b * w + a] = 1; } }   // ink lines thickened so open outlines enclose the figure
+  const blocked = (i) => (wall ? wall[i] : far(i)), outside = new Uint8Array(n), st = border.filter((i) => !blocked(i)); for (const i of st) outside[i] = 1;   // flood the background from the border
+  while (st.length) { const i = st.pop(), x = i % w, y = (i / w) | 0; for (const [a, b] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { if (a < 0 || b < 0 || a >= w || b >= h) continue; const j = b * w + a; if (!outside[j] && !blocked(j)) { outside[j] = 1; st.push(j); } } }
   return { w, h, mask: Uint8Array.from(outside, (v) => (v ? 0 : 1)), bg: "#" + med.map((v) => v.toString(16).padStart(2, "0")).join("") };
 }
 
@@ -59,7 +70,9 @@ export function bonesOf({ w, h, mask }, level = 2) {
 
 /** Rig data for a trace: bones scaled to the trace's coordinates. */
 export async function rigImage(image, trace, { level = 2, work = 320 } = {}) {
-  const img = await loadImage(image), sil = silhouette(img, work), r = bonesOf(sil, level), s = trace.meta.width / work, S = ([x, y]) => [+(x * s).toFixed(1), +(y * s).toFixed(1)];
+  const img = await loadImage(image); let sil = silhouette(img, work); const edge = (q) => { let e = 0; for (let x = 0; x < q.w; x++) e += q.mask[x] + q.mask[(q.h - 1) * q.w + x]; for (let y = 0; y < q.h; y++) e += q.mask[y * q.w] + q.mask[y * q.w + q.w - 1]; return e / (2 * (q.w + q.h)); }, cv = (m) => m.reduce((a, v) => a + v, 0) / m.length;
+  if (!(cv(sil.mask) > 0.03 && cv(sil.mask) < 0.85 && edge(sil) < 0.25)) sil = silhouette(img, work, { outline: true });
+  const r = bonesOf(sil, level), s = trace.meta.width / work, S = ([x, y]) => [+(x * s).toFixed(1), +(y * s).toFixed(1)];
   // which bone owns each pixel of the figure, by distance travelled INSIDE the shape (a geodesic Voronoi map): a head point
   // reaches the arm only round through the neck, so it stays with the head
   const { w, h, mask } = sil, own = new Int16Array(w * h).fill(-2), q = [], seed = (x, y, v) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= w || y >= h) return; const i = y * w + x; if (mask[i] && own[i] === -2) { own[i] = v; q.push(i); } };
@@ -68,6 +81,43 @@ export async function rigImage(image, trace, { level = 2, work = 320 } = {}) {
   for (let k = 0; k < q.length; k++) { const i = q[k], x = i % w, y = (i / w) | 0; for (const [a2, b2] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { if (a2 < 0 || b2 < 0 || a2 >= w || b2 >= h) continue; const j = b2 * w + a2; if (mask[j] && own[j] === -2) { own[j] = own[i]; q.push(j); } } }
   let rle = "", run = 0, cur = own[0]; for (let i = 1; i <= own.length; i++) { if (i < own.length && own[i] === cur) { run++; continue; } rle += `${cur + 2}:${run + 1},`; cur = own[i]; run = 0; }
   return { level, bg: sil.bg, root: S(r.root), thick: +(r.rootThick * s).toFixed(1), bones: r.bones.map((b) => ({ a: S(b.a), b: S(b.b), parent: b.parent, depth: b.depth, chain: b.chain })), map: { w, h, scale: s, rle } };
+}
+
+// ---------- analysis: what could this picture become? ----------
+/** Measurable facts about a picture before anything is traced: what kind of picture it is, whether a figure separates from
+ *  the background, its limbs (from the skeleton), thin parts that would bend well, a flash risk, and a recommendation.
+ *  The agent adds what only eyes can tell (what the figure IS, and whether the user may use it). */
+export { silhouette };
+export async function analyze(image, { work = 320 } = {}) {
+  const img = await loadImage(image), c = createCanvas(work, Math.round((img.height / img.width) * work)), g = c.getContext("2d"), w = c.width, h = c.height, n = w * h; g.drawImage(img, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data, lum = new Float32Array(n); let bright = 0, sat = 0;
+  for (let i = 0; i < n; i++) { const r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b); lum[i] = 0.2126 * r + 0.7152 * gg + 0.0722 * b; if (lum[i] > 200) bright++; sat += mx ? (mx - mn) / mx : 0; }
+  const hist = new Array(16).fill(0); for (const v of lum) hist[Math.min(15, v >> 4)]++;
+  const extremes = (hist[0] + hist[1] + hist[14] + hist[15]) / n, colours = new Set(); for (let i = 0; i < n; i += 3) colours.add(((d[i * 4] >> 5) << 6) | ((d[i * 4 + 1] >> 5) << 3) | (d[i * 4 + 2] >> 5));
+  let flat = 0; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = (y * w + x) * 4; let same = true; for (const o of [4, -4, w * 4, -w * 4]) if (Math.abs(d[i] - d[i + o]) + Math.abs(d[i + 1] - d[i + o + 1]) + Math.abs(d[i + 2] - d[i + o + 2]) > 12) { same = false; break; } if (same) flat++; }
+  const flatness = flat / ((w - 2) * (h - 2)), line = extremes > 0.85 && sat / n < 0.15;
+  const kind = line ? "line art (ink on paper)" : flatness > 0.75 ? "flat cartoon colour" : flatness > 0.45 ? "illustration (cel-shaded colour)" : "painting or photo (continuous tone)";
+  const ok = (m, lim) => { const cv = m.reduce((a, v) => a + v, 0) / n; let e = 0; for (let x = 0; x < w; x++) e += m[x] + m[(h - 1) * w + x]; for (let y = 0; y < h; y++) e += m[y * w] + m[y * w + w - 1]; return cv > 0.03 && cv < 0.85 && e / (2 * (w + h)) < lim; };
+  let sil = silhouette(img, work, { close: line ? 3 : 0 }); if (!ok(sil.mask, 0.25) && !line) { const o = silhouette(img, work, { outline: true }); if (ok(o.mask, 0.35)) sil = o; }
+  const { mask } = sil, meanLum = lum.reduce((a, v) => a + v, 0) / n;
+  const cover = mask.reduce((a, v) => a + v, 0) / n; let edgeTouch = 0; for (let x = 0; x < w; x++) edgeTouch += mask[x] + mask[(h - 1) * w + x]; for (let y = 0; y < h; y++) edgeTouch += mask[y * w] + mask[y * w + w - 1];
+  const separable = cover > 0.03 && cover < 0.85 && edgeTouch / (2 * (w + h)) < (sil.method === "outline" ? 0.35 : 0.25);
+  let limbs = [], bones = 0;
+  if (separable) { try { const r = bonesOf(sil, 2); bones = r.bones.length; const tips = r.bones.filter((b) => !r.bones.some((o) => o.parent === r.bones.indexOf(b)));
+    for (const t of tips) { let len = 0, k = r.bones.indexOf(t), first = t; while (k >= 0) { const b = r.bones[k]; len += Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]); first = b; k = b.parent; }
+      const dx = t.b[0] - r.root[0], dy = t.b[1] - r.root[1], ang = (Math.atan2(dy, dx) * 180) / Math.PI, dir = ang > -135 && ang < -45 ? "up" : ang >= 45 && ang <= 135 ? "down" : Math.abs(ang) <= 45 ? "right" : "left";
+      if (len > r.rootThick * 1.2) limbs.push({ dir, length: +(len / r.rootThick).toFixed(1), tip: t.b.map((v) => Math.round(v / work * 100)) }); }
+    limbs.sort((a, b) => b.length - a.length); limbs = limbs.slice(0, 6); } catch { /* no figure */ } }
+  // flash risk: many small, very bright shapes on a dark ground (lightning, sparks) would strobe if animated as flickers
+  let brightBits = 0; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (lum[i] > 220 && (lum[i - 1] < 120 || lum[i + 1] < 120 || lum[i - w] < 120 || lum[i + w] < 120)) brightBits++; }
+  const flashRisk = meanLum < 110 && brightBits / n > 0.01;   // sparks or lightning on a dark ground; ink on white paper is not a flash risk
+  const level = limbs.length >= 5 ? 3 : limbs.length >= 2 ? 2 : 1, detail = kind.startsWith("line") ? 4 : kind.startsWith("flat") ? 2 : 3;
+  const ideas = [];
+  if (!separable) ideas.push("animate the whole picture: draw it on (pencil, ink, colour), then a slow camera push or parallax; no rig (the figure doesn't separate from the background)");
+  else { ideas.push(`draw it on, then bring it alive with an auto-rig at level ${level}`); for (const l of limbs) ideas.push(`${l.dir === "up" ? "raise or wave" : l.dir === "down" ? "step or kick" : "swing or point"} the ${l.dir}-pointing limb (${l.length}x the body's thickness long${l.length > 3 ? ": long enough to bend smoothly" : ""})`); }
+  if (flashRisk) ideas.push("CAUTION: many small bright shapes on dark (lightning, sparks): keep them still or fade them slowly; flickering them would fail the flash check");
+  const prompt = [!separable && "a single character on a plain, light, empty background", cover > 0.6 && "the whole figure in frame with space around it", kind.startsWith("painting") && "flat colours with clean dark outlines (cartoon or cel style), not painterly shading", limbs.length < 2 && separable && "arms and legs clearly apart from the body (an open pose: a star jump, a wave)", flashRisk && "no lightning, sparks or glow effects"].filter(Boolean);
+  return { kind, flatness: +flatness.toFixed(2), separatedBy: sil.method ?? "background colour", colours: colours.size, figure: separable ? { cover: +cover.toFixed(2), limbs, bones } : null, background: sil.bg, flashRisk, recommend: { detail, level, lineart: kind.startsWith("line"), renderSecondsPer10s: Math.round(({ 1: 60, 2: 90, 3: 150, 4: 260, 5: 360 })[detail] * (kind.startsWith("line") ? 1.4 : 1)) }, ideas, betterPrompt: prompt.length ? `For a cleaner animation, ask the image generator for: ${prompt.join("; ")}.` : "This picture already suits tracing and rigging." };
 }
 
 // ---------- skinning ----------
@@ -110,7 +160,9 @@ export function deformPath(d, rig, P, W = new Map()) {
 /** The procedural motion: a wave runs out along every limb; deeper bones lag (follow-through) and swing a little more. */
 export function motion(rig, beat, { beats = 2, swing = 1 } = {}) {
   const amp = { 1: 14, 2: 9, 3: 6 }[rig.level] * swing, ph = (beat / beats) * Math.PI * 2;
-  return { angles: rig.bones.map((b) => amp * Math.sin(ph - b.depth * 0.9 + (b.chain % 2 ? Math.PI : 0)) * (1 + 0.15 * b.depth)), root: [0, -Math.abs(Math.sin(ph)) * rig.thick * 0.12] };
+  // bones pointing down (legs on the ground) shift gently; everything else (arms, scarves, tails, hair) swings
+  const plant = (b) => { const vx = b.b[0] - b.a[0], vy = b.b[1] - b.a[1]; return vy > Math.abs(vx) * 1.2 ? 0.25 : 1; };
+  return { angles: rig.bones.map((b) => amp * plant(b) * Math.sin(ph - b.depth * 0.9 + (b.chain % 2 ? Math.PI : 0)) * (1 + 0.15 * b.depth)), root: [0, -Math.abs(Math.sin(ph)) * rig.thick * 0.12] };
 }
 
 /** A Pen of the trace with every path deformed by the pose (data from the trace module; same order as its draw()). */
@@ -120,8 +172,14 @@ function posedPen(mod, rig, P, cache) {
   // the background (big regions in the background colour) stays put, drawn WITHOUT its holes: its holes are the figure's
   // rest pose, and once the figure moves they would show through as a ghost. Small background-coloured details (buttons,
   // eye highlights) belong to the figure and move with it.
-  const big = D.regions[0]?.area ?? 1, still = (r) => rig.bg && near(r.fill, rig.bg) && r.area > big * 0.2;
-  for (const r of D.regions) p.fill(still(r) ? r.outline : def(r.d), r.fill);
+  // a region outside the figure's cut-out (or, without a map, a big background-coloured one) is background: still
+  const big = D.regions[0]?.area ?? 1, inside = (pt) => { const m = rig.map; if (!m) return false; ownerMaps.get(rig) ?? owner(rig, [0, 0]); const x = Math.round(pt[0] / m.scale), y = Math.round(pt[1] / m.scale); return x >= 0 && y >= 0 && x < m.w && y < m.h && ownerMaps.get(rig)[y * m.w + x] !== -2; };
+  const stillMemo = new Map(), still = (r) => { if (stillMemo.has(r)) return stillMemo.get(r); let v;
+    if (rig.map) { const nums = r.outline.match(/-?\d*\.?\d+/g).map(Number), pts = []; for (let i = 0; i + 1 < nums.length; i += 2) pts.push([nums[i], nums[i + 1]]); const pick = pts.filter((_, i) => i % Math.max(1, Math.floor(pts.length / 24)) === 0); v = pick.filter(inside).length / pick.length < 0.5; }
+    else v = rig.bg && near(r.fill, rig.bg) && r.area > big * 0.2;
+    stillMemo.set(r, v); return v; };
+  for (const r of D.regions) if (still(r)) p.fill(r.outline, r.fill);   // background first, whole (its holes are the figure's rest pose)
+  for (const r of D.regions) if (!still(r)) p.fill(def(r.d), r.fill);
   for (const r of D.regions) if (r.ink && !still(r)) p.stroke(def(r.outline), Math.max(1.6, mod.meta.width / 900) * (r.area > big * 0.02 ? 1.4 : 1), { taper: [0.04, 0.04], wobble: 0, color: r.ink });
   return p;
 }
@@ -130,7 +188,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const [cmd, ...rest] = process.argv.slice(2), pos = rest.filter((a, i) => !a.startsWith("--") && !rest[i - 1]?.startsWith("--")), flag = (n, d) => { const i = rest.indexOf(`--${n}`); return i < 0 ? d : rest[i + 1]; }, die = (m, c = 1) => { console.error(m); process.exit(c); };
   const load = async (f) => import(pathToFileURL(path.resolve(f)).href);
   try {
-    if (cmd === "rig" && pos.length === 3) { const mod = await load(pos[1]), rig = await rigImage(pos[0], mod, { level: Number(flag("level", 2)) }); fs.writeFileSync(pos[2], JSON.stringify(rig, null, 1)); console.log(JSON.stringify({ rig: pos[2], level: rig.level, bones: rig.bones.length, limbs: new Set(rig.bones.map((b) => b.chain)).size, root: rig.root })); }
+    if (cmd === "analyze" && pos.length === 1) { const r = await analyze(pos[0]); console.log(JSON.stringify(r, null, 1)); }
+    else if (cmd === "rig" && pos.length === 3) { const mod = await load(pos[1]), rig = await rigImage(pos[0], mod, { level: Number(flag("level", 2)) }); fs.writeFileSync(pos[2], JSON.stringify(rig, null, 1)); console.log(JSON.stringify({ rig: pos[2], level: rig.level, bones: rig.bones.length, limbs: new Set(rig.bones.map((b) => b.chain)).size, root: rig.root })); }
     else if (cmd === "show" && pos.length === 3) {
       const mod = await load(pos[0]), rig = JSON.parse(fs.readFileSync(pos[1], "utf8")), p = new Pen(mod.meta.width, mod.meta.height); mod.draw(p); const c = p.render({ progress: 1 }), g = c.getContext("2d"), k = mod.meta.width / 900;
       g.globalAlpha = 0.45; g.fillStyle = "#ffffff"; g.fillRect(0, 0, c.width, c.height); g.globalAlpha = 1; const hue = (i) => `hsl(${(i * 67) % 360} 80% 45%)`;
@@ -146,6 +205,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       for (let i = 0; i < alive * fps; i++) { const beat = (i / fps) * (bpm / 60), m = motion(rig, beat, { swing: Math.min(1, i / fps) * swing }), P = pose(rig, m.angles, m.root); save(posedPen(mod, rig, P, cache).render({ progress: 1, recipe: { grain: false } })); }
       const out = pos[2], unchecked = out.replace(/\.mp4$/, "") + ".unchecked.mp4"; execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-framerate", String(fps), "-i", path.join(tmp, "f%05d.png"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "16", unchecked]); fs.rmSync(tmp, { recursive: true, force: true });
       const { checkFlash } = await import("./check-flash.mjs"), r = await checkFlash(unchecked); if (!r.pass) die(`flash check failed; kept ${unchecked}`, 3); fs.renameSync(unchecked, out); console.log(JSON.stringify({ video: out, seconds: f / fps, pass: true })); }
-    else die("usage:\n  autorig.mjs rig <image> <trace.mjs> <rig.json> [--level 1|2|3]\n  autorig.mjs show <trace.mjs> <rig.json> <out.png>\n  autorig.mjs animate <trace.mjs> <rig.json> <out.mp4> [--draw 4] [--alive 6] [--bpm 100] [--swing 1]", 2);
+    else die("usage:\n  autorig.mjs analyze <image>\n  autorig.mjs rig <image> <trace.mjs> <rig.json> [--level 1|2|3]\n  autorig.mjs show <trace.mjs> <rig.json> <out.png>\n  autorig.mjs animate <trace.mjs> <rig.json> <out.mp4> [--draw 4] [--alive 6] [--bpm 100] [--swing 1]", 2);
   } catch (e) { die(e.stack ?? e.message); }
 }
