@@ -78,3 +78,13 @@ test("story feedback is sized: small and medium reopen the scene, large is recor
   addFeedback(s, "all", "a warmer palette", "medium"); assert.deepEqual(s.scenes.map((x) => x.status), ["revising", "revising"]);
   assert.throws(() => addFeedback(s, 9, "x", "small"), /no scene/); assert.throws(() => addFeedback(s, 1, "x", "huge"), /size/);
 });
+
+import { tonesOf } from "../packages/kit/src/trace.mjs";
+test("trace --silhouette: brightness in 2-3 tones on a mood palette, refused when the tones don't separate", async () => {
+  assert.deepEqual(tonesOf(Float32Array.from([...Array(500).fill(20), ...Array(500).fill(230)]), 2).cuts.length, 1);
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "sil-")), ok = path.join(d, "ok.png"), flat = path.join(d, "flat.png");
+  let c = createCanvas(400, 300), g = c.getContext("2d"); g.fillStyle = "#e8e4da"; g.fillRect(0, 0, 400, 300); g.fillStyle = "#1a2030"; g.fillRect(150, 60, 100, 240); g.fillStyle = "#6a7488"; g.fillRect(0, 220, 400, 80); fs.writeFileSync(ok, c.toBuffer("image/png"));
+  const data = await traceImage(ok, { detail: 2, width: 400, silhouette: "night" }); assert.equal(data.silhouette, true); assert.deepEqual(data.colours, ["#0b1020", "#2e3a52", "#d8d2c2"]); assert.ok(data.separation >= 0.75);
+  c = createCanvas(400, 300); g = c.getContext("2d"); for (let x = 0; x < 400; x++) { g.fillStyle = `rgb(${100 + (x % 7)},${100 + (x % 5)},${100 + (x % 3)})`; g.fillRect(x, 0, 1, 300); } fs.writeFileSync(flat, c.toBuffer("image/png"));
+  await assert.rejects(traceImage(flat, { detail: 2, width: 400, silhouette: "night" }), /tones separate only/);
+});

@@ -3,7 +3,8 @@
 // The picture must be one the user may use this way: their own, generated for them from a prompt, or licensed for it.
 // Never trace someone else's artwork or a real person's likeness without permission.
 //
-//   trace.mjs trace   <image> <drawing.mjs> [--colours 8] [--detail 3] [--width 1920] [--ink tone|dark|none] [--contrast 22] [--lineart] [--name N]
+//   trace.mjs trace   <image> <drawing.mjs> [--colours 8] [--detail 3] [--width 1920] [--ink tone|dark|none] [--contrast 22] [--lineart] [--silhouette night|blood|fog] [--name N]
+//       --silhouette: a deliberately reduced look: brightness in 2-3 tones on a mood palette; its own gate (tones must separate >= 75%)
 //       writes an ordinary pen drawing module (meta, draw): regions as fills (holes kept), outlines as ink strokes,
 //       big shapes first. Edit it like any drawing; animspec-character can build it into a pack.
 //   trace.mjs animate <drawing.mjs> <out.mp4> [--seconds 6] [--hold 2] [--fps 30] [--paper "#f4ecdc"] [--still out.png]
@@ -40,12 +41,27 @@ function palette(px, n, k) {
 /** Otsu's threshold on a brightness histogram: the cut that best separates ink from paper. */
 function otsu(lum) { const hist = new Array(256).fill(0); for (const v of lum) hist[Math.max(0, Math.min(255, v | 0))]++; let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
   let wB = 0, sB = 0, best = 0, cut = 128; for (let t = 0; t < 256; t++) { wB += hist[t]; if (!wB) continue; const wF = lum.length - wB; if (!wF) break; sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) ** 2; if (v > best) { best = v; cut = t; } } return cut; }
-async function regionsOf(file, { colours, work, min, lineart = false }) {
+/** Thresholds that split brightness into `n` tones (Otsu's method, exhaustively for 2 or 3 tones) and how well they
+ *  separate (between-class variance over total, 0..1). */
+export function tonesOf(lum, n = 3) {
+  const H = new Array(64).fill(0); for (const v of lum) H[Math.max(0, Math.min(63, v >> 2))]++; const N = lum.length, mean = H.reduce((a, c, i) => a + c * i, 0) / N, tot = H.reduce((a, c, i) => a + c * (i - mean) ** 2, 0) / N;
+  const cls = (a, b) => { let w = 0, m = 0; for (let i = a; i < b; i++) { w += H[i]; m += H[i] * i; } return w ? [w / N, m / w] : [0, 0]; };
+  let best = -1, cuts = [];
+  if (n === 2) for (let t = 1; t < 63; t++) { const [w0, m0] = cls(0, t), [w1, m1] = cls(t, 64), v = w0 * (m0 - mean) ** 2 + w1 * (m1 - mean) ** 2; if (v > best) { best = v; cuts = [t]; } }
+  else for (let a = 1; a < 62; a++) for (let b = a + 1; b < 63; b++) { const [w0, m0] = cls(0, a), [w1, m1] = cls(a, b), [w2, m2] = cls(b, 64), v = w0 * (m0 - mean) ** 2 + w1 * (m1 - mean) ** 2 + w2 * (m2 - mean) ** 2; if (v > best) { best = v; cuts = [a, b]; } }
+  return { cuts: cuts.map((c) => c * 4), separation: +(best / (tot || 1)).toFixed(2) };
+}
+async function regionsOf(file, { colours, work, min, lineart = false, tones }) {
   const img = await loadImage(file), w = work, h = Math.max(8, Math.round((img.height / img.width) * work)), cv = createCanvas(w, h), g = cv.getContext("2d");
   if (!lineart) g.filter = "blur(1px)"; g.drawImage(img, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data, n = w * h, px = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { px[i * 3] = d[i * 4]; px[i * 3 + 1] = d[i * 4 + 1]; px[i * 3 + 2] = d[i * 4 + 2]; }
-  let cols, lab = new Int16Array(n);
-  if (lineart) {   // ink on paper: two tones split at Otsu's threshold, no colour quantizing and no majority filter (both eat thin lines)
+  let cols, lab = new Int16Array(n), separation;
+  if (tones) {   // silhouette: brightness split into 2-3 tones mapped onto a fixed mood palette (dark -> light)
+    const lum = new Float32Array(n); for (let i = 0; i < n; i++) lum[i] = luma([px[i * 3], px[i * 3 + 1], px[i * 3 + 2]]); const t = tonesOf(lum, tones.length);
+    for (let i = 0; i < n; i++) { let k = 0; for (const c of t.cuts) if (lum[i] >= c) k++; lab[i] = k; }
+    cols = tones.map((hx) => [1, 3, 5].map((j) => parseInt(hx.slice(j, j + 2), 16))); lineart = false; colours = tones.length;
+    separation = t.separation;
+  } else if (lineart) {   // ink on paper: two tones split at Otsu's threshold, no colour quantizing and no majority filter (both eat thin lines)
     const lum = new Float32Array(n); for (let i = 0; i < n; i++) lum[i] = luma([px[i * 3], px[i * 3 + 1], px[i * 3 + 2]]); const cut = otsu(lum), acc = [[0, 0, 0, 0], [0, 0, 0, 0]];
     for (let i = 0; i < n; i++) { const k = lum[i] <= cut ? 0 : 1; lab[i] = k; acc[k][0] += px[i * 3]; acc[k][1] += px[i * 3 + 1]; acc[k][2] += px[i * 3 + 2]; acc[k][3]++; }
     cols = acc.map((a) => (a[3] ? [a[0] / a[3], a[1] / a[3], a[2] / a[3]] : [128, 128, 128]));
@@ -66,7 +82,7 @@ async function regionsOf(file, { colours, work, min, lineart = false }) {
     for (let q = 0; q < n; q++) if (to.has(comp[q])) { lab[q] = to.get(comp[q]); changed++; }
     if (!changed) break;
   }
-  return { w, h, cols, lab, comp };
+  return { w, h, cols, lab, comp, separation };
 }
 /** Closed boundary loops of every component (outer clockwise, holes counter-clockwise), as grid-corner points. */
 function loopsOf({ w, h, comp }) {
@@ -134,11 +150,13 @@ const openPath = (pts, s) => { const f = (v) => +(v * s).toFixed(1); if (pts.len
 
 /** Trace an image into drawing data: { width, height, regions: [{ d, fill, ink, area }] } sorted big to small. */
 export const TRACE_LIMITS = { maxShapes: 3000, maxWidth: 1920, maxDetail: 4 };   // hard limits (see autorig.mjs LIMITS)
-export async function traceImage(file, { colours = 8, detail = 3, width = 1920, ink = "tone", contrast = 22, lineart = false, darkLuma = 90 } = {}) {
+export const MOODS = { night: ["#0b1020", "#2e3a52", "#d8d2c2"], blood: ["#0e0a10", "#4a1218", "#e6dccb"], fog: ["#1c2128", "#5c6670", "#cfd3d2"] };
+export async function traceImage(file, { colours = 8, detail = 3, width = 1920, ink = "tone", contrast = 22, lineart = false, darkLuma = 90, silhouette } = {}) {
+  const tones = silhouette ? (Array.isArray(silhouette) ? silhouette : MOODS[silhouette] ?? MOODS.night) : null;
   if (width > TRACE_LIMITS.maxWidth) throw new Error(`width ${width}: the trace is limited to ${TRACE_LIMITS.maxWidth} px wide`);
   if (detail > TRACE_LIMITS.maxDetail) throw new Error(`detail ${detail}: the trace is limited to detail ${TRACE_LIMITS.maxDetail} (higher stops looking like a drawing and renders too slowly)`);
   const LINE = { 1: { work: 800, min: 24, eps: 1 }, 2: { work: 1000, min: 16, eps: 0.9 }, 3: { work: 1200, min: 12, eps: 0.8 }, 4: { work: 1400, min: 8, eps: 0.7 } };
-  const D = (lineart ? LINE : DETAIL)[detail] ?? (lineart ? LINE : DETAIL)[3], R = await regionsOf(file, { colours, work: D.work, min: D.min, lineart }), s = width / R.w, loops = loopsOf(R), firstPx = new Map();
+  const D = (lineart ? LINE : DETAIL)[detail] ?? (lineart ? LINE : DETAIL)[3], R = await regionsOf(file, { colours, work: D.work, min: D.min, lineart, tones }), s = width / R.w, loops = loopsOf(R), firstPx = new Map();
   for (let q = 0; q < R.w * R.h; q++) if (!firstPx.has(R.comp[q])) firstPx.set(R.comp[q], q);
   const regions = [];
   for (const [c, ls] of loops) {
@@ -151,6 +169,7 @@ export async function traceImage(file, { colours = 8, detail = 3, width = 1920, 
     if (lineart) regions.push({ d, outline: smooth(outer, s, R.w, R.h), fill, ink: null, inkFill: luma(col) < darkLuma, area: Math.round(a), top, box });   // ink-on-paper: dark shapes ARE the lines
     else regions.push({ d, outline: smooth(outer, s, R.w, R.h), fill, ink: ink === "none" || edge < contrast ? null : ink === "dark" ? "#1c1424" : dark, area: Math.round(a), top });
   }
+  if (tones && R.separation < 0.75) throw new Error(`the picture's tones separate only ${Math.round(R.separation * 100)}% (the silhouette style needs 75%): it would read as mud in ${tones.length} tones`);
   if (regions.length > TRACE_LIMITS.maxShapes) throw new Error(`${regions.length} shapes: over the ${TRACE_LIMITS.maxShapes}-shape limit; use a lower detail, fewer colours, or a simpler picture`);
   regions.sort((a, b) => (lineart && a.inkFill && b.inkFill ? a.top - b.top : b.area - a.area));   // line art inks top to bottom, like drawing down the page
   const avg = [0, 0, 0]; for (let q = 0; q < R.w * R.h; q++) { const c = R.cols[R.lab[q]]; avg[0] += c[0]; avg[1] += c[1]; avg[2] += c[2]; }
@@ -158,7 +177,7 @@ export async function traceImage(file, { colours = 8, detail = 3, width = 1920, 
   // line art: real pen strokes along the centre of every ink line, drawn top to bottom, longest first within a band
   const strokes = lineart ? centerlines(R).map((l) => { const sim = rdp(l.pts, D.eps * 0.8); return { d: openPath(sim, s), w: +(l.w * 2 * s).toFixed(2), y: Math.min(...l.pts.map((p) => p[1])) * s, len: l.pts.length }; })
     .sort((a, b) => Math.floor(a.y / (R.h * s / 12)) - Math.floor(b.y / (R.h * s / 12)) || b.len - a.len) : [];
-  return { width, height: Math.round(R.h * s), colours: R.cols.map(hex), base: lineart ? hex(lightest) : hex(avg.map((v) => v / (R.w * R.h))), lineart, strokes, ink: hex(R.cols.reduce((a, c) => (luma(c) < luma(a) ? c : a))), regions };
+  return { width, height: Math.round(R.h * s), ...(tones ? { silhouette: true, separation: R.separation } : {}), colours: R.cols.map(hex), base: lineart ? hex(lightest) : hex(avg.map((v) => v / (R.w * R.h))), lineart, strokes, ink: hex(R.cols.reduce((a, c) => (luma(c) < luma(a) ? c : a))), regions };
 }
 /** The drawing module's source: the data, and a draw(p) that fills every region, pencils the big shapes, inks the outlines. */
 export function moduleSource(data, { name = "Traced picture", source = "" } = {}) {
@@ -200,7 +219,7 @@ export async function animate(file, out, { seconds = 6, hold = 2, fps = 30, pape
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [cmd, ...rest] = process.argv.slice(2), pos = rest.filter((a, i) => !a.startsWith("--") && !(rest[i - 1]?.startsWith("--") && rest[i - 1] !== "--lineart")), flag = (n, d) => { const i = rest.indexOf(`--${n}`); return i < 0 ? d : rest[i + 1]; }, die = (m, c = 1) => { console.error(m); process.exit(c); };
   try {
-    if (cmd === "trace" && pos.length === 2) { const data = await traceImage(pos[0], { colours: Number(flag("colours", 8)), detail: Number(flag("detail", 3)), width: Number(flag("width", 1920)), ink: flag("ink", "tone"), contrast: Number(flag("contrast", 22)), lineart: rest.includes("--lineart") }); fs.writeFileSync(pos[1], moduleSource(data, { name: flag("name", path.basename(pos[1], ".mjs")), source: path.basename(pos[0]) })); console.log(JSON.stringify({ drawing: pos[1], width: data.width, height: data.height, regions: data.regions.length, colours: data.colours, kb: Math.round(fs.statSync(pos[1]).size / 1024) })); }
+    if (cmd === "trace" && pos.length === 2) { const data = await traceImage(pos[0], { colours: Number(flag("colours", 8)), detail: Number(flag("detail", 3)), width: Number(flag("width", 1920)), ink: flag("ink", "tone"), contrast: Number(flag("contrast", 22)), lineart: rest.includes("--lineart"), silhouette: flag("silhouette") }); fs.writeFileSync(pos[1], moduleSource(data, { name: flag("name", path.basename(pos[1], ".mjs")), source: path.basename(pos[0]) })); console.log(JSON.stringify({ drawing: pos[1], width: data.width, height: data.height, regions: data.regions.length, colours: data.colours, kb: Math.round(fs.statSync(pos[1]).size / 1024) })); }
     else if (cmd === "animate" && pos.length === 2) { const r = await animate(pos[0], pos[1], { seconds: Number(flag("seconds", 6)), hold: Number(flag("hold", 2)), fps: Number(flag("fps", 30)), paper: flag("paper", "#f4ecdc"), still: flag("still") }); console.log(JSON.stringify(r)); if (!r.pass) die(`flash check failed; kept ${r.video}`, 3); }
     else die("usage:\n  trace.mjs trace <image> <drawing.mjs> [--colours 8] [--detail 1-4] [--width 1920] [--ink tone|dark|none] [--name N]\n  trace.mjs animate <drawing.mjs> <out.mp4> [--seconds 6] [--hold 2] [--fps 30] [--paper #hex] [--still out.png]", 2);
   } catch (e) { die(e.stack ?? e.message); }
