@@ -1,0 +1,89 @@
+---
+name: animspec-math
+description: "Make math and science videos drawn exactly: n-dimensional cubes, function plots, parametric curves, a simulated pendulum, sorting algorithms step by step and typed equations, timed to narration. Use when someone wants a math explainer, a geometry or higher-dimension video, a physics demo, an algorithm visualisation or a science explainer."
+license: Apache-2.0
+compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux."
+metadata:
+  author: tosin2013
+  version: "0.1"
+  animspec: "0.13.0"
+---
+
+# animspec math
+
+Math and science drawn exactly, timed to narration: the n-dimensional cube turning through its own space, function
+plots that draw themselves, parametric curves, a pendulum simulated rather than keyframed, sorting algorithms step by
+step, and typed equations. Everything on screen is computed, so it is right by construction. References
+(`references/…`, `examples/…`) are in this skill's folder.
+
+## Workflow
+
+### 0. Set up
+
+```bash
+mkdir ~/videos/my-video && cd ~/videos/my-video && npm init -y
+npm install animspec@0.13.0 @napi-rs/canvas@1.0.11
+cp -R "$S/scripts" ./scripts           # S = this skill's folder; the scripts must sit beside node_modules
+cp -R "$S/examples" ./examples         # a finished example to start from
+node scripts/doctor.mjs                # all "ok", or it prints the fix
+```
+
+Node finds a script's packages from the script's own folder, so the scripts sit in the project. Commands run from the
+project folder. Voices come from animspec-audio (Kokoro, a recording, or another provider: the caller's choice).
+
+### 1. The idea
+
+One idea the viewer should see (why a tesseract has sixteen corners, why insertion sort slows down), the figures that
+show it, and a source for every fact stated in words (a definition, a count, a constant).
+
+### 2. The script, sourced
+
+A documentary script: one sentence per figure or step. A sentence with numbers or claims needs a footnote; a sentence
+that only points ("here is the six-dimensional cube") doesn't. `examples/script.md` is "Into the Fourth Dimension".
+
+```bash
+node scripts/script.mjs check script.md                      # every factual sentence footnoted, every footnote used
+node scripts/script.mjs voices script.md dialogue.txt         # a dialogue script for animspec-audio
+node scripts/dialogue.mjs plan dialogue.txt audio-plan.json   # then voice the cues (animspec-audio), and:
+node scripts/dialogue.mjs layout audio-plan.json && node scripts/audio.mjs mix audio-plan.json mix.wav
+node scripts/audio.mjs finish mix.wav voice.wav --tp -1.5
+node scripts/script.mjs timing script.md audio-plan.json voice.wav timing.json
+```
+
+### 3. The shots
+
+`shots.json`, `"theme": "blueprint"`, one shot per sentence. Every kind and the expression language:
+[references/math.md](references/math.md).
+
+### 4. Direction, draft, final
+
+```bash
+node scripts/collage.mjs render script.md timing.json shots.json voice.wav draft.mp4 --draft
+node scripts/contact-sheet.mjs draft.mp4 sheet.png
+```
+
+Show the user the sheet and the plan and **stop until they answer**. Quote them in `direction.md` (a
+`## The user's answer` heading and their words as a `>` quote) and set `"direction": "direction.md"` in `shots.json`:
+a final render refuses without it, and refuses a script with an unsourced claim. Never write an answer they didn't
+give. Then the final:
+
+```bash
+node scripts/collage.mjs render script.md timing.json shots.json voice.wav final.mp4
+```
+
+The file is kept only if it passes the flash check; the result gives its loudness and the sources card's lines.
+
+### 5. Deliver
+
+The MP4, the script with its sources, the loudness, and what nobody checked: the narration's explanation (the figures
+are computed; the words are yours).
+
+## Rules
+
+1. Figures are computed from the shot's numbers and expressions; never draw a "close enough" figure by hand.
+2. Every fact stated in words is sourced.
+3. No final render before the user has answered on the direction.
+
+## Reference
+
+- [references/math.md](references/math.md): ncube, plot, parametric, pendulum, sort and equation shots; expressions

@@ -61,3 +61,11 @@ node scripts/collage.mjs render script.md timing.json shots.json voice.wav episo
 The title card plays before the first sentence, a chapter card in each chapter gap, the sources card at the end. Joins
 are crossfades. Frames stream straight to ffmpeg. The file is kept only if it passes the flash check; the result
 reports its loudness (finish the voice mix to -14 LUFS first with animspec-audio).
+
+## Themes and more shot kinds
+
+`"theme"`: `mystery` (the default night navy, with fog), `paper` (a light page), `chalk` (a green board) or
+`blueprint` (deep blue); `"palette"` still overrides any colour. Beyond trace, card and quote, the same renderer
+draws charts and stats (every number sourced: the data-story skill), quizzes, step diagrams and word cards (the
+lesson skill), and n-cubes, plots, curves, a pendulum, sorts and equations (the math skill). Mix them freely; with
+two or more voices the speaker's name leads each subtitle.

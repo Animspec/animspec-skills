@@ -1,0 +1,78 @@
+{
+ "theme": "chalk",
+ "kicker": "A SHORT LESSON",
+ "credits": [
+  "Voices: synthetic (Kokoro-82M)"
+ ],
+ "shots": [
+  {
+   "card": [
+    "HOW DOES A PLANT EAT?"
+   ],
+   "size": 72
+  },
+  {
+   "word": "photosynthesis",
+   "say": "foh-toh-SIN-thuh-sis",
+   "meaning": "making food from light"
+  },
+  {
+   "steps": [
+    "Light",
+    "Water",
+    "Carbon dioxide",
+    "Sugar + oxygen"
+   ],
+   "title": "Photosynthesis",
+   "upTo": 3
+  },
+  {
+   "steps": [
+    "Light",
+    "Water",
+    "Carbon dioxide",
+    "Sugar + oxygen"
+   ],
+   "title": "Photosynthesis",
+   "upTo": 4
+  },
+  {
+   "quiz": "Which gas does a plant take in from the air?",
+   "options": [
+    "Oxygen",
+    "Carbon dioxide",
+    "Nitrogen"
+   ],
+   "answer": 1
+  },
+  {
+   "quiz": "Which gas does a plant take in from the air?",
+   "options": [
+    "Oxygen",
+    "Carbon dioxide",
+    "Nitrogen"
+   ],
+   "answer": 1,
+   "reveal": true
+  },
+  {
+   "quiz": "Which gas does a plant take in from the air?",
+   "options": [
+    "Oxygen",
+    "Carbon dioxide",
+    "Nitrogen"
+   ],
+   "answer": 1,
+   "reveal": true
+  },
+  {
+   "steps": [
+    "Light",
+    "Water",
+    "Carbon dioxide",
+    "Sugar + oxygen"
+   ],
+   "title": "Photosynthesis"
+  }
+ ]
+}

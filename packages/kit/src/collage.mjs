@@ -31,8 +31,22 @@ import { traceImage, moduleSource, MOODS } from "./trace.mjs";
 import { checkFlash } from "./check-flash.mjs";
 import { measure } from "./audio.mjs";
 import { checkDirection, checkScript } from "./render.mjs";
+import { KINDS as CHART_KINDS, validate as validateCharts } from "./charts.mjs";
+import { KINDS as LESSON_KINDS, validate as validateLessons } from "./lessons.mjs";
+import { KINDS as MATH_KINDS, validate as validateMath } from "./mathviz.mjs";
 
 const PAL = { bg: "#0b1020", ink: "#05070d", text: "#d8d2c2", accent: "#b3202a", dim: "#8a93a8", lamp: "#ffd68c" };
+/** Looks: bg (the page), ink (cards and the subtitle box), text, accent, dim, lamp; plus fog and vignette strength.
+ *  mystery: night navy (history, unsolved cases); paper: a light page (data stories); chalk: a green board (lessons);
+ *  blueprint: deep blue (math and science). A shots.json "palette" overrides any colour. */
+export const THEMES = {
+  mystery: { pal: PAL, fog: true, vignette: 0.6 },
+  paper: { pal: { bg: "#f6f2e9", ink: "#e9e2d2", text: "#1c1a20", accent: "#c8402c", dim: "#8a8478", lamp: "#ffd68c" }, fog: false, vignette: 0.12 },
+  chalk: { pal: { bg: "#1f3a2e", ink: "#16291f", text: "#ece8dc", accent: "#f2c14e", dim: "#9fb3a6", lamp: "#ffe8a8" }, fog: false, vignette: 0.35 },
+  blueprint: { pal: { bg: "#0d2340", ink: "#081830", text: "#e8f1ff", accent: "#ffb347", dim: "#7fa3c8", lamp: "#ffe0a8" }, fog: false, vignette: 0.3 },
+};
+/** Every shot kind beyond trace, card and quote: charts and stats (charts.mjs), lessons (lessons.mjs), math (mathviz.mjs). */
+export const KINDS = { ...CHART_KINDS, ...LESSON_KINDS, ...MATH_KINDS };
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 const rgba = (hx, a) => `rgba(${[1, 3, 5].map((i) => parseInt(hx.slice(i, i + 2), 16)).join(",")},${a})`;
 const strip = (h = "") => h.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
@@ -55,7 +69,7 @@ export function segmentsOf(timing, shots) {
   if (S.length !== shots.length) throw new Error(`shots.json has ${shots.length} shots for ${S.length} sentences: one shot per sentence`);
   segs.push({ a: 0, b: S[0].t0, kind: "title" });
   S.forEach((w, i) => { const next = S[i + 1], chap = next && chapters.find((c) => c.start > w.t0 && c.start <= next.t0);
-    const end = chap ? chap.start : next ? next.t0 : Math.min(timing.duration, w.t1 + 0.8); segs.push({ a: w.t0, b: end, shot: i, text: w.text });
+    const end = chap ? chap.start : next ? next.t0 : Math.min(timing.duration, w.t1 + 0.8); segs.push({ a: w.t0, b: end, shot: i, text: w.text, speaker: w.speaker });
     if (chap) segs.push({ a: chap.start, b: next.t0, kind: "chapter", chapter: chap }); });
   segs.push({ a: segs.at(-1).b, b: timing.duration, kind: "sources" });
   return segs.filter((s) => s.b > s.a);
@@ -63,7 +77,10 @@ export function segmentsOf(timing, shots) {
 
 /** A film: frameAt(time) paints a W x H canvas. Traces load from `traces` (name.mjs or name-mood.mjs). */
 export async function makeFilm({ script, timing, shots: cfg, dir = ".", draft = false, fps = 30 }) {
-  const W = draft ? 960 : 1920, H = draft ? 540 : 1080, u = W / 1920, P = { ...PAL, ...(cfg.palette ?? {}) }, shots = cfg.shots, segs = segmentsOf(timing, shots), XF = cfg.crossfade ?? 0.4;
+  const TH = THEMES[cfg.theme ?? "mystery"]; if (!TH) throw new Error(`theme: ${Object.keys(THEMES).join(", ")}`);
+  const W = draft ? 960 : 1920, H = draft ? 540 : 1080, u = W / 1920, P = { ...TH.pal, ...(cfg.palette ?? {}) }, shots = cfg.shots, segs = segmentsOf(timing, shots), XF = cfg.crossfade ?? 0.4, vig = cfg.vignette ?? TH.vignette, fogOn = cfg.fog ?? TH.fog;
+  shots.forEach((s, i) => { if (!s.trace && !s.card && !s.quote && !Object.keys(KINDS).some((k) => s[k] !== undefined)) throw new Error(`shot ${i + 1}: needs one of trace, card, quote, ${Object.keys(KINDS).join(", ")}`); });
+  for (const v of [validateCharts, validateLessons, validateMath]) v(shots, { script, dir });   // every number sourced, every expression valid: before a frame is drawn
   const licences = cfg.licences ? JSON.parse(fs.readFileSync(path.resolve(dir, cfg.licences), "utf8")) : {}, credits = sourceLines(script, licences, cfg.credits ?? []);
   const traces = {};
   async function trace(name, mood) {
@@ -83,10 +100,13 @@ export async function makeFilm({ script, timing, shots: cfg, dir = ".", draft = 
     return x0;
   }
   const FOG = Array.from({ length: 6 }, (_, i) => ({ x: (i * 397) % 1920, y: 300 + ((i * 211) % 600), r: 380 + (i % 3) * 140, v: 10 + (i % 4) * 6 }));
-  const fog = (g, time) => { if (cfg.fog === false) return; g.save(); g.filter = `blur(${Math.round(60 * u)}px)`; for (const f of FOG) { g.globalAlpha = 0.07; g.fillStyle = P.text; g.beginPath(); g.ellipse((((f.x + time * f.v) % 2720) - 400) * u, f.y * u, f.r * u, f.r * 0.35 * u, 0, 0, Math.PI * 2); g.fill(); } g.restore(); };
-  const vignette = (g) => { const v = g.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.95); v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,0.6)"); g.fillStyle = v; g.fillRect(0, 0, W, H); };
+  const fog = (g, time) => { if (!fogOn) return; g.save(); g.filter = `blur(${Math.round(60 * u)}px)`; for (const f of FOG) { g.globalAlpha = 0.07; g.fillStyle = P.text; g.beginPath(); g.ellipse((((f.x + time * f.v) % 2720) - 400) * u, f.y * u, f.r * u, f.r * 0.35 * u, 0, 0, Math.PI * 2); g.fill(); } g.restore(); };
+  const vignette = (g) => { const v = g.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.95); v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, `rgba(0,0,0,${vig})`); g.fillStyle = v; g.fillRect(0, 0, W, H); };
   const lamp = (g, x, y, k) => { const r = g.createRadialGradient(x, y, 0, x, y, 120 * u); r.addColorStop(0, rgba(P.lamp, 0.55 * k)); r.addColorStop(1, rgba(P.lamp, 0)); g.fillStyle = r; g.fillRect(x - 130 * u, y - 130 * u, 260 * u, 260 * u); };
-  const subtitle = (g, text) => { g.font = `${Math.round(34 * u)}px "Georgia"`; g.textAlign = "center"; const w = g.measureText(text).width; g.fillStyle = rgba(P.ink, 0.55); g.fillRect(W / 2 - w / 2 - 24 * u, H - 112 * u, w + 48 * u, 56 * u); g.fillStyle = P.text; g.fillText(text, W / 2, H - 72 * u); };
+  // with two or more voices, the speaker's name leads the line in the accent colour
+  const names = Object.keys(script.speakers ?? {}).length > 1 ? Object.fromEntries(Object.entries(script.speakers).map(([k, v]) => [k, (v.name ?? k).toUpperCase()])) : {};
+  const subtitle = (g, text, who) => { g.font = `${Math.round(34 * u)}px "Georgia"`; g.textAlign = "left"; const lead = who ? `${who}  ` : "", lw = lead ? (g.font = `bold ${Math.round(30 * u)}px "Georgia"`, g.measureText(lead).width) : 0; g.font = `${Math.round(34 * u)}px "Georgia"`; const tw = g.measureText(text).width, w = lw + tw, x0 = W / 2 - w / 2;
+    g.fillStyle = rgba(P.ink, 0.6); g.fillRect(x0 - 24 * u, H - 112 * u, w + 48 * u, 56 * u); if (lead) { g.font = `bold ${Math.round(30 * u)}px "Georgia"`; g.fillStyle = P.accent; g.fillText(lead, x0, H - 72 * u); } g.font = `${Math.round(34 * u)}px "Georgia"`; g.fillStyle = P.text; g.fillText(text, x0 + lw, H - 72 * u); };
   const fill = (g, c) => { g.fillStyle = c; g.fillRect(0, 0, W, H); };
 
   async function pictureShot(g, s, t, d) {
@@ -118,8 +138,9 @@ export async function makeFilm({ script, timing, shots: cfg, dir = ".", draft = 
     if (seg.kind === "title") card(g, t, cfg.kicker ?? "", script.title || "Untitled");
     else if (seg.kind === "chapter") card(g, t, `CHAPTER ${seg.chapter.n}`, seg.chapter.label);
     else if (seg.kind === "sources") sources(g, t);
-    else { const s = shots[seg.shot]; if (s.trace) await pictureShot(g, s, t, d); else if (s.card) await cardShot(g, s, t); else if (s.quote) quoteShot(g, s, t); else throw new Error(`shot ${seg.shot + 1}: needs trace, card or quote`); }
-    fog(g, time); vignette(g); if (seg.text) subtitle(g, seg.text);
+    else { const s = shots[seg.shot]; if (s.trace) await pictureShot(g, s, t, d); else if (s.card) await cardShot(g, s, t); else if (s.quote) quoteShot(g, s, t);
+      else { const k = Object.keys(KINDS).find((n) => s[n] !== undefined); fill(g, P.bg); await KINDS[k]({ g, W, H, u, P, t, d, time, type, fill, cover, rgba, script, dir, trace, ease, clamp, lerp }, s); } }
+    fog(g, time); if (vig > 0) vignette(g); if (seg.text) subtitle(g, seg.text, names[seg.speaker]);
   }
   async function frameAt(time) {
     const i = segs.findIndex((s) => time >= s.a && time < s.b), k = i < 0 ? segs.length - 1 : i, seg = segs[k]; await paint(A, seg, time);
