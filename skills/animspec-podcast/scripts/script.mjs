@@ -26,14 +26,14 @@ const split = (p) => p.replace(/\s+/g, " ").trim().split(/(?<=(?<!\b(?:Mr|Mrs|Ms
 export const looksFactual = (s) => /\d|["“][^"”]{12,}["”]|\b(first|largest|most|only|invented|founded|discovered|percent|million|billion)\b/i.test(s);
 
 export function parseScript(text) {
-  const problems = [], sources = {}, chapters = [], used = new Set(), speakers = {}; let title = "", opinion = false, para = [];
+  const problems = [], sources = {}, chapters = [], used = new Set(), speakers = {}; let title = "", opinion = false, para = [], pausing = 0;
   const who = (raw) => { const m = /^([A-Za-z][\w-]*)\s*:\s+(.*)$/.exec(raw); if (!m) return [null, raw]; const k = m[1].toLowerCase(), id = speakers[k] ? k : Object.keys(speakers).find((i) => speakers[i].name.toLowerCase() === k); return id ? [id, m[2]] : [null, raw]; };
   const body = text.replace(/^\[\^([\w-]+)\]:\s*(.+)$/gm, (_, id, def) => { if (sources[id]) problems.push(`source [^${id}] is defined twice`); sources[id] = { text: def.trim(), url: (/https?:\/\/\S+/.exec(def) ?? [])[0] }; return ""; });
   const flush = () => { if (!para.length) return; if (!chapters.length) chapters.push({ title: "", sentences: [] }); const [spk, raw] = who(para.join(" ")); para = []; const quote = raw.startsWith(">");
     const speaker = Object.keys(speakers).length ? (spk ?? (quote && speakers.quotes ? "quotes" : Object.keys(speakers)[0])) : undefined;
     for (const s of quote ? [raw.replace(/^>\s*/, "")] : split(raw)) { const refs = [...s.matchAll(/\[\^([\w-]+)\]/g)].map((m) => m[1]), clean = s.replace(/\[\^[\w-]+\]/g, "").trim(); refs.forEach((r) => used.add(r));
       const q = quote ? /^["“](.+?)["”]\s*(?:[—–-]+\s*(.+))?$/.exec(clean) : null;
-      chapters.at(-1).sentences.push({ text: clean, refs, ...(quote ? { quote: true, speak: q ? q[1] : clean, ...(q?.[2] ? { who: q[2].trim() } : {}) } : {}), ...(opinion ? { opinion: true } : {}), ...(speaker ? { speaker } : {}) });
+      chapters.at(-1).sentences.push({ text: clean, refs, ...(quote ? { quote: true, speak: q ? q[1] : clean, ...(q?.[2] ? { who: q[2].trim() } : {}) } : {}), ...(opinion ? { opinion: true } : {}), ...(speaker ? { speaker } : {}), ...(pausing ? { pause: pausing } : {}) }); pausing = 0;
       if (!refs.length && !opinion && (quote || looksFactual(clean))) problems.push(`needs a source: "${clean.slice(0, 80)}"`); }
     opinion = false; };
   for (const line of body.split("\n")) {
@@ -41,6 +41,7 @@ export function parseScript(text) {
     if (!chapters.length && /^speaker\s/i.test(line)) { const sp = parseSpeaker(line.trim()); if (sp) speakers[sp.id] = sp.speaker; else problems.push(`can't read "${line.trim()}": speaker <id>: <provider> <voice> [speed] [pan p] [name "Name"]`); continue; }
     if (/^#\s/.test(line)) { flush(); chapters.push({ title: line.replace(/^#\s+/, "").trim(), sentences: [] }); continue; }
     if (/<!--\s*opinion\s*-->/.test(line)) { flush(); opinion = true; continue; }
+    { const pm = /<!--\s*pause\s+(\d+(?:\.\d+)?)\s*-->/.exec(line); if (pm) { flush(); pausing = Math.min(30, Number(pm[1])); continue; } }   // silence before the next sentence (a quiz's thinking time)
     if (!line.trim() || /^---\s*$/.test(line)) { flush(); continue; }
     if (line.startsWith(">")) { flush(); para.push(line); flush(); continue; }
     para.push(line.trim());
@@ -58,7 +59,7 @@ export const sentencesOf = (s) => s.chapters.flatMap((c, ci) => c.sentences.map(
 export function toDialogue(s, { chapterGap = 2.5, lead = 2.5, tail = 5 } = {}) {
   if (!Object.keys(s.speakers).length) throw new Error("declare the voices first: speaker <id>: <provider> <voice> ... before the first chapter");
   const head = [`title: ${s.title}`, ...Object.entries(s.speakers).map(([id, v]) => `speaker ${id}: ${v.provider} ${v.voice}${v.speed ? ` ${v.speed}` : ""}${v.pan !== undefined ? ` pan ${v.pan}` : ""} name "${v.name}"`), `gaps: turn 0.4 same 0.45 head ${lead} tail ${tail}`, "---"];
-  const body = []; sentencesOf(s).forEach((x, i, all) => { if (i && x.chapter !== all[i - 1].chapter) body.push(`(pause ${chapterGap})`); body.push(`${x.speaker.toUpperCase()}: ${(x.speak ?? x.text).replace(/["“”]/g, "")}`); });
+  const body = []; sentencesOf(s).forEach((x, i, all) => { if (i && x.chapter !== all[i - 1].chapter) body.push(`(pause ${chapterGap})`); if (x.pause) body.push(`(pause ${x.pause})`); body.push(`${x.speaker.toUpperCase()}: ${(x.speak ?? x.text).replace(/["“”]/g, "")}`); });
   return head.concat(body).join("\n") + "\n";
 }
 /** The documentary timing.json from the laid-out dialogue: every sentence (line: true, sources, speaker), chapters as sections. */

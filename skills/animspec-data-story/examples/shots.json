@@ -1,0 +1,11 @@
+{
+ "theme": "paper", "kicker": "A DATA STORY",
+ "credits": ["Narration: synthetic voice (Kokoro-82M)", "Charts drawn from the cited figures"],
+ "shots": [
+  { "stat": 8000000000, "label": "people, November 2022", "source": "w" },
+  { "chart": "line", "title": "World population", "note": "billions, the year each milestone was reached", "data": "milestones.csv", "highlight": "1804", "source": "w", "min": 0, "max": 8.5 },
+  { "chart": "bar", "title": "Years to add each billion", "data": "gaps.csv", "highlight": "2nd", "source": "w", "unit": "years" },
+  { "chart": "bar", "title": "Years to add each billion", "data": "gaps.csv", "highlight": "8th", "source": "w", "unit": "years" },
+  { "stat": 10000000000, "label": "projected by 2057 (UN)", "source": "w" }
+ ]
+}

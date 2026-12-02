@@ -1,0 +1,12 @@
+{
+ "theme": "blueprint", "kicker": "MATH, DRAWN EXACTLY",
+ "credits": ["Narration: synthetic voice (Kokoro-82M)", "Every figure computed, not drawn by hand"],
+ "shots": [
+  { "ncube": 3, "speed": 0.12 },
+  { "ncube": 4, "plane": "xw", "speed": 0.12 },
+  { "ncube": 4, "plane": "yw", "speed": 0.1, "size": 0.6 },
+  { "equation": "V = 2^n", "note": "corners of an n-dimensional cube" },
+  { "plot": "2^x", "domain": [0, 6], "range": [0, 70], "draw": 0.8, "label": "V = 2^n" },
+  { "ncube": 6, "plane": "wv", "speed": 0.08, "size": 0.62 }
+ ]
+}

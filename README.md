@@ -13,6 +13,9 @@ kit they share.
 | `skills/animspec-podcast` | a conversation as video: speakers lit and pulsing as they talk, spectrum bars, speaker-labelled captions, chapters, and vertical clips of the best moments; from a voiced script or a recorded episode with a transcript |
 | `skills/animspec-trace` | a picture (yours, AI-made for you, or openly licensed) traced into a pen drawing that draws itself on and comes alive on bones from its own shape, with hard limits; and the story loop: an idea built into a film scene by scene |
 | `skills/animspec-game-trailer` | trailers and attract modes for original retro games in a Game Boy, Genesis, SNES or DOS look: logo, gameplay, cards, versus, PRESS START, cut on the beat to a chip track |
+| `skills/animspec-data-story` | a dataset and a claim as a narrated chart video: bar, line and pie charts and big numbers, every number sourced on screen, honest axes enforced |
+| `skills/animspec-lesson` | lessons as a teacher-and-learner conversation: two voices, step-by-step diagrams, quizzes with a thinking pause and a reveal, vocabulary cards |
+| `skills/animspec-math` | math and science drawn exactly: n-dimensional cubes, plots, parametric curves, a simulated pendulum, sorting algorithms, equations |
 | `skills/animspec-audio` | voice, music and sound effects as one cue sheet, provider-neutral (Suno, Kokoro, recordings, libraries, a built-in chip synth): rights checks, mixing with ducking, loudness finishing re-measured on the delivered file, credits, word timings |
 
 To add one, see [docs/adding-a-skill.md](docs/adding-a-skill.md).
