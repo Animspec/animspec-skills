@@ -64,7 +64,7 @@ for planning. None of this replaces running `check-flash` on the render ([safety
 **Scrolling.** `buildMap` takes a map of any size; draw it once, then `stage.view(x, y)` each frame returns the 256 x 224 window (clamped to
 the map, whole pixels), and you blit sprites onto the view at `mapX - view.x`. The uniqueness and palette counts are for the **whole map**:
 nothing streams tiles in, so everything the camera can reach must fit VRAM at once (`rpg-wide.mjs` needed `variants: 2` to get under 1024
-unique 8 x 8 tiles). A room change is a second map module and a cut. `examples/mote-rpg-scroll.mjs <out> [--par 8:7]` is the worked scene.
+unique 8 x 8 tiles). A room change is a second map module and a cut. `node scripts/scene.mjs examples/mote-rpg-scroll.mjs <out> [--par 8:7]` is the worked scene (a scene module: see SKILL.md).
 
 `examples/mote-rpg-level.mjs <out> [--par 8:7] [--gif]` plays the scene: 18 beats at 100 BPM (walk 0 to 8, stop and notice 8 to 10, attack with the hit
 on beat 11, the jelly melts 12 to 14, the text types from beat 12.5), 30 fps, stage at 3x. It is a script for one scene, not a framework:

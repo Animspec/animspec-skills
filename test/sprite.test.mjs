@@ -98,3 +98,33 @@ test("the 16x24 overworld Mote is its own drawing and passes check, with edge pi
   const outp = execFileSync("node", [path.resolve("packages/kit/src/sprite.mjs"), "check", d], { encoding: "utf8" });
   assert.match(outp, /meta\.fit is "box"/); assert.doesNotMatch(outp, /WARN .*canvas edge/); assert.match(outp.trim().split("\n").at(-1), /^ok/);
 });
+
+// ---- any genre from blank: font digits, Stage line/panel/draw, mode7, scene.mjs ----
+import { mode7 } from "../packages/kit/src/tiles-lib.mjs";
+import { renderScene, beatFrame } from "../packages/kit/src/scene.mjs";
+import { GLYPHS } from "../packages/kit/src/font.mjs";
+
+test("the font has digits and HUD marks; Stage draws lines, panels and layers", () => {
+  for (const ch of "0123456789/+") assert.ok(GLYPHS[ch], ch);
+  const st = new Stage(40, 20); assert.ok(st.text("LV 4/9", 1, 1, "#ffffff") > 30);
+  st.line(0, 0, 9, 9, "#ff0000"); assert.equal(st.get(5, 5), "#ff0000");
+  const pn = new Stage(30, 20).panel(10, 5, 12, 10, { ink: "#000000", frame: "#444444", lit: "#888888", fill: "#222222" });
+  assert.deepEqual([pn.d[(5 * 30 + 10) * 4 + 3], pn.d[(5 * 30 + 11) * 4 + 3], pn.get(12, 7), pn.get(15, 10), pn.get(11, 9)], [0, 255, "#888888", "#222222", "#444444"]);
+  const sky = new Stage(8, 4).rect(0, 0, 8, 4, "#0000ff"), tree = new Stage(8, 4).set(3, 2, "#00ff00"), out = new Stage(20, 4).draw(sky, 0, 0, { wrap: "x" }).draw(tree, -2, 0, { wrap: "x" });
+  assert.deepEqual([out.get(19, 0), out.get(1, 2), out.get(9, 2), out.get(2, 2)], ["#0000ff", "#00ff00", "#00ff00", "#0000ff"]);
+});
+
+test("mode7 fills the rows below the horizon from the map in perspective", () => {
+  const map = new Stage(32, 32); for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) map.set(x, y, (x + y) % 2 ? "#111111" : "#eeeeee");
+  const d = new Stage(64, 48); mode7(d, map, { x: 16, y: 16, horizon: 20, height: 10 });
+  assert.equal(d.d[(10 * 64 + 5) * 4 + 3], 0); assert.equal(d.d[(40 * 64 + 5) * 4 + 3], 255);
+  const colours = new Set(); for (let y = 21; y < 48; y++) for (let x = 0; x < 64; x++) colours.add(d.get(x, y)); assert.deepEqual([...colours].sort(), ["#111111", "#eeeeee"]);
+});
+
+test("scene.mjs renders a scene module to a flash-checked MP4 on the beat clock", async () => {
+  assert.equal(beatFrame(1, 100, 30), 18);
+  const d = tmpdir(), scene = { bpm: 120, beats: 2, fps: 10, w: 64, h: 56, frame: (f, b) => new Stage(64, 56).rect(0, 0, 64, 56, "#202040").rect(8 + Math.round(b * 10), 20, 8, 8, "#f0c040") };
+  const r = await renderScene(scene, path.join(d, "t"), { size: [320, 240], stills: [1] });
+  assert.equal(r.pass, true); assert.ok(fs.existsSync(path.join(d, "t.mp4"))); assert.ok(fs.existsSync(path.join(d, "t-beat1.png"))); assert.equal(r.frames ?? 10, 10);
+  await assert.rejects(renderScene({ ...scene, frame: () => new Stage(10, 10) }, path.join(d, "u"), { size: [320, 240] }), /not 64x56/);
+});
