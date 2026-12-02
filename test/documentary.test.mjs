@@ -42,15 +42,31 @@ test("narrate: every sentence's time is where its voice is", { skip: !mac && "ne
   const pcm = decodePcm(out), lvl = (a, b) => { let s = 0; for (let i = Math.round(a * SR); i < Math.round(b * SR); i++) s += pcm[i] ** 2; return Math.sqrt(s / ((b - a) * SR)); };
   assert.equal(t.words.length, 6); assert.equal(t.sections.length, 2); assert.ok(Math.abs(t.duration - pcm.length / SR) < 0.01);
   for (const w of t.words) assert.ok(lvl(w.t0, w.t1) > 0.02 && lvl(w.t1 + 0.05, w.t1 + 0.35) < 0.002, w.text);
-  assert.ok(t.sections[1].start > t.words[4 - 1].t1 && t.sections[1].start < t.words[4].t0);
+  assert.ok(Math.abs(t.sections[1].start - t.words[3].t1 - 0.2) < 0.01 && t.words[4].t0 - t.sections[1].start > 2);
   fs.rmSync(d, { recursive: true });
 });
 test("align recovers sentence times from pauses in a reading", { skip: !mac && "needs macOS say" }, () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), "doc-")), out = path.join(d, "n.wav"), truth = narrate(S, out, { rate: 210 });
   const got = align(decodePcm(out), S);
   got.words.forEach((w, i) => { assert.ok(Math.abs(w.t0 - truth.words[i].t0) < 0.12 && Math.abs(w.t1 - truth.words[i].t1) < 0.12, `${i}: ${w.t0}-${w.t1} vs ${truth.words[i].t0}-${truth.words[i].t1}`); });
-  assert.equal(got.sections.length, 2); assert.ok(Math.abs(got.sections[1].start - truth.sections[1].start) < 0.8);
+  assert.equal(got.sections.length, 2); assert.ok(Math.abs(got.sections[1].start - truth.sections[1].start) < 0.12, `${got.sections[1].start} vs ${truth.sections[1].start}`);
   assert.throws(() => align(new Float32Array(SR * 2).fill(0.3), S), /pauses/);
   fs.rmSync(d, { recursive: true });
 });
 test("pauses ignore a short breath", () => { const p = new Float32Array(SR * 2).map((_, i) => (i > SR * 0.9 && i < SR * 0.96 ? 0 : 0.3 * Math.sin(i / 7))); assert.equal(pauses(p).length, 0); });
+test("a quote's spoken words leave out its attribution", () => {
+  const q = sentencesOf(parseScript("# A\n\n> \"I made a block of wood\" — A. Person, 2013[^a]\n\n[^a]: x, 2013.\n"))[0];
+  assert.equal(q.speak, "I made a block of wood"); assert.equal(q.who, "A. Person, 2013");
+});
+test("narrate leaves room for chapter cards and a closing card", { skip: process.platform !== "darwin" && "needs macOS say" }, () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "doc-")), t = narrate(S, path.join(d, "n.wav"), { rate: 220, chapterGap: 3, lead: 2.5, tail: 5 });
+  assert.ok(t.words[0].t0 >= 2.5); assert.ok(t.words[4].t0 - t.words[3].t1 >= 3); assert.ok(t.duration - t.words.at(-1).t1 >= 5); fs.rmSync(d, { recursive: true });
+});
+test("the sources card lists every cited source, paged to fit", async () => {
+  const { sourcesCard } = await import("../packages/kit/src/sources.mjs");
+  const many = "# A\n\n" + Array.from({ length: 9 }, (_, i) => `Fact ${i}.[^s${i}]`).join(" ") + "\n\n" + Array.from({ length: 9 }, (_, i) => `[^s${i}]: Source number ${i}, Publisher, 200${i}. https://example.org/${i}`).join("\n");
+  const clips = sourcesCard(parseScript(many), { from: 300, to: 600, voice: "Samantha (synthetic)" });
+  assert.equal(clips[0].from, 300); assert.equal(clips.at(-1).to, 600); clips.slice(1).forEach((c, i) => assert.equal(c.from, clips[i].to));
+  const text = JSON.stringify(clips); for (let i = 0; i < 9; i++) assert.ok(text.includes(`Source number ${i}`)); assert.ok(text.includes("synthetic"));
+  const { validateAnimSpec } = await import("animspec"); const v = validateAnimSpec({ background: "black", sequence: clips }); assert.deepEqual([v.errors, v.dropped], [[], []]);
+});

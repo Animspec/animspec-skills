@@ -18,7 +18,7 @@ covers, extensions, images, video) needs the user's explicit yes, with the price
 
 The converter has been checked against real responses for two songs. Suno sends word pieces, line breaks
 and hyphen chains, which it reassembles. It snaps section edges to the nearest beat, and warns about headings,
-rushed words, uneven bars and possible half-speed counts: **show the user every warning**. Suno labels
-sections by letter too; a lyric sheet with the user is the way to find the chorus. If it stops with `none of ... in ...`, the field names differ: report it, and don't
+rushed words, uneven bars and possible half-speed counts: **show the user every warning**. Edges move to the bar start when it is within
+two thirds of a beat, and a warning names any edge that splits a word. Suno labels sections by letter too; a lyric sheet with the user is the way to find the chorus. If it stops with `none of ... in ...`, the field names differ: report it, and don't
 fill in the values by hand. `unavailable` or missing parts become warnings; fall back to
 `analyze.mjs`. Words the aligner could not place are left out rather than guessed.

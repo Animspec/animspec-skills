@@ -48,3 +48,9 @@ test("a slow tempo warns that it may be counted at half speed", () => {
   const at = (bpm) => convert({ status: "complete", bpm, beats, sections: [] }, null, 20).warnings.some((x) => /half/.test(x));
   assert.ok(at(70.8)); assert.ok(!at(121));
 });
+test("a section edge prefers the bar start when it is close, and warns when it splits a line", () => {
+  const beats4 = Array.from({ length: 40 }, (_, i) => ({ time_s: 0.03 + i * 0.5, bar_position: (i % 4) + 1 }));
+  const t = convert({ status: "complete", bpm: 120, beats: beats4, sections: [{ start_s: 0, label: "A" }, { start_s: 7.7, label: "B" }] }, { status: "complete", words: [w("\nOne", 7.2, 7.5), w(" two", 7.6, 8.4)] }, 20);
+  assert.equal(t.sections[1].start, 8.03); // beat 4 is at 7.53; the bar starts at 8.03, 0.33 beats past Suno's edge
+  assert.ok(t.warnings.some((x) => /splits/.test(x)), t.warnings.join("|"));
+});

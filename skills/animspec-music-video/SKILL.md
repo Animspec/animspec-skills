@@ -6,7 +6,7 @@ compatibility: Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux. 
 metadata:
   author: tosin2013
   version: "0.1"
-  animspec: "0.12.0"
+  animspec: "0.13.0"
 ---
 
 # animspec music video
@@ -19,13 +19,21 @@ into staying. Paths below are relative to this skill's folder.
 
 ### 0. Inventory
 
+Make a project folder of its own, **outside this skill and outside any git repository**, and install there.
+`npm install` in a folder with no `package.json` climbs to the nearest one above it and can rewrite another
+project's dependencies, so create one first:
+
 ```bash
+mkdir ~/videos/my-project && cd ~/videos/my-project && npm init -y
+npm install animspec@0.13.0 @napi-rs/canvas@1.0.11
 node --version; ffmpeg -version | head -1; ffprobe -version | head -1
-npm install animspec@0.12.0 @napi-rs/canvas@1.0.11   # once, in the folder that holds this skill
+S=/path/to/animspec-music-video          # this skill's folder; run its scripts as node $S/scripts/<name>.mjs
 ```
 
-Record whether you can view images. Ask whether the user has the right to use
-the song, if they haven't said. Work in a project folder that is not the skill.
+The kit is ESM: `import { … } from "animspec"`, never `require`. Every command below runs from the project
+folder, with `scripts/…` meaning `$S/scripts/…`.
+
+Record whether you can view images. Ask whether the user has the right to use the song, if they haven't said.
 
 ### 1. Timing
 
@@ -82,11 +90,12 @@ Select primitives and read their params first. `contrib` types such as
 
 ```bash
 node scripts/primitives.mjs                                # every primitive and kit
-node scripts/primitives.mjs retro stickman type-reveal     # a kit plus named types, with all params
+node scripts/primitives.mjs retro stickman type-reveal     # a kit, then extra types, with all their params
 node scripts/primitives.mjs check 01-intro.json -- retro stickman type-reveal   # before rendering
 ```
 
-`extended` types come only with their kit. `check` reports anything outside the
+The first word is always a kit (`auto`, `data-viz`, `particle-lab`, `minimal`, `glitch`, `text`, `arcade`,
+`dimensional`, `retro`); every other word names a type to add. `extended` types come only with their kit. `check` reports anything outside the
 selection and every value the validator would silently change. An example, using
 `retro` (which supplies `gridhorizon`) plus three named types:
 

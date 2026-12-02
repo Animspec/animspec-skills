@@ -16,7 +16,8 @@ export function parseScript(text) {
   const body = text.replace(/^\[\^([\w-]+)\]:\s*(.+)$/gm, (_, id, def) => { if (sources[id]) problems.push(`source [^${id}] is defined twice`); sources[id] = { text: def.trim(), url: (/https?:\/\/\S+/.exec(def) ?? [])[0] }; return ""; });
   const flush = () => { if (!para.length) return; if (!chapters.length) chapters.push({ title: "", sentences: [] }); const raw = para.join(" "); para = []; const quote = raw.startsWith(">");
     for (const s of quote ? [raw.replace(/^>\s*/, "")] : split(raw)) { const refs = [...s.matchAll(/\[\^([\w-]+)\]/g)].map((m) => m[1]), clean = s.replace(/\[\^[\w-]+\]/g, "").trim(); refs.forEach((r) => used.add(r));
-      chapters.at(-1).sentences.push({ text: clean, refs, ...(quote ? { quote: true } : {}), ...(opinion ? { opinion: true } : {}) });
+      const q = quote ? /^["“](.+?)["”]\s*(?:[—–-]+\s*(.+))?$/.exec(clean) : null;
+      chapters.at(-1).sentences.push({ text: clean, refs, ...(quote ? { quote: true, speak: q ? q[1] : clean, ...(q?.[2] ? { who: q[2].trim() } : {}) } : {}), ...(opinion ? { opinion: true } : {}) });
       if (!refs.length && !opinion && (quote || looksFactual(clean))) problems.push(`needs a source: "${clean.slice(0, 80)}"`); }
     opinion = false; };
   for (const line of body.split("\n")) {

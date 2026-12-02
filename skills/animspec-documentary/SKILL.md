@@ -19,10 +19,21 @@ render.** Paths are relative to this folder.
 
 ### 0. Inventory
 
+Make a project folder of its own, **outside this skill and outside any git repository**, and install there.
+`npm install` in a folder with no `package.json` climbs to the nearest one above it and can rewrite another
+project's dependencies, so create one first:
+
 ```bash
-node --version; ffmpeg -version | head -1; command -v say
-npm install animspec@0.13.0 @napi-rs/canvas@1.0.11   # once, in the folder that holds this skill
+mkdir ~/videos/my-project && cd ~/videos/my-project && npm init -y
+npm install animspec@0.13.0 @napi-rs/canvas@1.0.11
+node --version; ffmpeg -version | head -1; ffprobe -version | head -1
+S=/path/to/animspec-documentary          # this skill's folder; run its scripts as node $S/scripts/<name>.mjs
 ```
+
+The kit is ESM: `import { … } from "animspec"`, never `require`. Every command below runs from the project
+folder, with `scripts/…` meaning `$S/scripts/…`.
+
+`command -v say` tells you whether a synthetic voice is available (macOS).
 
 Ask what the film is about, who it is for, how long, and whose voice. Agree what is in and out of scope.
 
@@ -58,6 +69,10 @@ you can't verify it, cut it or say plainly that it is unverified. Show the user 
 - **Synthetic**: `node scripts/narrate.mjs script.md voice.wav timing.json --voice Samantha` (macOS). Timing is
   exact. Say in the credits that the voice is synthetic. A cloned voice of a real person needs their consent.
 
+Narrate leaves room for cards: `--lead 2.5` (opening title), `--chapter-gap 2.5` (a chapter card in the pause; a
+chapter's section starts as that pause begins) and `--tail 5` (the sources card). A quote is spoken without its
+attribution, which goes on the quote card instead.
+
 Then `node scripts/track.mjs voice.wav timing.json track.asft`. Each sentence becomes the frame's label, so a
 `caption` layer shows it; `amplitude` follows the voice.
 
@@ -65,15 +80,18 @@ Then `node scripts/track.mjs voice.wav timing.json track.asft`. Each sentence be
 
 Read [references/styles.md](references/styles.md): explainer, profile, data story, and the period looks for a
 time-travel documentary. Propose three directions that differ in kind, draw stills
-(`node scripts/look.mjs looks.json looks.png`), look at them, recommend one with its weakness, and **stop until
-the user answers.** Write `direction.md` quoting the answer; a final render is refused without it.
+(`node scripts/look.mjs looks.json looks.png`; the format is in [references/project.md](references/project.md)), look at them, recommend one with its weakness, and **stop until
+the user answers.** If they approved in advance, quote those words; never write an answer they didn't give. Write `direction.md` quoting the answer; a final render is refused without it.
 
 ### 4. The shot list
 
 One row per sentence or pair of sentences: what is said, what we see, its source. Pacing rules are in
 [references/pacing.md](references/pacing.md). Cut on sentence ends, one idea per shot, a chapter card at each
-chapter. Build each chapter as a spec whose `sequence` clips tile its frames
-(`Math.round(seconds * 30)`), as in the music-video skill. Drawn art: `scripts/art.mjs` and `scripts/stage.mjs`.
+chapter. Build each chapter as a spec whose `sequence` clips tile its frames exactly; how specs, segments and the
+project fit together is in [references/project.md](references/project.md). Choose layers with
+`node scripts/primitives.mjs data-viz chapter-card quote-card` (a kit first, then extra types); the line
+`Selection: …` above each example names the selection it needs. Drawn art and images:
+[references/drawn-art.md](references/drawn-art.md). Colour limits: [references/styles.md](references/styles.md).
 
 Selection: `selectDetailed("data-viz", 0.3, 0, ["chapter-card", "quote-card", "line-chart"])`
 
@@ -103,7 +121,11 @@ node scripts/contact-sheet.mjs film-draft.mp4 sheet.png
 node scripts/render.mjs film.json film.mp4
 ```
 
-The 9:16 cut is a window of the film (one or two chapters, starting on a sentence), redrawn for the tall frame.
+The closing sources card: `node scripts/sources.mjs card script.md <from> <to> --voice "Samantha (synthetic)"` prints
+clips for the tail; paste them as the last clips of the last spec.
+
+The 9:16 cut is a window of the film (one or two chapters, starting on a sentence), with its own specs and project
+(1080 × 1920) over the same timing and track: see [references/project.md](references/project.md).
 
 ### 6. Deliver
 
@@ -122,3 +144,5 @@ synthetic, the flash result in its exact words, and what you did not check.
 - [references/script.md](references/script.md): the script format and sourcing
 - [references/styles.md](references/styles.md): kinds of documentary and period looks
 - [references/pacing.md](references/pacing.md): narration-led editing
+- [references/project.md](references/project.md): specs, segments, projects, looks and the 9:16 cut
+- [references/drawn-art.md](references/drawn-art.md): drawn pixel art and your own images

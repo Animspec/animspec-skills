@@ -17,13 +17,18 @@ export function pauses(pcm, min = 0.16) {
 
 export function align(pcm, text) {
   const s = parseScript(text), all = sentencesOf(s), N = all.length, dur = pcm.length / SR, ps = pauses(pcm), warnings = [];
-  const inner = ps.filter((p) => p.a > 0.05 && p.b < dur - 0.05), start = ps[0]?.a <= 0.05 ? ps[0].b : 0, end = ps.at(-1)?.b >= dur - 0.05 ? ps.at(-1).a : dur;
+  // Silence touching either end of the file (within the 10 ms analysis hop and a little more) is lead-in or tail.
+  const edge = 0.15, inner = ps.filter((p) => p.a > edge && p.b < dur - edge), start = ps[0]?.a <= edge ? ps[0].b : 0, end = ps.at(-1)?.b >= dur - edge ? ps.at(-1).a : dur;
   if (inner.length < N - 1) throw new Error(`found ${inner.length} pauses for ${N - 1} sentence breaks: read with a clear pause between sentences, or split the recording`);
+  // A chapter starts as the pause before it begins, so its card plays inside its own section.
   // Choose N - 1 pauses: close to where the characters say each break falls, longer pauses preferred,
   // and much longer ones at chapter breaks. Dynamic programming, in order.
-  const chars = all.map((x) => x.text.length + 8), tot = chars.reduce((a, b) => a + b, 0), want = []; let acc = 0;
-  for (let i = 0; i < N - 1; i++) { acc += chars[i]; want.push(start + ((end - start) * acc) / tot); }
-  const P = inner.length, cost = (i, j) => { const p = inner[j], mid = (p.a + p.b) / 2, len = p.b - p.a, chap = all[i + 1].chapter !== all[i].chapter; return ((mid - want[i]) / ((end - start) / N)) ** 2 - 1.5 * Math.min(len, 1) - (chap ? 2.5 * Math.min(len, 1.5) : 0); };
+  const chars = all.map((x) => (x.speak ?? x.text).length + 8), tot = chars.reduce((a, b) => a + b, 0), want = []; let acc = 0;
+  // Where each break should fall, measured in voiced time only, so long pauses don't skew every guess.
+  const gaps = inner.map((p) => [p.a, p.b]), voiced = end - start - gaps.reduce((s, [a, b]) => s + (b - a), 0);
+  const atVoiced = (v) => { let t = start; for (const [a, b] of gaps) { if (t + v <= a) return t + v; v -= a - t; t = b; } return t + v; };
+  for (let i = 0; i < N - 1; i++) { acc += chars[i]; want.push(atVoiced((voiced * acc) / tot)); }
+  const P = inner.length, cost = (i, j) => { const p = inner[j], mid = want[i] < p.a ? p.a : want[i] > p.b ? p.b : want[i], len = p.b - p.a, chap = all[i + 1].chapter !== all[i].chapter; return ((mid - want[i]) / ((end - start) / N)) ** 2 - 1.5 * Math.min(len, 1) - (chap ? 2.5 * Math.min(len, 1.5) : 0); };
   const best = Array.from({ length: N - 1 }, () => new Float64Array(P).fill(Infinity)), from = Array.from({ length: N - 1 }, () => new Int32Array(P).fill(-1));
   for (let j = 0; j < P; j++) best[0][j] = cost(0, j);
   for (let i = 1; i < N - 1; i++) { let m = Infinity, mj = -1; for (let j = 0; j < P; j++) { if (j > 0 && best[i - 1][j - 1] < m) { m = best[i - 1][j - 1]; mj = j - 1; } if (mj >= 0) { best[i][j] = m + cost(i, j); from[i][j] = mj; } } }
@@ -31,7 +36,7 @@ export function align(pcm, text) {
   for (let i = N - 2; i >= 0; i--) { pick.unshift(inner[j]); j = from[i][j]; }
   const words = all.map((x, i) => ({ t0: +(i ? pick[i - 1].b : start).toFixed(3), t1: +(i < N - 1 ? pick[i].a : end).toFixed(3), text: x.text, line: true, ...(x.refs.length ? { refs: x.refs } : {}) }));
   words.forEach((w, i) => { const sec = w.t1 - w.t0, rate = all[i].text.split(/\s+/).length / Math.max(0.1, sec); if (rate > 5 || rate < 1) warnings.push(`sentence ${i + 1} ("${all[i].text.slice(0, 40)}") lasts ${sec.toFixed(1)} s, ${rate.toFixed(1)} words a second: check its edges by ear`); });
-  const sections = []; all.forEach((x, i) => { if (!i || x.chapter !== all[i - 1].chapter) sections.push({ start: i ? +((pick[i - 1].a + pick[i - 1].b) / 2).toFixed(3) : 0, label: s.chapters[x.chapter].title || `Chapter ${x.chapter + 1}`, energy: 1 }); });
+  const sections = []; all.forEach((x, i) => { if (!i || x.chapter !== all[i - 1].chapter) sections.push({ start: i ? +(pick[i - 1].a + 0.2).toFixed(3) : 0, label: s.chapters[x.chapter].title || `Chapter ${x.chapter + 1}`, energy: 1 }); });
   sections.forEach((c, i) => (c.end = sections[i + 1]?.start ?? +dur.toFixed(4)));
   return { duration: +dur.toFixed(4), beats: [], sections, words, warnings };
 }

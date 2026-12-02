@@ -21,6 +21,13 @@
 
 ## Colour
 
+- `background` is only `black`, `white` or `transparent`; any other value becomes `black` without a report.
+- `fg` (the ink) is the background's opposite and can't be changed; `roles` can't redefine `bg`, `fg` or `accent`.
+- So warmth or a tint comes from what you draw: a full-frame `dither` wash, palette art (`grid` with `colors`), or
+  images. Text stays `fg` or `accent`.
+- Layers with a colour choice: `stickman` and `emitter` (`colour`: `fg`, `accent`, `fg2`), `rings` (`tone2`),
+  `grid` (pattern letters and `colors`), `dither` (`colors`), `image` (`colour`). The rest use the accent or `fg`.
+
 - `background`: `black`, `white` or `transparent`, one per spec. `fg` is its opposite.
 - `accent` and `roles` show only with the project's `"creative": true`; otherwise everything is monochrome.
 - Layers with a `colour` param take `fg` or `accent`. Some use the accent without asking (`gridhorizon`); some

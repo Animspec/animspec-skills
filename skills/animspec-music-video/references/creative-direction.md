@@ -23,6 +23,13 @@ Not one idea in three colours. Take each from a different family:
 | Drawn pixels | anything you can draw at 64 × 36, animated | `grid` patterns ([pixel-art.md](pixel-art.md)) |
 | Characters | someone who acts | `stickman`, `sprite`, `rig`, or your own in pixels |
 
+**Anime and other character styles.** animspec draws characters in two ways: 16-bit pixel art from formulas
+(`scripts/art.mjs`, `scripts/stage.mjs`, [pixel-art.md](pixel-art.md)), or your own still drawings shown with
+`image` ([images.md](images.md)). Either way, motion is cuts, poses, camera moves and beat pulses, so it reads as a
+motion comic or a 16-bit game, not as hand-drawn animation: say so in the direction's weakness. Anime's shared
+conventions are fair game (large eyes, cel bands, speed lines, glowing circles); a particular show's signatures are
+not (Fullmetal Alchemist's ground-drawn transmutation circles, Evangelion's hexagon barriers, any named character).
+
 Use at most one character direction, and none if the user doesn't want figures. Don't reach for the stick
 figure because it is easy. For each: a title, one sentence, the motif, the palette, the turn, the last image,
 the opening of the short, and **its honest weakness**. Never copy a living artist's style or a real person's
@@ -30,13 +37,22 @@ likeness; a style prompt naming an artist is not permission.
 
 ## 3. Stills
 
-Write `looks.json` (the format is at the top of `look.mjs`) with three stills each: the opening, the
+Write `looks.json` with three stills each:
+
+```json
+{ "width": 1280, "height": 720, "seed": 7, "assetsDir": "art",
+  "directions": [ { "name": "A. Title: one line", "stills": [
+    { "label": "0:00 opening", "frame": 40, "level": 0.6, "text": "optional caption", "spec": { "layers": [] } } ] } ] }
+```
+
+Pick the short's window now (rules in [short-form.md](short-form.md)): each direction names its opening. Draw them: the opening, the
 turn, the last image. They use a stand-in signal and show the look only. Look at the sheet yourself: if a direction
 is ugly or unreadable, fix or replace it before showing it. Give the user the full path.
 
 ## 4. Ask, then record
 
-Recommend one and say why. Then stop. If the user changes it, redraw the stills. Write `direction.md`:
+Recommend one and say why. Then stop. If the user approved in advance ("whichever you recommend"), quote those
+words; never write an answer they didn't give. If the user changes it, redraw the stills. Write `direction.md`:
 
 ```
 # Title

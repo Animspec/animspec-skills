@@ -6,7 +6,7 @@
 | `audioSha256` | the exact song file; the scripts refuse a different one |
 | `duration` | seconds |
 | `bpm` | absent when unknown |
-| `beats[]` | `t` seconds, in order; `bar` = position in the bar (1 = bar start) when known; `confidence` 0–1 |
+| `beats[]` | `t` seconds, in order; `bar` = position in the bar (1 = bar start) when known; `confidence` 0–1 (local analysis only) |
 | `sections[]` | `start`, `end`, `label`, `energy` 0–1; they tile the whole song |
 | `words[]` | `t0`, `t1`, `text`; absent when unknown |
 | `warnings[]` | show every one to the user |
@@ -17,7 +17,7 @@ finds bars, and labels sections A, B, C by similarity. On one real 121 BPM mix, 
 were within 50 ms of Suno's, but several of its section edges were 10–20 s off. **Trust its beats after a listen;
 get the sections from the user.**
 
-Stretches with no audible beat have none listed: don't fill them in. Treat `confidence` below 0.3 as doubtful and
+Stretches with no audible beat have none listed: don't fill them in. Treat `confidence` (local only) below 0.3 as doubtful and
 check it by ear. If nobody can listen, leave the labels as A, B, C: calling one "chorus" would be a guess.
 
 Correcting by hand: rename a section's `label`, move an edge (keep `end` equal to the

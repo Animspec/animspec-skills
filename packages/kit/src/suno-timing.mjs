@@ -22,9 +22,11 @@ export function convert(a, align, duration) {
   if (a.time_signature && odd.length) warnings.push(`${odd.length} of ${ones.length - 1} bars are not ${a.time_signature} beats long (first at ${odd[0][1].toFixed(1)} s): check where the bars start before cutting on them`);
   const raw = (a.sections ?? []).map((s) => ({ start: num(s, START, "section"), label: String(s.label ?? "?") })).sort((x, y) => x.start - y.start).filter((s) => s.start < duration - 0.05);
   if (!raw.length) { warnings.push("Suno returned no sections"); raw.push({ start: 0, label: "A" }); }
-  // Suno's section edges are near the beat, not on it: use the nearest one, unless it is over a beat away.
+  // Suno's section edges sit near the beat, often on the pickup: prefer the bar start when it is within
+  // two thirds of a beat, else the nearest beat, unless both are over a beat away.
   const beat = t.beats.length > 1 ? (t.beats.at(-1).t - t.beats[0].t) / (t.beats.length - 1) : 0;
-  for (const r of raw) { const x = t.beats.reduce((m, b) => (Math.abs(b.t - r.start) < Math.abs(m - r.start) ? b.t : m), Infinity); if (Math.abs(x - r.start) < beat) r.start = x; }
+  const near = (list, x) => list.reduce((m, b) => (Math.abs(b.t - x) < Math.abs(m - x) ? b.t : m), Infinity);
+  for (const r of raw) { const one = near(t.beats.filter((b) => b.bar === 1), r.start), any = near(t.beats, r.start); r.start = Math.abs(one - r.start) < beat * 0.67 ? one : Math.abs(any - r.start) < beat ? any : r.start; }
   for (let i = raw.length - 1; i > 0; i--) if (raw[i].start <= raw[i - 1].start) raw.splice(i, 1);
   raw[0].start = 0; // sections tile the song: each runs to the next one's start
   t.sections = raw.map((s, i) => ({ start: s.start, end: raw[i + 1]?.start ?? duration, label: s.label }));
@@ -66,6 +68,7 @@ export function convert(a, align, duration) {
         j = Math.max(j, i + 1);
       }
       t.words = out;
+      for (const s of t.sections.slice(1)) { const cut = out.find((w) => w.t0 < s.start - 0.05 && w.t1 > s.start + 0.05); if (cut) warnings.push(`the section edge at ${s.start.toFixed(2)} s splits the word "${cut.text}": cut on the next word or bar instead`); }
     }
   }
   return t;
