@@ -37,13 +37,13 @@ export function partLayer(pack, id, { x = 0.5, y = 0.9, height = 0.5, frame, pla
   const p = pack.parts[id], sw = p.cellWidth, sh = p.cellHeight, contain = Math.min(dims.width / sw, dims.height / sh), k = (height * dims.height) / (sh * contain);
   const [ax, ay] = p.anchor, w = (sw * contain * k) / dims.width, h = (height * dims.height) / dims.height, cell = frame === undefined ? 0 : typeof frame === "number" ? frame : p.frames.indexOf(frame);
   if (cell < 0) throw new Error(`${id} has no frame ${frame}: ${p.frames?.join(", ")}`);
-  return { type: "image", asset: id, fit: "contain", scale: +k.toFixed(6), anchor: "center", x: +(x + (0.5 - ax) * w).toFixed(6), y: +(y + (0.5 - ay) * h).toFixed(6), drive: "none", smoothing: ["pixel16", "versus"].includes(pack.style) ? "nearest" : "smooth", ...(p.cols > 1 || p.rows > 1 ? { sheetCols: p.cols, sheetRows: p.rows ?? 1, ...(p.count ? { frames: p.count } : {}), fps: play ? p.fps ?? 8 : 0, frameStart: cell } : {}), ...(flip ? { flip: "x" } : {}), ...extra };
+  return { type: "image", asset: id, fit: "contain", scale: +k.toFixed(6), anchor: "center", x: +(x + (0.5 - ax) * w).toFixed(6), y: +(y + (0.5 - ay) * h).toFixed(6), drive: "none", smoothing: pack.pixelArt ? "nearest" : "smooth", ...(p.cols > 1 || p.rows > 1 ? { sheetCols: p.cols, sheetRows: p.rows ?? 1, ...(p.count ? { frames: p.count } : {}), fps: play ? p.fps ?? 8 : 0, frameStart: cell } : {}), ...(flip ? { flip: "x" } : {}), ...extra };
 }
 /** A model sheet: every part's every cell, labelled, on a neutral ground. */
 export async function modelSheet(pack, out, { thumb = 160 } = {}) {
   const { loadImage } = await import("@napi-rs/canvas"), cells = [];
   for (const [id, p] of Object.entries(pack.parts)) { const img = await loadImage(path.join(pack.dir, p.file)); for (let i = 0; i < (p.count ?? p.cols * (p.rows ?? 1)); i++) cells.push({ img, i, p, label: `${id}${p.frames ? ` ${p.frames[i]}` : p.cols > 1 ? ` ${i}` : ""}` }); }
-  const cols = 8, c = createCanvas(cols * (thumb + 10) + 10, Math.ceil(cells.length / cols) * (thumb + 30) + 10), g = c.getContext("2d"); g.fillStyle = "#4a4a56"; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingEnabled = !["pixel16", "versus"].includes(pack.style); g.font = "12px sans-serif";
+  const cols = 8, c = createCanvas(cols * (thumb + 10) + 10, Math.ceil(cells.length / cols) * (thumb + 30) + 10), g = c.getContext("2d"); g.fillStyle = "#4a4a56"; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingEnabled = !pack.pixelArt; g.font = "12px sans-serif";
   cells.forEach(({ img, i, p, label }, k) => { const x = 10 + (k % cols) * (thumb + 10), y = 10 + Math.floor(k / cols) * (thumb + 30), s = Math.min(thumb / p.cellWidth, thumb / p.cellHeight); g.drawImage(img, (i % p.cols) * p.cellWidth, Math.floor(i / p.cols) * p.cellHeight, p.cellWidth, p.cellHeight, x + (thumb - p.cellWidth * s) / 2, y, p.cellWidth * s, p.cellHeight * s); g.fillStyle = "#fff"; g.fillText(label, x, y + thumb + 16); });
   fs.writeFileSync(out, c.toBuffer("image/png"));
 }

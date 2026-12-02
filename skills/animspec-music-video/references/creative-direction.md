@@ -24,8 +24,8 @@ Not one idea in three colours. Take each from a different family:
 | Characters | someone who acts | `stickman`, `sprite`, `rig`, or your own in pixels |
 
 **Character styles.** Characters come from the animspec-character skill as packs: **cartoon eras** (1930s rubber
-hose, 1950s mid-century, 1990s Saturday morning, 2010s modern flat), drawn with a loop, a draw-on and a card; or
-**16-bit and versus fighters** with move cycles. You can also draw 16-bit art here (`scripts/art.mjs`,
+hose, 1950s mid-century, 1990s Saturday morning, 2010s modern flat), rigged to move on the beat and sing, with a
+draw-on and a card. You can also draw 16-bit art here (`scripts/art.mjs`,
 `scripts/stage.mjs`, [pixel-art.md](pixel-art.md)) or show your own stills with `image` ([images.md](images.md)).
 A cartoon moves by its loop plus cuts, poses and camera moves, not full animation: say so in the direction's
 weakness. Anime isn't offered (it needs more detail than drawn-by-code shapes give). Era conventions are fair game;
