@@ -47,3 +47,19 @@ test("mix places cues, ducks music under voice, and is exactly the picture's len
   delete plan.cues[1].file; plan.cues[1].file = "v.wav"; fs.rmSync(path.join(d, "v.wav.words.json")); const est = words(plan);
   assert.equal(est.words.length, 2); assert.ok(est.words.every((x) => x.estimated && x.t0 >= 2 && x.t1 <= 3.01)); assert.match(est.notes[0], /estimated/);
 });
+
+import { parseScript, scriptToPlan, layout, captions } from "../packages/kit/src/dialogue.mjs";
+test("dialogue: a script becomes ordered voice cues; layout times turns from the audio; captions carry names", () => {
+  const s = parseScript(`title: T\nspeaker a: kokoro af_heart 1.0 pan -0.3 name "Ann"\nspeaker b: tts x\n---\nA: Hello there, friend.\n(pause 0.5)\nB (quick): Hi.\nA (over): Yes.\n`);
+  assert.deepEqual(s.lines.map((l) => [l.speaker, l.pause, l.quick, l.over]), [["a", 0, false, false], ["b", 0.5, true, false], ["a", 0, false, true]]);
+  assert.throws(() => parseScript("---\nZ: hi"), /not declared/); assert.throws(() => parseScript("speaker a: kokoro v\n---\nA (loud): hi"), /unknown direction/);
+  const d = dir(), plan = { ...scriptToPlan(s), dir: d, rights: "ours" }, tone = (sec) => { const b = new Float32Array(Math.round(RATE * (sec + 0.6))); for (let i = Math.round(RATE * 0.3); i < Math.round(RATE * (0.3 + sec)); i++) b[i] = 0.3 * Math.sin((2 * Math.PI * 200 * i) / RATE); return b; };
+  plan.cues.forEach((c, i) => put(d, c.file, tone([1.0, 0.5, 0.4][i])));
+  const r = layout(plan), [g1, g2, g3] = r.segments;
+  assert.ok(Math.abs(g1.t0 - 0.6) < 0.05, `first line starts after the head: ${g1.t0}`);
+  assert.ok(Math.abs(g2.t0 - g1.t1 - 0.6) < 0.06, `pause 0.5 + quick 0.1: ${g2.t0 - g1.t1}`);
+  assert.ok(g3.t0 < g2.t1, "an (over) line starts before the previous one ends");
+  assert.equal(plan.cues[0].pan, -0.3); assert.ok(plan.duration > g3.t1);
+  const srt = captions(r.segments), vtt = captions(r.segments, true);
+  assert.match(srt, /^1\n00:00:00,6\d\d --> .*\nAnn: Hello there, friend\./); assert.match(vtt, /^WEBVTT[\s\S]*<v B>Hi\./);
+});

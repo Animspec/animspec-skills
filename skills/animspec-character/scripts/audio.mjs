@@ -60,14 +60,16 @@ function describe(plan, c) {
   return `${c.layer} at ${at}: ${c.brief ?? c.source?.detail ?? "(add a brief)"}`;
 }
 
-/** Build and run the ffmpeg mix. Each cue: gain (dB), fadeIn/fadeOut (s), trim (s, cut length), loop (music: repeat to the end).
+/** Build and run the ffmpeg mix. Each cue: gain (dB), fadeIn/fadeOut (s), trim (s, cut length), trimStart (s skipped at the
+ *  start), pan (-1 left .. 1 right), loop (music: repeat to the end).
  *  Music cues with duck: true are side-chain compressed by the voice bus. Output: 48 kHz stereo WAV of exactly plan.duration. */
 export function mixPlan(plan, out, { duck = { threshold: 0.03, ratio: 8, attack: 20, release: 350 } } = {}) {
   const cues = (plan.cues ?? []).filter((c) => c.file), inputs = [], chains = [], bus = { voice: [], music: [], sfx: [] }, ducked = [];
   cues.forEach((c, i) => {
     const t0 = cueStart(plan, c), f = path.join(plan.dir, c.file), len = probe(f), dur = Math.min(c.trim ?? Infinity, c.loop ? plan.duration - t0 : len, plan.duration - t0);
     inputs.push(...(c.loop ? ["-stream_loop", "-1"] : []), "-i", f);
-    const fx = [`aformat=sample_rates=48000:channel_layouts=stereo`, `atrim=0:${dur.toFixed(4)}`, "asetpts=PTS-STARTPTS", `volume=${c.gain ?? 0}dB`];
+    const ts = c.trimStart ?? 0, fx = [`aformat=sample_rates=48000:channel_layouts=stereo`, `atrim=${ts}:${(ts + dur).toFixed(4)}`, "asetpts=PTS-STARTPTS", `volume=${c.gain ?? 0}dB`];
+    if (c.pan) { const p = Math.max(-1, Math.min(1, c.pan)); fx.push(`pan=stereo|c0=${(p > 0 ? 1 - p : 1).toFixed(3)}*c0|c1=${(p < 0 ? 1 + p : 1).toFixed(3)}*c1`); }   // -1 left .. 1 right
     if (c.fadeIn) fx.push(`afade=t=in:d=${c.fadeIn}`); if (c.fadeOut) fx.push(`afade=t=out:st=${Math.max(0, dur - c.fadeOut).toFixed(4)}:d=${c.fadeOut}`);
     fx.push(`adelay=${Math.round(t0 * 1000)}:all=1`); chains.push(`[${i}:a]${fx.join(",")}[c${i}]`);
     (c.layer === "music" && c.duck ? ducked : bus[c.layer]).push(`[c${i}]`);

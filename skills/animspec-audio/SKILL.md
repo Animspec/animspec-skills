@@ -1,6 +1,6 @@
 ---
 name: animspec-audio
-description: "Plan, source, mix and finish the sound for a video: voice (narration, dialogue, characters), music (songs, beds, scores) and sound effects, as one cue sheet timed to the picture. Provider-neutral: the caller chooses where each sound comes from (Suno through its connector, Kokoro or another TTS run locally, a human recording, a licensed library, or the built-in chip synth), and the skill checks rights, mixes with music ducked under voice, finishes loudness to a platform target, re-measures the delivered file, writes the credits and gives word timings for captions and lip sync. Use when a video needs narration, a voice cast, a music bed, sound effects, a soundtrack for an animspec render, loudness normalisation, or an attribution list."
+description: "Plan, source, mix and finish the sound for a video or a podcast: voice (narration, two-voice dialogue and podcasts, characters), music (songs, beds, scores) and sound effects, as one cue sheet timed to the picture. Provider-neutral: the caller chooses where each sound comes from (Suno through its connector, Kokoro or another TTS run locally, a human recording, a licensed library, or the built-in chip synth), and the skill checks rights, mixes with music ducked under voice, finishes loudness to a platform target, re-measures the delivered file, writes the credits and gives word timings for captions and lip sync. Use when a video needs narration, a voice cast, a music bed, sound effects, a soundtrack for an animspec render, loudness normalisation, or an attribution list."
 license: Apache-2.0
 compatibility: "Requires Node.js 22+, ffmpeg and ffprobe on macOS or Linux. Providers are the caller's: Kokoro needs the caller's own Python with kokoro installed; Suno needs its connector and the user's account."
 metadata:
@@ -60,6 +60,10 @@ that costs them. Quote it in `direction.md` under `## The user's answer`.
   with the caller's Python fills every Kokoro cue and saves each line's word timings.
 - **Music**: [references/music.md](references/music.md). Suno through the connector, a library track (save the
   licence proof), or `chip.mjs bed`.
+- **Dialogue** (podcasts, interviews, two characters talking): [references/dialogue.md](references/dialogue.md). Write a
+  speaker-tagged script; `dialogue.mjs plan` turns it into cues, and after voicing, `dialogue.mjs layout` times the turns
+  from the real audio (natural gaps, pauses, interruptions), matches levels, pans the speakers and writes `dialogue.json`
+  (who speaks when, word by word) for captions and for animating the speakers.
 - **Effects**: [references/sfx.md](references/sfx.md). Freesound (CC0 first), Pixabay, or `chip.mjs sfx <preset>`.
 
 ### 3. Check, mix, finish, deliver
@@ -94,7 +98,7 @@ a TTS sidecar are estimated), and that nobody has listened to it but the user.
 
 ## Scripts
 
-`audio.mjs` (plan, check, mix, finish, measure, mux, credits, words) and `chip.mjs` (a deterministic chip synth for
+`audio.mjs` (plan, check, mix, finish, measure, mux, credits, words), `dialogue.mjs` (script, layout, captions) and `chip.mjs` (a deterministic chip synth for
 retro effects and beds) come from the kit, synced into `scripts/`. `providers/kokoro_say.py` runs under the
 caller's Python. `examples/shadow-match-plan.json` is a finished plan: two Kokoro voices, a chip bed and chip effects
-scored to a 16-beat puzzle animation.
+scored to a 16-beat puzzle animation; `examples/two-voices.txt` is a two-character dialogue script.
