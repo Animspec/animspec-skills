@@ -1,6 +1,6 @@
 ---
 name: animspec-pixel-sprite
-description: "Draw an original pixel-art character as sprite sheets, animate it in beat-timed loops (idle, walk, attack, jump, hurt, dance) for a known BPM, and export a pack that animspec videos can use next to vector character packs. Use when the user wants pixel art, a sprite, a sprite sheet, 8-bit or 16-bit style characters, a chiptune or arcade look, an SNES-style era, a tile-based RPG field map, or a video that mixes pixel sprites with other styles. Draws 16, 32 or 64, and non-square sizes such as 32x48, with 15-colour RGB555 palettes, a hi-res-to-quantize pipeline, tile maps, true-pixel sheets and pack.json with pixelArt set; previews an MP4 or GIF (square or 8:7 pixels) and runs the flash check. Not for smooth cartoon rigs (use animspec-character) or full-screen LED pixel scenes (see the pixel-art reference in animspec-music-video)."
+description: "Draw an original pixel-art character as sprite sheets, build any 16-bit style screen around it (puzzle, platformer, shoot 'em up, Mode 7 racing, RPG, rhythm, title screen), animate it in beat-timed loops (idle, walk, attack, jump, hurt, dance) for a known BPM, and export a pack that animspec videos can use next to vector character packs. Use when the user wants pixel art, a sprite, a sprite sheet, 8-bit or 16-bit style characters, a chiptune or arcade look, an SNES-style era, a tile-based RPG field map, or a video that mixes pixel sprites with other styles. Draws 16, 32 or 64, and non-square sizes such as 32x48, with 15-colour RGB555 palettes, a hi-res-to-quantize pipeline, tile maps, true-pixel sheets and pack.json with pixelArt set; previews an MP4 or GIF (square or 8:7 pixels) and runs the flash check. Not for smooth cartoon rigs (use animspec-character) or full-screen LED pixel scenes (see the pixel-art reference in animspec-music-video)."
 license: Apache-2.0
 compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux."
 metadata:
@@ -21,8 +21,9 @@ The scripts import `@napi-rs/canvas` and `animspec` by bare name, and Node looks
 script, not in your project. Install them in the project, then link them in:
 
 ```bash
+npm init -y                                                  # a new, empty project folder needs a package.json first
 npm install animspec@0.13.0 @napi-rs/canvas@1.0.11          # in the project
-ln -s "$PWD/node_modules" <this skill>/node_modules           # or copy this skill folder into the project
+ln -s "$PWD/node_modules" <this skill>/node_modules           # skip this if the skill folder is INSIDE the project: Node finds the project's node_modules by itself
 node <this skill>/scripts/doctor.mjs                          # all "ok", or it prints the fix
 ```
 
@@ -33,7 +34,7 @@ Every command below is written `node scripts/...`: run it with the skill folder'
 - It does not copy existing characters, games or artists. Invent the character, and say so.
 - Sprites are **hand-built from code**: shapes, ramps, a few pixels placed on purpose. It will not match a pixel
   artist's hand-pushed work; a 32 px character with 3 loops is the honest target. Say that in the delivery.
-- No photo-to-pixel conversion, no tilesets or levels, no audio.
+- No photo-to-pixel conversion and no audio. Tile maps and scenes are built from code you write, not generated.
 - `check` and the flash screen catch rule breaks and risky flashing, not bad taste. Look at the sheet.
 
 ## Workflow
@@ -46,6 +47,12 @@ a scene with. No song yet: ask for a BPM and keep it as a variable, loops are ch
 
 ### 1. Creative direction: look first, then the loops
 
+**Start from blank.** The examples teach technique, not a look: a new character is not a recoloured Mote. Fill in the
+brief in [references/originality.md](references/originality.md) (role, body plan, silhouette, colour, prop, attitude) and
+pick the screen's genre from [references/genres.md](references/genres.md), which lists the 16-bit categories (puzzle,
+platformer, shoot 'em up, top-down adventure, turn-based RPG, Mode 7 racing, tactics, rhythm, sports, adventure, title
+screen) and what each screen is made of.
+
 Before drawing loops, settle the character and the style with a still:
 
 1. Write down the character in one line: silhouette (what you'd recognise in black), the one colour that is
@@ -53,7 +60,9 @@ Before drawing loops, settle the character and the style with a still:
 2. Pick the canvas: **16** (icon, crowd), **32** (the default: a face plus a body language), **64** (a hero
    with a hand and a prop). Read [references/canvas-and-palette.md](references/canvas-and-palette.md).
 3. Pick the palette: ink plus 3 to 5 ramps, at most 15 colours. If the video has brand colours, start from them.
-4. Draw **one pose** and look at it as a sheet (step 3 below). Offer the user two or three alternatives that
+4. Draw **one pose** for each of three candidates: a module whose `loops` is `{ pose: { beats: 1, fpb: 1 } }`. Then
+   `node scripts/sprite.mjs candidates a.mjs b.mjs c.mjs candidates.png` puts their first drawings side by side, big and at 1x, with
+   silhouettes and the bundled example's silhouette for contrast. Offer the user two or three alternatives that
    differ in kind (proportion, palette, prop), recommend one and name its weakness. **Stop for their answer.**
    Write `direction.md` with the answer under `## The user's answer`, as a `>` quote. A final video render needs it.
 
@@ -90,7 +99,23 @@ Without `era`, only the general rules apply.
 
 **Maps.** For a field screen or level, [references/tiles-and-maps.md](references/tiles-and-maps.md): `tiles-lib.mjs` draws 16 x 16 tiles at high resolution
 and quantizes them to background palettes, `tilemap.mjs` checks a map module, and `examples/mote-rpg-level.mjs` puts sprites, a text box and a
-beat timeline on `examples/rpg-level.mjs`. A sprite at overworld size is the same `drawHi` drawing at half size.
+beat timeline on `examples/rpg-level.mjs`; `examples/mote-rpg-scroll.mjs` scrolls a camera (`stage.view`) over a map two screens wide.
+**Any other screen** is a scene module. Import the screen buffer from `tiles-lib.mjs`, **not** `stage.mjs` (that one builds
+animspec spec layers, a different thing with the same name):
+
+```js
+import { Stage, mode7 } from "./scripts/tiles-lib.mjs";   // st.rect(x, y, w, h, hex), st.line(x0, y0, x1, y1, hex), st.text(str, x, y, hex, { shadow }) -> width,
+import { sparks, ring, twinkle, dust, hitSwap } from "./scripts/fx.mjs";   // st.panel(x, y, w, h, { ink, frame, lit, fill }), st.blit(pixels, palette, x, y), st.draw(layer, x, y, { wrap })
+```
+
+It is rendered by `scripts/scene.mjs`: `export const scene = { bpm, beats, frame(f, b) }`
+returns a 256 x 224 `Stage` per frame; `scene.mjs` keeps the beat clock, scales in whole pixels (or 8:7), encodes, runs
+the flash check and writes stills and a GIF. The `Stage` has `rect`, `ellipse`, `line`, `panel`, `text` (capitals and
+digits), `blit` (sprites), `draw` (layers, parallax with `wrap: "x"`), `view` (camera) and `mode7()` (a perspective floor).
+`scene.mjs` does not read `direction.md`: the stop for the user's answer is yours to keep. If the user is not there, render a
+draft, say in `direction.md` that the pick is your recommendation awaiting their answer, and never write an answer for them.
+A sprite at overworld size (16 x 24) is **its own pixel drawing**, not the big one shrunk (`examples/mote-rpg.mjs`). Hits and effects come
+from `scripts/fx.mjs` (palette colours, small, flash-aware).
 
 ### 3. Preview and flash check
 
@@ -128,5 +153,5 @@ Keep the sheets and `pack.json` together: the digests in `pack.json` fail if a P
 ## Scripts
 
 All scripts are copies of the kit (see [references/vendored-scripts.md](references/vendored-scripts.md)). This skill adds
-`sprite-lib.mjs`, `sprite.mjs`, `sprite-preview.mjs`, `doctor.mjs`, `tiles-lib.mjs` and `tilemap.mjs`, and uses
+`sprite-lib.mjs`, `sprite.mjs`, `sprite-preview.mjs`, `doctor.mjs`, `tiles-lib.mjs`, `tilemap.mjs`, `fx.mjs` and `scene.mjs`, and uses
 `pixels.mjs`, `art.mjs`, `stage.mjs`, `font.mjs`, `pack.mjs`, `check-flash.mjs` and the rest of the kit.

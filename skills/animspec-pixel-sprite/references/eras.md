@@ -58,7 +58,9 @@ Draw with vector shapes, `createLinearGradient` / `createRadialGradient` through
 a **selective outline** from the silhouette, and runs `post(px, ctx)` for what must be pixel-exact (eyes, specular pixels, sparks, ground shadow).
 `sprite.mjs hires <module> out.png --loop L --frame N` shows the large drawing; `sprite.mjs quantize in.png out.png --size 32x48` runs
 median cut + RGB555 snap + cleanup on any picture (an image-model or hand-painted reference). Round 1 of `mote-snes2` needed two fixes the
-sheet showed (a canvas-edge clip, a lantern covering the face); the checker's job is the hardware, your eyes are the rest.
+sheet showed (a canvas-edge clip, a lantern covering the face). **Hue shift needs saturation:** RGB555 snapping and a greyish
+base eat the shift, so `ramp("#8a86b0", 3, { shift: 30 })` can still warn "shifts hue only 7 degrees"; start from a more
+saturated base or raise `shift` to 40. Also the checker's job is the hardware, your eyes are the rest.
 
 ### Using the kit's own 16-bit art tools
 

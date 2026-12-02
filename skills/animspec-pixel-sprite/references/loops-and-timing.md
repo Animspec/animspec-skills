@@ -77,3 +77,13 @@ the loop.
 `sprite.mjs sheet` outlines the `hit` drawing in yellow. Check: does the strongest pose of the move sit there? Do the
 feet stay on one row? Does the silhouette strip show a different shape in every move? `check` reports the lowest
 row per loop (feet), the seam, strays and duplicates: read its output, then the sheet.
+
+## Reading `check`'s numbers
+
+- **seam N px**: how many pixels differ between the last drawing and the first. It warns only when the seam is much bigger than the
+  biggest step inside the loop (a loop that jumps back); a one-shot move (cue, cheer) can have a big seam on purpose.
+- **feet rows a..b**: the lowest drawn row in each drawing. A ground shadow drawn in `post` is drawn, so it counts: with a shadow the
+  number is the shadow row and the feet test says nothing. Check feet on the sheet, or draw the shadow in the scene instead.
+- **light score**: the summed brightness difference left-minus-right (and top-minus-bottom on idle). Only its sign matters: above 0
+  is lit from the upper left; it has no scale to aim for.
+- **edge**: names the drawing and the side (`drawing 2: top`) that touches the canvas, so you know what to move.

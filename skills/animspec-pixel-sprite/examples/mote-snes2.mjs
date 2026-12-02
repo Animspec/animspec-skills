@@ -37,9 +37,9 @@ const lin = (g, x0, y0, x1, y1, stops) => { const r = g.createLinearGradient(x0,
 const rad = (g, x0, y0, r0, x1, y1, r1, stops) => { const r = g.createRadialGradient(x0, y0, r0, x1, y1, r1); stops.forEach(([o, c]) => r.addColorStop(o, c)); return r; };
 const capsule = (g, x0, y0, x1, y1, w, style) => { g.lineCap = "round"; g.lineWidth = w; g.strokeStyle = style; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
 
-export function drawHi(g, { loop, frame, t, col, meta: mm }) {
+export function drawHi(g, { loop, frame, t, col }) {
   const p = pose(loop, frame, t), x = p.x, top = p.top, c = col.cloak, sw = p.sway;
-  const at = loop === "attack", len = at ? 7.5 : 10.5, hx = x + (at ? 8 : 10 + (mm?.staffDX ?? 0)), hy = 25 + top, rd = (p.angle * Math.PI) / 180, ux = Math.sin(rd), uy = -Math.cos(rd), tip = [hx + ux * len, hy + uy * len], tail = [hx - ux * 9, hy - uy * 9];
+  const at = loop === "attack", len = at ? 7.5 : 10.5, hx = x + (at ? 8 : 10), hy = 25 + top, rd = (p.angle * Math.PI) / 180, ux = Math.sin(rd), uy = -Math.cos(rd), tip = [hx + ux * len, hy + uy * len], tail = [hx - ux * 9, hy - uy * 9];
   // boots: two rounded blocks, the front one lighter
   const boot = (fx, fy, tone) => { g.fillStyle = lin(g, 0, 42.6 - fy, 0, 45.6 - fy, [[0, col.boot[1]], [1, col.boot[0]]]); if (tone) g.fillStyle = col.boot[1]; g.beginPath(); g.roundRect(x - 2.8 + fx, 42.6 - fy, 5.6, 3.1, 1.2); g.fill(); };
   boot(-3 + p.a[0], p.a[1], 0); boot(3 + p.b[0], p.b[1], 1);

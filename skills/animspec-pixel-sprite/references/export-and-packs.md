@@ -40,9 +40,9 @@ to the character skill's) work on it unchanged. What differs:
 | fps | frames over the move's beats (rounded) | `fpb x BPM / 60`, exact |
 | parts | `-hop`, `-kick`, `-s` (mouth open), `-drawon`, `-card` | `-idle`, `-walk`, `-attack`, `-still` |
 
-`writePack` in the kit does not write `pixelArt`, so `build` adds `"pixelArt": true` to `pack.json` after writing it
-(and `readPack` keeps unknown fields, so it survives). `sprite.mjs check` fails if it is missing: without it a video would blur the sprite.
-A tidier fix is upstream: let `writePack` take a `pixelArt` option, then this step goes away.
+`build` passes `pixelArt: true` to the kit's `writePack(dir, { ..., pixelArt: true })`, which writes it into `pack.json`.
+`sprite.mjs check` fails if it is missing: without it a video would blur the sprite. Any other pixel pack (tiles, a scene's
+frames) should pass the same option.
 
 **Sheets stay at true pixels.** Scaling is the renderer's job (`smoothing: "nearest"`): the file stays small, the digest
 stable, and the same sheet works at 4x, 6x or 8x. Do not pre-scale a sheet, and don't edit a PNG by hand: the digest
@@ -87,4 +87,4 @@ BPM is the way to change anything; a new BPM means a new build, since `fps` is p
 
 ## Non-square sprites and pixel aspect
 
-`build` writes `design.width` / `design.height` (a 32 x 48 sprite has both; `design.size` is the larger) and `pixelArt: true` into `pack.json` (patched after `writePack`, which has no such option). `sheet` and `sprite-preview.mjs` take `--par 8:7`: each sprite pixel is 8 screen pixels wide and 7 tall, as on a 256 x 224 console picture. Sheets stay at true pixels, drawn with `smoothing: "nearest"`.
+`build` writes `design.width` / `design.height` (a 32 x 48 sprite has both; `design.size` is the larger) and `pixelArt: true` into `pack.json`. `sheet` and `sprite-preview.mjs` take `--par 8:7`: each sprite pixel is 8 screen pixels wide and 7 tall, as on a 256 x 224 console picture. They round the scale to a multiple of 7 (`exactScale`), so every column is the same width; `parScale(k, "8:7")` tells you whether a scale is exact. Sheets stay at true pixels, drawn with `smoothing: "nearest"`.

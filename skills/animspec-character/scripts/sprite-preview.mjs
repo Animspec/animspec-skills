@@ -7,6 +7,7 @@
 import fs from "node:fs"; import path from "node:path"; import { execFileSync } from "node:child_process";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { readPack } from "./pack.mjs";
+import { exactScale } from "./sprite-lib.mjs";
 import { checkFlash } from "./check-flash.mjs";
 import { die } from "./lib.mjs";
 
@@ -16,7 +17,7 @@ const [dir, out] = pos, pack = readPack(dir), bpm = pack.design.bpm, SW = pack.d
 const all = Object.entries(pack.parts).filter(([, p]) => p.role === "loop").map(([id]) => id), want = String(flag("loops", "")).split(",").filter(Boolean);
 const ids = want.length ? want.map((w) => all.find((i) => i === w || i.endsWith(`-${w}`)) ?? die(`no loop "${w}"; have ${all.join(", ")}`)) : all;
 const W = 1280, H = 720, par = String(flag("par", "1:1")).split(":").map(Number), beatS = 60 / bpm;
-let K = Number(flag("scale", Math.min(12, Math.floor((H * 0.7) / SH)))); if (par[0] !== par[1]) K = Math.max(par[1], Math.round(K / par[1]) * par[1]);   // 8:7 pixels: 8 wide, 7 tall, whole screen pixels
+let K = Number(flag("scale", Math.min(12, Math.floor((H * 0.7) / SH)))); if (par[0] !== par[1]) K = exactScale(K, par.join(":"));   // 8:7 pixels: 8 wide, 7 tall, whole screen pixels
 const KX = (K * par[0]) / par[1];
 const imgs = Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await loadImage(path.join(dir, pack.parts[id].file))])));
 // timeline: each loop plays for whole bars
@@ -39,5 +40,5 @@ const r = await checkFlash(unchecked);
 console.log(JSON.stringify({ video: out, seconds: +duration.toFixed(2), bars, loops: segs.map((s) => `${s.id} x${s.total / s.beats}`), flash: { pass: r.pass, frames: r.frames, hits: r.hits } }));
 if (!r.pass) { fs.rmSync(tmp, { recursive: true }); die(`flash check failed; kept ${unchecked}`, 3); }
 fs.renameSync(unchecked, out);
-if (flag("gif", false)) { const gif = String(flag("gif")), pal = path.join(tmp, "pal.png"), vf = `fps=${Math.min(30, fps)},scale=${W / 2}:-1:flags=neighbor`; execFileSync("ffmpeg", ["-v", "error", "-y", "-i", out, "-vf", `${vf},palettegen=max_colors=32`, pal]); execFileSync("ffmpeg", ["-v", "error", "-y", "-i", out, "-i", pal, "-lavfi", `${vf}[x];[x][1:v]paletteuse=dither=none`, gif]); console.log(`wrote ${gif}`); }
+if (flag("gif", false)) { const gif = String(flag("gif")), pal = path.join(tmp, "pal.png"), vf = `fps=${Math.min(30, fps)}`; execFileSync("ffmpeg", ["-v", "error", "-y", "-i", out, "-vf", `${vf},palettegen=max_colors=32`, pal]); execFileSync("ffmpeg", ["-v", "error", "-y", "-i", out, "-i", pal, "-lavfi", `${vf}[x];[x][1:v]paletteuse=dither=none`, gif]); console.log(`wrote ${gif}`); }
 fs.rmSync(tmp, { recursive: true }); console.log(`wrote ${out}`);
