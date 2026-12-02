@@ -17,3 +17,15 @@ test("trace: a picture becomes a pen drawing with regions, holes and inked contr
   const p = new Pen(m.meta.width, m.meta.height); m.draw(p); const out = p.render({ progress: 1 }).getContext("2d").getImageData(400, 240, 1, 1).data;
   assert.ok(out[2] > out[0], "the hole shows the blue behind, not the ring's yellow");
 });
+
+test("trace --lineart: ink splits from paper at Otsu's cut, keeps thin lines, and draws in gradually down the page", async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "trace-la-")), src = path.join(d, "ink.png"), c = createCanvas(600, 400), g = c.getContext("2d");
+  g.fillStyle = "#fbfbf8"; g.fillRect(0, 0, 600, 400); g.strokeStyle = "#181818"; g.lineWidth = 3; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(40, 40 + i * 60); g.bezierCurveTo(200, 10 + i * 60, 400, 90 + i * 60, 560, 40 + i * 60); g.stroke(); }
+  g.beginPath(); g.moveTo(300, 20); g.lineTo(300, 380); g.stroke(); fs.writeFileSync(src, c.toBuffer("image/png"));   // one connected figure of thin lines
+  const data = await traceImage(src, { detail: 3, width: 600, lineart: true });
+  assert.equal(data.colours.length, 2); assert.ok(data.regions.some((r) => r.inkFill), "the lines become ink");
+  const f = path.join(d, "la.mjs"); fs.writeFileSync(f, moduleSource(data, { name: "Lines" })); const m = await import(pathToFileURL(f).href), p = new Pen(m.meta.width, m.meta.height); m.draw(p);
+  assert.ok(p.ops.filter((o) => o.ink).length > 5, "a big connected shape is cut into bands");
+  const dark = (q) => { const im = p.render({ progress: q, paper: "#fbfbf8" }).getContext("2d").getImageData(0, 0, m.meta.width, m.meta.height).data; let n = 0; for (let i = 0; i < im.length; i += 4) if (im[i] < 100) n++; return n; };
+  const a = dark(0.15), b = dark(0.45), z = dark(1); assert.ok(a > 0 && a < b && b < z, `${a} < ${b} < ${z}`);
+});

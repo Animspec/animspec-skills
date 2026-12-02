@@ -4,7 +4,7 @@
 // The picture must be one the user may use this way: their own, generated for them from a prompt, or licensed for it.
 // Never trace someone else's artwork or a real person's likeness without permission.
 //
-//   trace.mjs trace   <image> <drawing.mjs> [--colours 8] [--detail 3] [--width 1920] [--ink tone|dark|none] [--contrast 22] [--name N]
+//   trace.mjs trace   <image> <drawing.mjs> [--colours 8] [--detail 3] [--width 1920] [--ink tone|dark|none] [--contrast 22] [--lineart] [--name N]
 //       writes an ordinary pen drawing module (meta, draw): regions as fills (holes kept), outlines as ink strokes,
 //       big shapes first. Edit it like any drawing; animspec-character can build it into a pack.
 //   trace.mjs animate <drawing.mjs> <out.mp4> [--seconds 6] [--hold 2] [--fps 30] [--paper "#f4ecdc"] [--still out.png]
@@ -29,14 +29,24 @@ function palette(px, n, k) {
   return cent;
 }
 /** Image -> { w, h, cols (palette), lab (Int16Array: colour per pixel), comp (component id per pixel) }. */
-async function regionsOf(file, { colours, work, min }) {
+/** Otsu's threshold on a brightness histogram: the cut that best separates ink from paper. */
+function otsu(lum) { const hist = new Array(256).fill(0); for (const v of lum) hist[Math.max(0, Math.min(255, v | 0))]++; let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
+  let wB = 0, sB = 0, best = 0, cut = 128; for (let t = 0; t < 256; t++) { wB += hist[t]; if (!wB) continue; const wF = lum.length - wB; if (!wF) break; sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) ** 2; if (v > best) { best = v; cut = t; } } return cut; }
+async function regionsOf(file, { colours, work, min, lineart = false }) {
   const img = await loadImage(file), w = work, h = Math.max(8, Math.round((img.height / img.width) * work)), cv = createCanvas(w, h), g = cv.getContext("2d");
-  g.filter = "blur(1px)"; g.drawImage(img, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data, n = w * h, px = new Float32Array(n * 3);
+  if (!lineart) g.filter = "blur(1px)"; g.drawImage(img, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data, n = w * h, px = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { px[i * 3] = d[i * 4]; px[i * 3 + 1] = d[i * 4 + 1]; px[i * 3 + 2] = d[i * 4 + 2]; }
-  const cols = palette(px, n, colours), lab = new Int16Array(n);
+  let cols, lab = new Int16Array(n);
+  if (lineart) {   // ink on paper: two tones split at Otsu's threshold, no colour quantizing and no majority filter (both eat thin lines)
+    const lum = new Float32Array(n); for (let i = 0; i < n; i++) lum[i] = luma([px[i * 3], px[i * 3 + 1], px[i * 3 + 2]]); const cut = otsu(lum), acc = [[0, 0, 0, 0], [0, 0, 0, 0]];
+    for (let i = 0; i < n; i++) { const k = lum[i] <= cut ? 0 : 1; lab[i] = k; acc[k][0] += px[i * 3]; acc[k][1] += px[i * 3 + 1]; acc[k][2] += px[i * 3 + 2]; acc[k][3]++; }
+    cols = acc.map((a) => (a[3] ? [a[0] / a[3], a[1] / a[3], a[2] / a[3]] : [128, 128, 128]));
+  } else {
+  cols = palette(px, n, colours);
   for (let i = 0; i < n; i++) { let b = 0, bd = Infinity; cols.forEach((c, j) => { const dd = (px[i * 3] - c[0]) ** 2 * 0.3 + (px[i * 3 + 1] - c[1]) ** 2 * 0.59 + (px[i * 3 + 2] - c[2]) ** 2 * 0.11; if (dd < bd) { bd = dd; b = j; } }); lab[i] = b; }
+  }
   // a majority filter takes off the speckle a quantizer leaves
-  for (let pass = 0; pass < 2; pass++) { const src = lab.slice(); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const cnt = new Map(); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const v = src[(y + j) * w + x + i]; cnt.set(v, (cnt.get(v) ?? 0) + 1); } let best = src[y * w + x], bc = 0; for (const [v, c] of cnt) if (c > bc) { bc = c; best = v; } if (bc >= 5) lab[y * w + x] = best; } }
+  if (!lineart) for (let pass = 0; pass < 2; pass++) { const src = lab.slice(); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const cnt = new Map(); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const v = src[(y + j) * w + x + i]; cnt.set(v, (cnt.get(v) ?? 0) + 1); } let best = src[y * w + x], bc = 0; for (const [v, c] of cnt) if (c > bc) { bc = c; best = v; } if (bc >= 5) lab[y * w + x] = best; } }
   // connected regions; ones smaller than `min` pixels join their most common neighbour
   let comp;
   for (let pass = 0; pass < 3; pass++) {
@@ -81,8 +91,9 @@ const smooth = (pts, s, W, H) => { const n = pts.length, P = (i) => pts[(i + n) 
 const area = (pts) => { let a = 0; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
 
 /** Trace an image into drawing data: { width, height, regions: [{ d, fill, ink, area }] } sorted big to small. */
-export async function traceImage(file, { colours = 8, detail = 3, width = 1920, ink = "tone", contrast = 22 } = {}) {
-  const D = DETAIL[detail] ?? DETAIL[3], R = await regionsOf(file, { colours, work: D.work, min: D.min }), s = width / R.w, loops = loopsOf(R), firstPx = new Map();
+export async function traceImage(file, { colours = 8, detail = 3, width = 1920, ink = "tone", contrast = 22, lineart = false, darkLuma = 90 } = {}) {
+  const LINE = { 1: { work: 800, min: 24, eps: 1 }, 2: { work: 1000, min: 16, eps: 0.9 }, 3: { work: 1200, min: 12, eps: 0.8 }, 4: { work: 1400, min: 8, eps: 0.7 }, 5: { work: 1600, min: 6, eps: 0.6 } };
+  const D = (lineart ? LINE : DETAIL)[detail] ?? (lineart ? LINE : DETAIL)[3], R = await regionsOf(file, { colours, work: D.work, min: D.min, lineart }), s = width / R.w, loops = loopsOf(R), firstPx = new Map();
   for (let q = 0; q < R.w * R.h; q++) if (!firstPx.has(R.comp[q])) firstPx.set(R.comp[q], q);
   const regions = [];
   for (const [c, ls] of loops) {
@@ -90,23 +101,33 @@ export async function traceImage(file, { colours = 8, detail = 3, width = 1920, 
     const col = R.cols[R.lab[firstPx.get(c)]], fill = hex(col), dark = hex(col.map((v) => v * 0.45)), a = Math.abs(area(outer)) * s * s;
     // ink a region only where it meets a clearly different tone over a real length: edges an artist would draw, not every colour band
     let edge = 0; for (const [o, len] of loops.shared.get(c) ?? []) { if (len < 6) continue; const oc = R.cols[R.lab[firstPx.get(o)]]; edge = Math.max(edge, Math.abs(luma(oc) - luma(col))); }
-    regions.push({ d: simp.map((l) => smooth(l, s, R.w, R.h)).join(" "), outline: smooth(outer, s, R.w, R.h), fill, ink: ink === "none" || edge < contrast ? null : ink === "dark" ? "#1c1424" : dark, area: Math.round(a), top: Math.min(...outer.map((p) => p[1])) });
+    const d = simp.map((l) => smooth(l, s, R.w, R.h)).join(" "), top = Math.min(...outer.map((p) => p[1])) * s;
+    const xs = outer.map((p) => p[0] * s), ys = outer.map((p) => p[1] * s), box = [Math.floor(Math.min(...xs)), Math.floor(Math.min(...ys)), Math.ceil(Math.max(...xs)), Math.ceil(Math.max(...ys))];
+    if (lineart) regions.push({ d, outline: smooth(outer, s, R.w, R.h), fill, ink: null, inkFill: luma(col) < darkLuma, area: Math.round(a), top, box });   // ink-on-paper: dark shapes ARE the lines
+    else regions.push({ d, outline: smooth(outer, s, R.w, R.h), fill, ink: ink === "none" || edge < contrast ? null : ink === "dark" ? "#1c1424" : dark, area: Math.round(a), top });
   }
-  regions.sort((a, b) => b.area - a.area);
+  regions.sort((a, b) => (lineart && a.inkFill && b.inkFill ? a.top - b.top : b.area - a.area));   // line art inks top to bottom, like drawing down the page
   const avg = [0, 0, 0]; for (let q = 0; q < R.w * R.h; q++) { const c = R.cols[R.lab[q]]; avg[0] += c[0]; avg[1] += c[1]; avg[2] += c[2]; }
-  return { width, height: Math.round(R.h * s), colours: R.cols.map(hex), base: hex(avg.map((v) => v / (R.w * R.h))), regions };
+  const lightest = R.cols.reduce((a, c) => (luma(c) > luma(a) ? c : a));
+  return { width, height: Math.round(R.h * s), colours: R.cols.map(hex), base: lineart ? hex(lightest) : hex(avg.map((v) => v / (R.w * R.h))), lineart, regions };
 }
 /** The drawing module's source: the data, and a draw(p) that fills every region, pencils the big shapes, inks the outlines. */
 export function moduleSource(data, { name = "Traced picture", source = "" } = {}) {
   return `// A traced picture: an ordinary pen drawing module, made by trace.mjs from ${source || "an image"}. Edit it like any drawing.
 // Fills come first (so the line art hides nothing), then ink strokes big shapes first: the pen draws it like an artist.
 export const meta = { name: ${JSON.stringify(name)}, kind: "trace", width: ${data.width}, height: ${data.height} };
-export const data = ${JSON.stringify({ colours: data.colours, base: data.base, regions: data.regions.map(({ d, outline, fill, ink, area }) => ({ d, outline, fill, ink, area })) })};
-export function draw(p, { inkWidth = ${Math.max(1.6, data.width / 900).toFixed(2)}, pencil = 0.004 } = {}) {
+export const data = ${JSON.stringify({ colours: data.colours, base: data.base, lineart: !!data.lineart, regions: data.regions.map(({ d, outline, fill, ink, inkFill, area, box }) => ({ d, outline, fill, ink, ...(inkFill ? { inkFill, box } : {}), area })) })};
+export function draw(p, { inkWidth = ${Math.max(1.6, data.width / 900).toFixed(2)}, pencil = 0.004, band = ${Math.round(data.height / 40)} } = {}) {
   const big = data.regions[0]?.area ?? 1;
   for (const r of data.regions) if (r.area > big * pencil) p.pencil(r.outline);
   if (data.base) p.fill("M 0 0 L " + meta.width + " 0 L " + meta.width + " " + meta.height + " L 0 " + meta.height + " Z", data.base);   // under everything: hairline seams show this, not paper
-  for (const r of data.regions) p.fill(r.d, r.fill);
+  for (const r of data.regions) if (!r.inkFill) p.fill(r.d, r.fill);
+  // line art: the dark shapes draw in down the page. A big connected shape (a whole figure's linework) is cut into bands,
+  // so it appears gradually instead of all at once; every piece is sorted top to bottom.
+  const pieces = [];
+  for (const r of data.regions) if (r.inkFill) { const [x0, y0, x1, y1] = r.box; if (y1 - y0 <= band * 1.5) { pieces.push({ y: y0, r }); continue; }
+    for (let y = y0; y < y1; y += band) pieces.push({ y, r, clip: "M " + (x0 - 2) + " " + y + " L " + (x1 + 2) + " " + y + " L " + (x1 + 2) + " " + (y + band + 1) + " L " + (x0 - 2) + " " + (y + band + 1) + " Z" }); }
+  pieces.sort((a, b) => a.y - b.y); for (const q of pieces) p.fill(q.r.d, q.r.fill, q.clip, { ink: true });
   for (const r of data.regions) if (r.ink) p.stroke(r.outline, inkWidth * (r.area > big * 0.02 ? 1.4 : 1), { taper: [0.04, 0.04], wobble: 0.5, color: r.ink });
 }
 `;
@@ -125,9 +146,9 @@ export async function animate(file, out, { seconds = 6, hold = 2, fps = 30, pape
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [cmd, ...rest] = process.argv.slice(2), pos = rest.filter((a, i) => !a.startsWith("--") && !rest[i - 1]?.startsWith("--")), flag = (n, d) => { const i = rest.indexOf(`--${n}`); return i < 0 ? d : rest[i + 1]; }, die = (m, c = 1) => { console.error(m); process.exit(c); };
+  const [cmd, ...rest] = process.argv.slice(2), pos = rest.filter((a, i) => !a.startsWith("--") && !(rest[i - 1]?.startsWith("--") && rest[i - 1] !== "--lineart")), flag = (n, d) => { const i = rest.indexOf(`--${n}`); return i < 0 ? d : rest[i + 1]; }, die = (m, c = 1) => { console.error(m); process.exit(c); };
   try {
-    if (cmd === "trace" && pos.length === 2) { const data = await traceImage(pos[0], { colours: Number(flag("colours", 8)), detail: Number(flag("detail", 3)), width: Number(flag("width", 1920)), ink: flag("ink", "tone"), contrast: Number(flag("contrast", 22)) }); fs.writeFileSync(pos[1], moduleSource(data, { name: flag("name", path.basename(pos[1], ".mjs")), source: path.basename(pos[0]) })); console.log(JSON.stringify({ drawing: pos[1], width: data.width, height: data.height, regions: data.regions.length, colours: data.colours, kb: Math.round(fs.statSync(pos[1]).size / 1024) })); }
+    if (cmd === "trace" && pos.length === 2) { const data = await traceImage(pos[0], { colours: Number(flag("colours", 8)), detail: Number(flag("detail", 3)), width: Number(flag("width", 1920)), ink: flag("ink", "tone"), contrast: Number(flag("contrast", 22)), lineart: rest.includes("--lineart") }); fs.writeFileSync(pos[1], moduleSource(data, { name: flag("name", path.basename(pos[1], ".mjs")), source: path.basename(pos[0]) })); console.log(JSON.stringify({ drawing: pos[1], width: data.width, height: data.height, regions: data.regions.length, colours: data.colours, kb: Math.round(fs.statSync(pos[1]).size / 1024) })); }
     else if (cmd === "animate" && pos.length === 2) { const r = await animate(pos[0], pos[1], { seconds: Number(flag("seconds", 6)), hold: Number(flag("hold", 2)), fps: Number(flag("fps", 30)), paper: flag("paper", "#f4ecdc"), still: flag("still") }); console.log(JSON.stringify(r)); if (!r.pass) die(`flash check failed; kept ${r.video}`, 3); }
     else die("usage:\n  trace.mjs trace <image> <drawing.mjs> [--colours 8] [--detail 1-5] [--width 1920] [--ink tone|dark|none] [--name N]\n  trace.mjs animate <drawing.mjs> <out.mp4> [--seconds 6] [--hold 2] [--fps 30] [--paper #hex] [--still out.png]", 2);
   } catch (e) { die(e.stack ?? e.message); }
