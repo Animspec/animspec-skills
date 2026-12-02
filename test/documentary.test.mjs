@@ -70,3 +70,10 @@ test("the sources card lists every cited source, paged to fit", async () => {
   const text = JSON.stringify(clips); for (let i = 0; i < 9; i++) assert.ok(text.includes(`Source number ${i}`)); assert.ok(text.includes("synthetic"));
   const { validateAnimSpec } = await import("animspec"); const v = validateAnimSpec({ background: "black", sequence: clips }); assert.deepEqual([v.errors, v.dropped], [[], []]);
 });
+test("the sources card wraps long citations into lines that fit, and pages under the layer limit", async () => {
+  const { sourcesCard, wrap } = await import("../packages/kit/src/sources.mjs"), url = "https://en.wikipedia.org/wiki/" + "Very_long_article_name_".repeat(8);
+  for (const line of wrap(`"A title", Wikipedia, accessed 2026. ${url}`, 60)) assert.ok(line.length <= 60, line);
+  const script = { chapters: [{ sentences: [{ refs: Array.from({ length: 6 }, (_, i) => `s${i}`) }] }], sources: Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`s${i}`, { text: `Source ${i}, 2020. ${url}` }])) };
+  const clips = sourcesCard(script, { from: 0, to: 300 }); assert.ok(clips.length > 1, "paged"); assert.equal(clips.at(-1).to, 300);
+  for (const c of clips) { assert.ok(c.layers.length <= 12); for (const l of c.layers) assert.ok(!l.text.includes("\n") && l.text.length <= 100, l.text); }
+});

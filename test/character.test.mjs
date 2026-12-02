@@ -9,7 +9,7 @@ const EX = path.resolve("skills/animspec-character/examples");
 test("cartoon packs: every era example builds a cutout, a draw-on and a card; a rig adds each move and its singing copy", async () => {
   for (const [n, k] of [["whistle", "whist"], ["fenwick", "fenwi"], ["dot", "dot"], ["pip", "pip"]]) {
     const p = readPack((await drawCharacter(path.join(EX, `${n}.mjs`), path.join(tmp, n), { size: 256, bpm: 120 }), path.join(tmp, n)));
-    const moves = n === "whistle" ? ["hop", "kick", "pop"].flatMap((m) => [`${k}-${m}`, `${k}-${m}-s`]) : [];
+    const moves = ({ whistle: ["hop", "kick", "pop"], fenwick: ["talk", "point"] }[n] ?? []).flatMap((m) => [`${k}-${m}`, `${k}-${m}-s`]);
     assert.deepEqual(Object.keys(p.parts), [`${k}-still`, ...moves, `${k}-drawon`, `${k}-card`], n);
     const still = await loadImage(path.join(p.dir, `${k}-still.png`)), c = createCanvas(256, 256), g = c.getContext("2d"); g.drawImage(still, 0, 0);
     assert.equal(g.getImageData(2, 2, 1, 1).data[3], 0, `${n}: the cutout is transparent at the corner`); assert.ok(g.getImageData(128, 128, 1, 1).data[3] > 0, `${n}: the cutout has the character`);

@@ -6,6 +6,7 @@
 | **Profile** (a person, company, place) | quotes, dates, places, a portrait | `quote-card`, `chapter-card`, `image` (with rights), drawn portraits |
 | **Data story** | one chart per idea, the number that matters | `line-chart`, `bars`, `hbars`, `versus-bars`, `hud-score`, `type-reveal` |
 | **Time-travel documentary** | the camera of the traveller's own era | the looks below |
+| **Cartoon explainer** (1950s educational short) | a drawn presenter who talks and points, diagrams that draw on | a presenter rig and pen diagrams: [presenter.md](presenter.md) |
 
 ## Period looks: the traveller's camera
 

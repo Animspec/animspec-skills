@@ -146,3 +146,4 @@ synthetic, the flash result in its exact words, and what you did not check.
 - [references/pacing.md](references/pacing.md): narration-led editing
 - [references/project.md](references/project.md): specs, segments, projects, looks and the 9:16 cut
 - [references/drawn-art.md](references/drawn-art.md): drawn pixel art and your own images
+- [references/presenter.md](references/presenter.md): a cartoon presenter who talks and points, with diagrams that draw on
