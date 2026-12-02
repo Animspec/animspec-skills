@@ -1,0 +1,108 @@
+---
+name: animspec-trace
+description: "Turn a picture into a pen drawing that draws itself on and comes alive (trace, analyze, auto-rig), and grow an idea into a short film scene by scene with image prompts written for the trace (the story loop). Use when someone has a picture, drawing or AI image to animate, wants a picture traced or drawn on, or has a story idea to build into a film one scene at a time."
+license: Apache-2.0
+compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux."
+metadata:
+  author: tosin2013
+  version: "0.1"
+  animspec: "0.13.0"
+---
+
+# animspec trace
+
+A picture becomes a **pen drawing**: regions as fills, outlines as ink. It draws itself on (pencil, ink stroke by
+stroke, colour), and a figure in it comes alive on bones calculated from its own shape. The **story loop** builds a
+short film from an idea, one scene at a time: it writes each scene's image prompt, checks the picture the user makes,
+animates it, and joins the scenes.
+
+It does what it does well and refuses the rest. **Hard limits:** a picture is traced only if the trace keeps at least
+55% of its edge detail (line art and flat colour pass; shaded paintings and photos don't), at most 3,000 shapes, 1920
+px wide, detail 1-4, rig levels 1-3. Motion is idle: sway, breathing, the flutter of loose parts. No walking, turning,
+lunging or new poses: for a character that acts, use animspec-character. References (`references/…`) are in this
+skill's folder; commands run from your project.
+
+## Workflow
+
+### 0. Set up
+
+```bash
+mkdir ~/videos/my-trace && cd ~/videos/my-trace && npm init -y
+npm install animspec@0.13.0 @napi-rs/canvas@1.0.11
+S=/path/to/animspec-trace              # this skill's folder
+cp -R "$S/scripts" ./scripts           # the scripts beside node_modules (copy again after updating the skill)
+node scripts/doctor.mjs                # all "ok", or it prints the fix
+```
+
+Node finds a script's packages from the script's own folder, so the scripts must sit in the project beside
+`node_modules`. Every command below runs from the project folder.
+
+### 1. Rights, before anything else
+
+Look at the picture yourself. Trace only the user's own picture, one generated for them from their prompt, or one in
+the public domain or openly licensed (record the source and licence; CC BY needs its credit, CC BY-SA shares alike).
+**Decline a recognisable existing character** (a franchise, a mascot, fan art of either, AI-made or not) and any real
+person's likeness without permission, and say why. Never get round a site's block to download a picture.
+
+### 2. Analyze: what the picture can become
+
+```bash
+node scripts/autorig.mjs analyze picture.png
+```
+
+It traces a small copy and measures how much edge detail survives (`fidelity.retention`), then says `mode.use`:
+`trace` (a figure that can come alive), `trace (whole picture)` (no separate figure: it draws on, it doesn't move) or
+`refuse`, with `betterPrompt` (a line-art or flat-colour version to generate instead) and `ideas` for motion. Show the
+user the result in plain words. A refusal is an answer, not a failure: offer the better prompt, or another skill.
+Details: [references/trace.md](references/trace.md).
+
+### 3. Trace and draw it on
+
+```bash
+node scripts/trace.mjs trace picture.png drawing.mjs --detail 3          # flat colour (default), or --lineart, or --silhouette night
+node scripts/trace.mjs animate drawing.mjs drawon.mp4 --seconds 6 --still still.png
+```
+
+Look at `still.png` beside the original before anything else. The drawing module is an ordinary pen drawing: you may
+edit it. `--silhouette night|blood|fog` is a deliberate 2-3 tone look for moody pieces (its own check: the tones must
+separate).
+
+### 4. Bring a figure alive
+
+```bash
+node scripts/autorig.mjs rig picture.png drawing.mjs rig.json --level 2     # 1: a bone per limb; 3: bendy
+node scripts/autorig.mjs show drawing.mjs rig.json bones.png                 # look: one bone per real limb?
+node scripts/autorig.mjs rigid rig.json 790,746                              # point at the hand holding a blade or staff
+node scripts/autorig.mjs animate drawing.mjs rig.json alive.mp4 --bpm 100
+node scripts/autorig.mjs pack drawing.mjs rig.json packs/fox --bpm 100       # still, draw-on and alive loop for video specs
+```
+
+Check `bones.png`: limbs where the figure has limbs, none on hair or a fringe, props straight. Rig detail, rigid props
+and the pack: [references/rig.md](references/rig.md).
+
+### 5. A story, scene by scene (optional)
+
+When the user has an idea rather than one picture, agree the idea, one character bible and the scenes with them, then
+let `story.mjs` keep them consistent: it suggests how to make each scene (most need no picture: character rigs, pixel
+sprites, stickmen, diagrams), writes the image prompt for scenes that need one, checks each picture, animates it, takes
+sized feedback, and joins the film with sound. [references/story.md](references/story.md).
+
+### 6. Direction and delivery
+
+Before a finished film, show the user the stills and the plan and stop until they answer; quote them in
+`direction.md`. Never write an answer they didn't give. Deliver the videos (each passed the flash check, or it isn't
+kept), the drawing modules and rigs they came from, the picture sources and licences, the measured loudness when
+there is sound, and what nobody checked.
+
+## Rules
+
+1. Rights first: original, the user's own, or openly licensed pictures; no existing characters, no likeness without
+   permission.
+2. Never loosen a hard limit or the flash check to get a picture through. A refusal comes with a better prompt.
+3. Motion stays idle (sway, breathing, flutter). A character that acts belongs to animspec-character.
+
+## Reference
+
+- [references/trace.md](references/trace.md): analyze, the trace styles and options, the limits and why
+- [references/rig.md](references/rig.md): auto-rig levels, cleaning, rigid props, motion, packs
+- [references/story.md](references/story.md): the story loop: scenes, routing, prompts, feedback, the film

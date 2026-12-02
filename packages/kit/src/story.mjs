@@ -14,7 +14,8 @@
 //   story.mjs status <story.json>             every scene's state, the feedback, and the one next step
 // Most scenes need NO picture: new suggests, for each scene, whether our own skills can draw it (character rigs, pixel
 // sprites, stickmen, pen diagrams) or it needs a picture to trace, with the reason. --no-pictures: no image generator.
-//   story.mjs film   <story.json> <out.mp4>   the finished scenes, joined with short dissolves (when every scene is done)
+//   story.mjs film   <story.json> <out.mp4> [--transition fade] [--cuts 3:wipeleft,4:circleopen] [--audio final.wav] [--overlap 0.6]
+//                    the finished scenes joined (when every scene is done), sound under them, flash-checked
 // The agent writes the idea, the character bible and the scenes WITH the user; the script keeps them consistent.
 // Rights: the idea must be original: no existing characters, franchises, logos, or "in the style of" a named artist.
 import fs from "node:fs"; import path from "node:path"; import { execFileSync } from "node:child_process"; import { fileURLToPath, pathToFileURL } from "node:url";
@@ -108,6 +109,27 @@ async function animateScene(story, dir, sc, image) {
   return { video: `${base}.mp4`, retention: a.fidelity.retention, rig: !!a.figure };
 }
 
+/** Transitions between scenes (ffmpeg xfade). No fade to white: a full-frame jump to white is the classic flash. */
+export const TRANSITIONS = ["fade", "fadeblack", "dissolve", "wipeleft", "wiperight", "wipeup", "wipedown", "slideleft", "slideright", "smoothleft", "smoothright", "circleopen", "circleclose", "radial", "hblur"];
+/** Join the finished scenes into one film. transition: between every scene; cuts: { "3": "wipeleft" } for the cut INTO a
+ *  scene (by id or number); audio: a finished sound file (animspec-audio) laid under it (the picture decides the length).
+ *  Written as <out>.unchecked.mp4 and named only if it passes the flash check; with sound, its loudness is measured. */
+export async function filmStory(file, out, { transition = "fade", cuts = {}, audio, overlap = 0.6 } = {}) {
+  const s = load(file), dir = path.dirname(path.resolve(file)), left = s.scenes.filter((x) => x.status !== "done"); if (left.length) throw new Error(`not finished: scene ${left.map((x) => x.id).join(", ")}`);
+  for (const t of [transition, ...Object.values(cuts)]) if (!TRANSITIONS.includes(t)) throw new Error(`transition "${t}": ${TRANSITIONS.join(", ")}`);
+  const vids = s.scenes.map((x) => path.join(dir, x.video)), d = (v) => Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", v], { encoding: "utf8" })), X = overlap;
+  const [FW, FH] = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", vids[0]], { encoding: "utf8" }).trim().split(",").map(Number);   // the first scene sets the frame
+  const inputs = vids.flatMap((v) => ["-i", v]), norm = vids.map((_, i) => `[${i}:v]scale=${FW}:${FH}:force_original_aspect_ratio=decrease,pad=${FW}:${FH}:(ow-iw)/2:(oh-ih)/2:color=#f4ecdc,setsar=1,fps=30,format=yuv420p[v${i}]`);
+  let chain = "[v0]", off = 0; const g = [...norm], used = [];
+  for (let i = 1; i < vids.length; i++) { off += d(vids[i - 1]) - X; const t = cuts[s.scenes[i].id] ?? cuts[String(i + 1)] ?? transition; used.push(t); g.push(`${chain}[v${i}]xfade=transition=${t}:duration=${X}:offset=${off.toFixed(3)}[x${i}]`); chain = `[x${i}]`; }
+  const length = vids.reduce((a, v) => a + d(v), 0) - X * (vids.length - 1), tmp = out.replace(/\.mp4$/i, "") + ".unchecked.mp4";
+  const snd = audio ? ["-i", path.resolve(audio)] : [], amap = audio ? ["-map", `${vids.length}:a:0`, "-af", "apad", "-c:a", "aac", "-b:a", "192k", "-t", length.toFixed(3)] : [];
+  execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", ...inputs, ...snd, "-filter_complex", g.join(";"), "-map", vids.length > 1 ? chain : "[v0]", ...amap, "-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p", tmp]);
+  const { checkFlash } = await import("./check-flash.mjs"), r = await checkFlash(tmp); if (!r.pass) return { film: tmp, pass: false, hits: r.hits.slice(0, 5) };
+  fs.renameSync(tmp, out); let loudness = null; if (audio) { const { measure } = await import("./audio.mjs"); loudness = measure(out); }
+  return { film: out, pass: true, scenes: vids.length, seconds: +length.toFixed(3), transitions: used, ...(loudness ? { loudness } : {}) };
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [cmd, file, ...rest] = process.argv.slice(2), pos = rest.filter((a, i) => !a.startsWith("--") && !(rest[i - 1]?.startsWith("--") && rest[i - 1] !== "--no-pictures")), flag = (n, d) => { const i = rest.indexOf(`--${n}`); return i < 0 ? d : rest[i + 1]; }, all = (n) => rest.flatMap((a, i) => (a === `--${n}` ? [rest[i + 1]] : [])), die = (m, c = 1) => { console.error(m); process.exit(c); };
   try {
@@ -126,13 +148,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       console.log(`feedback #${fb.n} (${fb.size}) on scene ${fb.scene}: ${fb.plan}${fb.size === "large" ? "\nthis is a capability gap: file it (gh issue, label 'skill idea' or 'shared kit') and tell the user the closest thing possible today" : ""}\nnext: ${next(s)}`); }
     else if (cmd === "status" && file) { const s = load(file); console.log(`${s.idea}\n${s.character}\n`); for (const sc of s.scenes) console.log(`  ${sc.id}. [${sc.status}] (${sc.method ?? "trace"}) ${sc.text}${sc.tries.length ? `  (${sc.tries.length} tr${sc.tries.length > 1 ? "ies" : "y"})` : ""}`); if (s.feedback?.length) { console.log("\nfeedback:"); for (const fb of s.feedback) console.log(`  #${fb.n} [${fb.status}] (${fb.size}) scene ${fb.scene}: ${fb.note}${fb.version ? ` (fixed in v${fb.version})` : ""}`); }
       console.log(`\nnext: ${next(s)}`); }
-    else if (cmd === "film" && file && pos[0]) { const s = load(file), dir = path.dirname(path.resolve(file)), left = s.scenes.filter((x) => x.status !== "done"); if (left.length) die(`not finished: scene ${left.map((x) => x.id).join(", ")}`);
-      const vids = s.scenes.map((x) => path.join(dir, x.video)), d = (v) => Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", v], { encoding: "utf8" })), X = 0.6;
-      const [FW, FH] = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", vids[0]], { encoding: "utf8" }).trim().split(",").map(Number);   // the first scene sets the frame
-      const inputs = vids.flatMap((v) => ["-i", v]), norm = vids.map((_, i) => `[${i}:v]scale=${FW}:${FH}:force_original_aspect_ratio=decrease,pad=${FW}:${FH}:(ow-iw)/2:(oh-ih)/2:color=#f4ecdc,setsar=1,fps=30,format=yuv420p[v${i}]`);
-      let chain = "[v0]", off = 0, g = [...norm]; for (let i = 1; i < vids.length; i++) { off += d(vids[i - 1]) - X; g.push(`${chain}[v${i}]xfade=transition=fade:duration=${X}:offset=${off.toFixed(3)}[x${i}]`); chain = `[x${i}]`; }
-      execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", ...inputs, "-filter_complex", g.join(";"), "-map", vids.length > 1 ? chain : "[v0]", "-c:v", "libx264", "-crf", "16", pos[0]]);
-      const { checkFlash } = await import("./check-flash.mjs"), r = await checkFlash(pos[0]); console.log(JSON.stringify({ film: pos[0], scenes: vids.length, flash: r.pass })); if (!r.pass) die("flash check failed", 3); }
+    else if (cmd === "film" && file && pos[0]) { const cuts = Object.fromEntries((flag("cuts") ?? "").split(",").filter(Boolean).map((x) => x.split(":")));
+      const r = await filmStory(file, pos[0], { transition: flag("transition") ?? "fade", cuts, audio: flag("audio"), overlap: Number(flag("overlap") ?? 0.6) }); console.log(JSON.stringify(r)); if (!r.pass) die("flash check failed: kept " + r.film, 3); }
     else die(fs.readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n").filter((l) => l.startsWith("//   story.mjs")).map((l) => l.slice(3)).join("\n"), 2);
   } catch (e) { die(e.message); }
 }

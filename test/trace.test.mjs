@@ -1,4 +1,5 @@
 import test from "node:test";
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import fs from "node:fs"; import os from "node:os"; import path from "node:path"; import { pathToFileURL } from "node:url";
 import { createCanvas } from "@napi-rs/canvas";
@@ -122,3 +123,23 @@ test("autorig rigid: pointing at the grip marks every bone growing out of it, so
   assert.throws(() => markRigid({ root: [0, 0], bones: [B([0, 0], [10, 0], -1)] }, [0, 0]), /root/);
 });
 
+
+import { packTrace } from "../packages/kit/src/autorig.mjs";
+import { filmStory, TRANSITIONS } from "../packages/kit/src/story.mjs";
+test("trace pack: still, draw-on and an alive loop of whole beats, cells in the picture's shape", async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "tpack-")), src = path.join(d, "x.png"), c = createCanvas(600, 400), g = c.getContext("2d");
+  g.fillStyle = "#f7f3e8"; g.fillRect(0, 0, 600, 400); g.strokeStyle = "#c8783c"; g.lineCap = "round"; g.lineWidth = 60; g.beginPath(); g.moveTo(300, 60); g.lineTo(300, 340); g.moveTo(120, 200); g.lineTo(480, 200); g.stroke(); fs.writeFileSync(src, c.toBuffer("image/png"));
+  const data = await traceImage(src, { colours: 2, detail: 2, width: 600 }), f = path.join(d, "x.mjs"); fs.writeFileSync(f, moduleSource(data)); const mod = await import(pathToFileURL(f).href);
+  const rig = await rigImage(src, mod, { level: 2, work: 200 }), p = await packTrace(mod, rig, path.join(d, "pack"), { name: "Plus", size: 300, bpm: 120, beats: 2 });
+  assert.deepEqual(Object.keys(p.parts), ["plus-still", "plus-drawon", "plus-alive"]); assert.equal(p.parts["plus-alive"].cellWidth, 300); assert.ok(Math.abs(p.parts["plus-alive"].cellHeight - 200) <= 2, "the picture's shape");
+  assert.equal(p.parts["plus-alive"].cols * (p.parts["plus-alive"].rows ?? 1), 12); assert.equal(p.parts["plus-alive"].fps, 12); assert.deepEqual(p.design.beatFrames, [0, 6]); assert.equal(p.parts["plus-drawon"].cols, 8);
+});
+
+test("story film: transitions (never to white), sound under the picture, named only after the flash check", async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "sfilm-")), mk = (n, col) => execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `color=c=${col}:s=320x180:d=2:r=30`, "-pix_fmt", "yuv420p", path.join(d, n)]);
+  mk("a.mp4", "0x2e3a52"); mk("b.mp4", "0x4a5a72"); execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=220:duration=5", path.join(d, "s.wav")]);
+  fs.writeFileSync(path.join(d, "story.json"), JSON.stringify({ idea: "x", scenes: [{ id: 1, status: "done", video: "a.mp4" }, { id: 2, status: "done", video: "b.mp4" }] }));
+  const r = await filmStory(path.join(d, "story.json"), path.join(d, "film.mp4"), { cuts: { 2: "wipeleft" }, audio: path.join(d, "s.wav") });
+  assert.equal(r.pass, true); assert.deepEqual(r.transitions, ["wipeleft"]); assert.ok(Math.abs(r.seconds - 3.4) < 0.01); assert.ok(Number.isFinite(r.loudness.lufs)); assert.ok(fs.existsSync(path.join(d, "film.mp4")));
+  assert.ok(!TRANSITIONS.includes("fadewhite")); await assert.rejects(filmStory(path.join(d, "story.json"), path.join(d, "x.mp4"), { transition: "fadewhite" }), /transition "fadewhite"/);
+});

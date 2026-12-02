@@ -7,12 +7,15 @@
 //   autorig.mjs rig     <image> <trace.mjs> <rig.json> [--level 1|2|3]   bones from the picture the trace was made from
 //   autorig.mjs rigid   <rig.json> <x,y>                                 point at the grip: what it holds stays rigid (curved blades)
 //   autorig.mjs show    <trace.mjs> <rig.json> <out.png>                 the trace with its bones and joints drawn over it
+//   autorig.mjs pack    <trace.mjs> <rig.json> <pack-dir> [--size 640] [--bpm 100] [--beats 2]   still, draw-on and alive loop as a pack
 //   autorig.mjs animate <trace.mjs> <rig.json> <out.mp4> [--draw 4] [--alive 6] [--bpm 100] [--swing 1]
 //       draws the trace on (pencil, ink, colour), then brings it alive: a wave runs down each limb on the beat, tips lag
 import fs from "node:fs"; import os from "node:os"; import path from "node:path"; import { execFileSync } from "node:child_process"; import { fileURLToPath, pathToFileURL } from "node:url";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { skeletonize, traceImage } from "./trace.mjs";
 import { Pen } from "./pen.mjs";
+import { timing } from "./animate.mjs";
+import { writePack } from "./pack.mjs";
 
 const SEG = { 1: Infinity, 2: 2.6, 3: 1.2 };   // a bone's length in units of the limb's thickness (1: one bone per limb)
 
@@ -266,6 +269,25 @@ function posedPen(mod, rig, P, cache) {
   return p;
 }
 
+/** A pack from a trace and its rig, for video specs: <k>-still (the whole picture), <k>-drawon (pencil, ink, colour in
+ *  8 steps), <k>-alive (the idle motion as a loop of whole beats at the song's tempo: its last frame flows into its
+ *  first). Cells keep the picture's shape; the picture is opaque (it carries its own background): place it full frame. */
+export async function packTrace(mod, rig, dir, { name = mod.meta?.name ?? "Trace", size = 640, bpm = 100, beats = 2, rate = 12, swing = 1 } = {}) {
+  const W0 = mod.meta.width - (mod.meta.width % 2), H0 = mod.meta.height - (mod.meta.height % 2), k = size / Math.max(W0, H0), cw = Math.round(W0 * k), ch = Math.round(H0 * k);
+  const shrink = (c) => { const o = createCanvas(cw, ch), g = o.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(c, 0, 0, cw, ch); return o; };
+  const sheet = (cells) => { const cols = Math.min(cells.length, Math.floor(8192 / cw)), rows = Math.ceil(cells.length / cols); if (rows * ch > 8192) throw new Error(`${cells.length} cells of ${cw} x ${ch} don't fit in 8192 x 8192: use a smaller --size`);
+    const c = createCanvas(cols * cw, rows * ch), g = c.getContext("2d"); cells.forEach((x, i) => g.drawImage(x, (i % cols) * cw, Math.floor(i / cols) * ch)); return { canvas: c, cols, rows, count: cells.length }; };
+  const id = (String(name).toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^[^a-z]+/, "") || "trace").slice(0, 5), still = new Pen(W0, H0, { seed: 7 }); mod.draw(still);
+  const steps = [0.1, 0.25, 0.4, 0.55, 0.68, 0.8, 0.9, 1], t = timing({ beats }, bpm, rate), cache = new Map(), alive = [];
+  for (let i = 0; i < t.n; i++) { const m = motion(rig, (i / t.n) * beats, { beats, swing }); alive.push(shrink(posedPen(mod, rig, pose(rig, m.angles, m.root), cache).render({ progress: 1, recipe: { grain: false } }))); }
+  const parts = {
+    [`${id}-still`]: { canvas: shrink(still.render({ progress: 1, recipe: { grain: false } })), role: "still", anchor: [0.5, 0.5], note: "the whole traced picture" },
+    [`${id}-drawon`]: { ...sheet(steps.map((q) => shrink(still.render({ progress: q, recipe: { grain: false } })))), fps: 4, role: "drawon", anchor: [0.5, 0.5], note: "pencil, ink, colour: play once (2 s at fps 4), then cut to alive" },
+    [`${id}-alive`]: { ...sheet(alive), fps: +t.fps.toFixed(6), role: "move", anchor: [0.5, 0.5], note: `idle motion, ${beats} beats at ${bpm} BPM; loops; whole beats on frames ${t.beatFrames.join(", ")}` },
+  };
+  return writePack(dir, { kind: "trace", name, style: "trace", design: { bpm, beats, frames: t.n, beatFrames: t.beatFrames, level: rig.level }, parts, notes: `${cw} x ${ch} cells, opaque (the picture carries its background): place full frame with fit "cover". Show with smoothing "smooth".` });
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [cmd, ...rest] = process.argv.slice(2), pos = rest.filter((a, i) => !a.startsWith("--") && !rest[i - 1]?.startsWith("--")), flag = (n, d) => { const i = rest.indexOf(`--${n}`); return i < 0 ? d : rest[i + 1]; }, die = (m, c = 1) => { console.error(m); process.exit(c); };
   const load = async (f) => import(pathToFileURL(path.resolve(f)).href);
@@ -273,6 +295,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (cmd === "analyze" && pos.length === 1) { const r = await analyze(pos[0]); console.log(JSON.stringify(r, null, 1)); }
     else if (cmd === "rig" && pos.length === 3) { const mod = await load(pos[1]), rig = await rigImage(pos[0], mod, { level: Number(flag("level", 2)) }); fs.writeFileSync(pos[2], JSON.stringify(rig, null, 1)); console.log(JSON.stringify({ rig: pos[2], level: rig.level, bones: rig.bones.length, limbs: new Set(rig.bones.map((b) => b.chain)).size, merged: rig.merged, rigid: rig.rigid, root: rig.root })); }
     else if (cmd === "rigid" && pos.length === 2) { const rig = JSON.parse(fs.readFileSync(pos[0], "utf8")), m = markRigid(rig, pos[1].split(",").map(Number)); fs.writeFileSync(pos[0], JSON.stringify(rig, null, 1)); console.log(JSON.stringify({ rig: pos[0], grip: m.joint, marked: m.marked, rigid: rig.rigid })); }
+    else if (cmd === "pack" && pos.length === 3) { const mod = await load(pos[0]), rig = JSON.parse(fs.readFileSync(pos[1], "utf8")), p = await packTrace(mod, rig, pos[2], { size: Number(flag("size", 640)), bpm: Number(flag("bpm", 100)), beats: Number(flag("beats", 2)), name: flag("name") ?? path.basename(path.resolve(pos[2])) }); console.log(JSON.stringify({ pack: pos[2], parts: Object.keys(p.parts), design: p.design })); }
     else if (cmd === "show" && pos.length === 3) {
       const mod = await load(pos[0]), rig = JSON.parse(fs.readFileSync(pos[1], "utf8")), p = new Pen(mod.meta.width, mod.meta.height); mod.draw(p); const c = p.render({ progress: 1 }), g = c.getContext("2d"), k = mod.meta.width / 900;
       g.globalAlpha = 0.45; g.fillStyle = "#ffffff"; g.fillRect(0, 0, c.width, c.height); g.globalAlpha = 1; const hue = (i) => `hsl(${(i * 67) % 360} 80% 45%)`;
@@ -288,6 +311,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       for (let i = 0; i < alive * fps; i++) { const beat = (i / fps) * (bpm / 60), m = motion(rig, beat, { swing: Math.min(1, i / fps) * swing }), P = pose(rig, m.angles, m.root); save(posedPen(mod, rig, P, cache).render({ progress: 1, recipe: { grain: false } })); }
       const out = pos[2], unchecked = out.replace(/\.mp4$/, "") + ".unchecked.mp4"; execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-framerate", String(fps), "-i", path.join(tmp, "f%05d.png"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "16", unchecked]); fs.rmSync(tmp, { recursive: true, force: true });
       const { checkFlash } = await import("./check-flash.mjs"), r = await checkFlash(unchecked); if (!r.pass) die(`flash check failed; kept ${unchecked}`, 3); fs.renameSync(unchecked, out); console.log(JSON.stringify({ video: out, seconds: f / fps, pass: true })); }
-    else die("usage:\n  autorig.mjs analyze <image>\n  autorig.mjs rig <image> <trace.mjs> <rig.json> [--level 1|2|3]\n  autorig.mjs rigid <rig.json> <x,y>\n  autorig.mjs show <trace.mjs> <rig.json> <out.png>\n  autorig.mjs animate <trace.mjs> <rig.json> <out.mp4> [--draw 4] [--alive 6] [--bpm 100] [--swing 1]", 2);
+    else die("usage:\n  autorig.mjs analyze <image>\n  autorig.mjs rig <image> <trace.mjs> <rig.json> [--level 1|2|3]\n  autorig.mjs rigid <rig.json> <x,y>\n  autorig.mjs pack <trace.mjs> <rig.json> <pack-dir> [--size 640] [--bpm 100] [--beats 2]\n  autorig.mjs show <trace.mjs> <rig.json> <out.png>\n  autorig.mjs animate <trace.mjs> <rig.json> <out.mp4> [--draw 4] [--alive 6] [--bpm 100] [--swing 1]", 2);
   } catch (e) { die(e.stack ?? e.message); }
 }
