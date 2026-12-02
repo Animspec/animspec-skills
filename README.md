@@ -11,6 +11,7 @@ kit they share.
 | `skills/animspec-character` | reusable characters as asset packs: cartoon-era characters drawn with the pen, rigged to move on the beat and talk or sing |
 | `skills/animspec-pixel-sprite` | original pixel-art characters and any 16-bit screen (puzzle, platformer, shmup, Mode 7 racing, RPG...): SNES-era palettes, a hi-res-to-quantize pipeline, beat-timed loops, tile maps, a scene renderer; mixes with vector character packs |
 | `skills/animspec-podcast` | a conversation as video: speakers lit and pulsing as they talk, spectrum bars, speaker-labelled captions, chapters, and vertical clips of the best moments; from a voiced script or a recorded episode with a transcript |
+| `skills/animspec-trace` | a picture (yours, AI-made for you, or openly licensed) traced into a pen drawing that draws itself on and comes alive on bones from its own shape, with hard limits; and the story loop: an idea built into a film scene by scene |
 | `skills/animspec-game-trailer` | trailers and attract modes for original retro games in a Game Boy, Genesis, SNES or DOS look: logo, gameplay, cards, versus, PRESS START, cut on the beat to a chip track |
 | `skills/animspec-audio` | voice, music and sound effects as one cue sheet, provider-neutral (Suno, Kokoro, recordings, libraries, a built-in chip synth): rights checks, mixing with ducking, loudness finishing re-measured on the delivered file, credits, word timings |
 
