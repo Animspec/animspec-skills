@@ -13,7 +13,7 @@ import fs from "node:fs"; import os from "node:os"; import path from "node:path"
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { Pen } from "./pen.mjs";
 
-const DETAIL = { 1: { work: 240, min: 120, eps: 1.6 }, 2: { work: 320, min: 60, eps: 1.3 }, 3: { work: 420, min: 36, eps: 1.1 }, 4: { work: 560, min: 20, eps: 0.9 }, 5: { work: 720, min: 12, eps: 0.75 } };
+const DETAIL = { 1: { work: 240, min: 120, eps: 1.6 }, 2: { work: 320, min: 60, eps: 1.3 }, 3: { work: 420, min: 36, eps: 1.1 }, 4: { work: 560, min: 20, eps: 0.9 } };
 const hex = (c) => "#" + c.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("");
 const luma = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 
@@ -134,8 +134,11 @@ const openPath = (pts, s) => { const f = (v) => +(v * s).toFixed(1); if (pts.len
   let d = `M ${f(pts[0][0])} ${f(pts[0][1])}`; for (let i = 1; i < pts.length - 1; i++) { const m = [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2]; d += ` Q ${f(pts[i][0])} ${f(pts[i][1])} ${f(m[0])} ${f(m[1])}`; } return d + ` L ${f(pts.at(-1)[0])} ${f(pts.at(-1)[1])}`; };
 
 /** Trace an image into drawing data: { width, height, regions: [{ d, fill, ink, area }] } sorted big to small. */
+export const TRACE_LIMITS = { maxShapes: 3000, maxWidth: 1920, maxDetail: 4 };   // hard limits (see autorig.mjs LIMITS)
 export async function traceImage(file, { colours = 8, detail = 3, width = 1920, ink = "tone", contrast = 22, lineart = false, darkLuma = 90 } = {}) {
-  const LINE = { 1: { work: 800, min: 24, eps: 1 }, 2: { work: 1000, min: 16, eps: 0.9 }, 3: { work: 1200, min: 12, eps: 0.8 }, 4: { work: 1400, min: 8, eps: 0.7 }, 5: { work: 1600, min: 6, eps: 0.6 } };
+  if (width > TRACE_LIMITS.maxWidth) throw new Error(`width ${width}: the trace is limited to ${TRACE_LIMITS.maxWidth} px wide`);
+  if (detail > TRACE_LIMITS.maxDetail) throw new Error(`detail ${detail}: the trace is limited to detail ${TRACE_LIMITS.maxDetail} (higher stops looking like a drawing and renders too slowly)`);
+  const LINE = { 1: { work: 800, min: 24, eps: 1 }, 2: { work: 1000, min: 16, eps: 0.9 }, 3: { work: 1200, min: 12, eps: 0.8 }, 4: { work: 1400, min: 8, eps: 0.7 } };
   const D = (lineart ? LINE : DETAIL)[detail] ?? (lineart ? LINE : DETAIL)[3], R = await regionsOf(file, { colours, work: D.work, min: D.min, lineart }), s = width / R.w, loops = loopsOf(R), firstPx = new Map();
   for (let q = 0; q < R.w * R.h; q++) if (!firstPx.has(R.comp[q])) firstPx.set(R.comp[q], q);
   const regions = [];
@@ -149,6 +152,7 @@ export async function traceImage(file, { colours = 8, detail = 3, width = 1920, 
     if (lineart) regions.push({ d, outline: smooth(outer, s, R.w, R.h), fill, ink: null, inkFill: luma(col) < darkLuma, area: Math.round(a), top, box });   // ink-on-paper: dark shapes ARE the lines
     else regions.push({ d, outline: smooth(outer, s, R.w, R.h), fill, ink: ink === "none" || edge < contrast ? null : ink === "dark" ? "#1c1424" : dark, area: Math.round(a), top });
   }
+  if (regions.length > TRACE_LIMITS.maxShapes) throw new Error(`${regions.length} shapes: over the ${TRACE_LIMITS.maxShapes}-shape limit; use a lower detail, fewer colours, or a simpler picture`);
   regions.sort((a, b) => (lineart && a.inkFill && b.inkFill ? a.top - b.top : b.area - a.area));   // line art inks top to bottom, like drawing down the page
   const avg = [0, 0, 0]; for (let q = 0; q < R.w * R.h; q++) { const c = R.cols[R.lab[q]]; avg[0] += c[0]; avg[1] += c[1]; avg[2] += c[2]; }
   const lightest = R.cols.reduce((a, c) => (luma(c) > luma(a) ? c : a));
@@ -199,6 +203,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     if (cmd === "trace" && pos.length === 2) { const data = await traceImage(pos[0], { colours: Number(flag("colours", 8)), detail: Number(flag("detail", 3)), width: Number(flag("width", 1920)), ink: flag("ink", "tone"), contrast: Number(flag("contrast", 22)), lineart: rest.includes("--lineart") }); fs.writeFileSync(pos[1], moduleSource(data, { name: flag("name", path.basename(pos[1], ".mjs")), source: path.basename(pos[0]) })); console.log(JSON.stringify({ drawing: pos[1], width: data.width, height: data.height, regions: data.regions.length, colours: data.colours, kb: Math.round(fs.statSync(pos[1]).size / 1024) })); }
     else if (cmd === "animate" && pos.length === 2) { const r = await animate(pos[0], pos[1], { seconds: Number(flag("seconds", 6)), hold: Number(flag("hold", 2)), fps: Number(flag("fps", 30)), paper: flag("paper", "#f4ecdc"), still: flag("still") }); console.log(JSON.stringify(r)); if (!r.pass) die(`flash check failed; kept ${r.video}`, 3); }
-    else die("usage:\n  trace.mjs trace <image> <drawing.mjs> [--colours 8] [--detail 1-5] [--width 1920] [--ink tone|dark|none] [--name N]\n  trace.mjs animate <drawing.mjs> <out.mp4> [--seconds 6] [--hold 2] [--fps 30] [--paper #hex] [--still out.png]", 2);
+    else die("usage:\n  trace.mjs trace <image> <drawing.mjs> [--colours 8] [--detail 1-4] [--width 1920] [--ink tone|dark|none] [--name N]\n  trace.mjs animate <drawing.mjs> <out.mp4> [--seconds 6] [--hold 2] [--fps 30] [--paper #hex] [--still out.png]", 2);
   } catch (e) { die(e.stack ?? e.message); }
 }

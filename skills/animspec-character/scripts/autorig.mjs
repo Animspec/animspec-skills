@@ -84,6 +84,11 @@ export async function rigImage(image, trace, { level = 2, work = 320 } = {}) {
   return { level, bg: sil.bg, root: S(r.root), thick: +(r.rootThick * s).toFixed(1), bones: r.bones.map((b) => ({ a: S(b.a), b: S(b.b), parent: b.parent, depth: b.depth, chain: b.chain })), map: { w, h, scale: s, rle } };
 }
 
+// ---------- hard limits ----------
+/** What the trace will and won't do. Pictures below minRetention are refused; drawings over maxShapes, wider than
+ *  maxWidth or above maxDetail are refused; motion is idle sway and flutter on rig levels 1-3, never big actions. */
+export const LIMITS = { minRetention: 0.55, maxShapes: 3000, maxWidth: 1920, maxDetail: 4, levels: [1, 2, 3], motion: "idle sway, breathing, flutter of loose parts; no walking, turning or new poses" };
+
 // ---------- analysis: what could this picture become? ----------
 /** Measurable facts about a picture before anything is traced: what kind of picture it is, whether a figure separates from
  *  the background, its limbs (from the skeleton), thin parts that would bend well, a flash risk, and a recommendation.
@@ -126,12 +131,15 @@ export async function analyze(image, { work = 320 } = {}) {
     let ea = 0, kept = 0, err = 0; for (let y = 1; y < H2 - 1; y++) for (let x = 1; x < W2 - 1; x++) { const ga = grad(A, x, y), gb = grad(B, x, y); ea += ga; kept += Math.min(ga, gb); const i = (y * W2 + x) * 4; err += Math.abs(L(A, i) - L(B, i)); }
     return { retention: +(kept / (ea || 1)).toFixed(2), toneError: +(err / ((W2 - 2) * (H2 - 2))).toFixed(1) }; };
   const fidelity = await measure();
-  const mode = !separable ? { use: "whole picture", why: "no figure separates from the background: draw it on, then move the camera (nothing to rig)" }
-    : fidelity.retention >= 0.6 ? { use: "trace", why: `the trace keeps ${Math.round(fidelity.retention * 100)}% of the picture's edge detail: the pen version is faithful, editable, and draws itself on` }
-    : fidelity.retention >= 0.4 ? { use: "trace, then puppet", why: `the trace keeps ${Math.round(fidelity.retention * 100)}% of the edge detail: draw it on as a trace, then dissolve into the original artwork and bring that alive (puppet) to keep faces and shading` }
-    : { use: "puppet", why: `the trace keeps only ${Math.round(fidelity.retention * 100)}% of the edge detail: animate the original picture itself (an image warp on the same rig) so its detail survives` };
-  const prompt = [!separable && "a single character on a plain, light, empty background", cover > 0.6 && "the whole figure in frame with space around it", kind.startsWith("painting") && "flat colours with clean dark outlines (cartoon or cel style), not painterly shading", limbs.length < 2 && separable && "arms and legs clearly apart from the body (an open pose: a star jump, a wave)", flashRisk && "no lightning, sparks or glow effects"].filter(Boolean);
-  return { mode, fidelity, kind, flatness: +flatness.toFixed(2), separatedBy: sil.method ?? "background colour", colours: colours.size, figure: separable ? { cover: +cover.toFixed(2), limbs, bones } : null, background: sil.bg, flashRisk, recommend: { detail, level, lineart: kind.startsWith("line"), renderSecondsPer10s: Math.round(({ 1: 60, 2: 90, 3: 150, 4: 260, 5: 360 })[detail] * (kind.startsWith("line") ? 1.4 : 1)) }, ideas, betterPrompt: prompt.length ? `For a cleaner animation, ask the image generator for: ${prompt.join("; ")}.` : "This picture already suits tracing and rigging." };
+  // HARD LIMITS: the trace is used only where it is faithful. Below the bar the skill refuses and says what picture would
+  // work, rather than hand over a muddy result.
+  const accept = fidelity.retention >= LIMITS.minRetention;
+  const mode = !accept ? { use: "refuse", why: `the trace keeps only ${Math.round(fidelity.retention * 100)}% of this picture's edge detail (the bar is ${Math.round(LIMITS.minRetention * 100)}%): shading, texture or small features would be lost. Use a line-art or flat-colour picture instead (see betterPrompt)` }
+    : !separable ? { use: "trace (whole picture)", why: `the trace keeps ${Math.round(fidelity.retention * 100)}% of the edge detail, but no single figure separates: draw the whole picture on; no rig` }
+    : { use: "trace", why: `the trace keeps ${Math.round(fidelity.retention * 100)}% of the edge detail: faithful, editable, draws itself on, then comes alive on a level-${level} rig` };
+  if (!accept) { ideas.length = 0; ideas.push("nothing: this picture is outside the trace's limits (see why); a line-art or flat-colour version would work"); }
+  const prompt = [(!accept || kind.startsWith("painting") || kind.startsWith("illustration")) && "flat colours with clean dark outlines (a cartoon or line-art style), not painterly or soft shading", !separable && "a single character on a plain, light, empty background", cover > 0.6 && "the whole figure in frame with space around it", limbs.length < 2 && separable && "arms and legs clearly apart from the body (an open pose: a star jump, a wave)", flashRisk && "no lightning, sparks or glow effects"].filter(Boolean);
+  return { mode, fidelity, limits: LIMITS, kind, flatness: +flatness.toFixed(2), separatedBy: sil.method ?? "background colour", colours: colours.size, figure: separable ? { cover: +cover.toFixed(2), limbs, bones } : null, background: sil.bg, flashRisk, recommend: { detail, level, lineart: kind.startsWith("line"), renderSecondsPer10s: Math.round(({ 1: 60, 2: 90, 3: 150, 4: 260, 5: 360 })[detail] * (kind.startsWith("line") ? 1.4 : 1)) }, ideas, betterPrompt: prompt.length ? `For a cleaner animation, ask the image generator for: ${prompt.join("; ")}.` : "This picture already suits tracing and rigging." };
 }
 
 // ---------- skinning ----------
