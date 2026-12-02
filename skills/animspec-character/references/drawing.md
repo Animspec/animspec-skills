@@ -13,7 +13,8 @@ export function draw(p, { frame, frames, oval, shift, mirror }) {
 }
 ```
 
-`meta` may also set `seed` (line wobble) and `recipe` (override fields of the era's recipe). Don't draw outside the
+`meta` may also set `seed` (line wobble) and `recipe` (override fields of the era's recipe). A character that moves
+should be a **rig** instead (controls and moves on beats): see [animation.md](animation.md). Don't draw outside the
 page; keep the character centred with some margin, its feet (if any) near y = 900.
 
 ## The pen
@@ -25,6 +26,8 @@ Paths are SVG-like strings using `M`, `L`, `Q`, `C` and `Z`, in page units.
 | `p.fill(d, color, clip?, { shade, light, detail }?)` | fills a shape. `clip` is a path, or a list of paths that all clip. `shade: true` marks a shadow (soft in an airbrush recipe), `light: true` a highlight (dropped in a cel recipe) |
 | `p.stroke(d, w, { taper, outline, swell, wobble, color }?)` | an ink line of width `w`. `taper: [start, end]` fractions thin the ends (`[0, 0]` for none). `outline: true` swells it on the shadow side; `swell` sets how much (0.2 to 0.6) |
 | `p.pencil(d)` | a construction line, shown faintly only in the draw-on |
+| `p.group({ origin, translate, scale, rotate }, fn)` | draws `fn`'s calls moved, scaled (a number or `[sx, sy]`) and rotated (degrees) about `origin`; groups nest |
+| `p.point(x, y)` | where a point inside the current group lands on the page |
 | `oval(cx, cy, rx, ry)`, `shift(d, dx, dy)`, `mirror(d, cx)` | helpers: an ellipse, a moved path, a path mirrored across x = cx |
 
 Calls draw in order: later is on top.

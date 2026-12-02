@@ -24,3 +24,7 @@ Correcting by hand: rename a section's `label`, move an edge (keep `end` equal t
 next `start`), or delete false beats. To mark bars, ask the user which beat is "one",
 then set `bar` to 1, 2, 3, 4 in turn. No timed lyrics? The user can supply `words`, one
 entry per word or per line. Rerun `track.mjs` afterwards.
+
+What `track.mjs` makes from it: 64 spectrum bands, `amplitude`, `energy`, `beat` (a pulse that decays after each
+beat), the current lyric line in `labels`, and, when there are `words`, a `viseme` per frame (0 between words, a
+vowel shape while a word is sung). Bind to `viseme` to open a character's mouth on the words.

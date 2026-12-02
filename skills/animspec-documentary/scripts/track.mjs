@@ -6,6 +6,13 @@ import { encodeSignalTrack } from "animspec";
 import { pathToFileURL } from "node:url";
 import { SR, bandAnalyser, checkTiming, decodePcm, die, readJson, sha256 } from "./lib.mjs";
 
+/** The mouth shape while a word is sung (15-class set: 0 silence, 4 DD, 10 aa, 11 E, 12 ih, 13 oh, 14 ou), by its
+ *  first vowel; 0 between words and in the last fifth of each word, so consecutive words read as separate syllables. */
+export function visemeAt(words, t) {
+  let lo = 0, hi = words.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (words[mid].t0 <= t) lo = mid; else hi = mid - 1; }
+  const w = words[lo]; if (!w || t < w.t0 || t >= w.t1 - Math.min(0.08, (w.t1 - w.t0) / 5)) return 0;
+  const v = /[aeiouy]/i.exec(w.text)?.[0]?.toLowerCase(); return v ? { a: 10, e: 11, i: 12, y: 12, o: 13, u: 14 }[v] : 4;
+}
 /** Lyric lines: where the words mark them; otherwise after a 0.6 s gap or 6 words; shown until 0.4 s after its last word. */
 export function lines(words = []) {
   const out = [], marked = words.some((w) => w.line);
@@ -38,6 +45,7 @@ export function buildFrames(pcm, timing, fps) {
     while (line + 1 < ls.length && ls[line + 1].t0 <= t) line++;
     const l = ls[line], f = { index: n, t, values: Float64Array.from(values), spectrum: Float64Array.from(values), amplitude: clamp(amp), energy: clamp(energy), beat: last === -Infinity ? 0 : Math.exp(-(n - last) / fps / 0.12) };
     if (l && t >= l.t0 && t <= l.t1 + 0.4) f.labels = [l.text];
+    if (timing.words?.length) f.viseme = visemeAt(timing.words, t);
     return f;
   });
 }

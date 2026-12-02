@@ -38,7 +38,7 @@ Who the character is, what they do in the production, the style, and what to avo
 
 | Family | Styles | Moves by |
 |---|---|---|
-| **Cartoon** (drawn) | `hose` 1930s rubber hose, `midcentury` 1950s mid-century modern, `saturday` 1990s Saturday morning, `modern` 2010s modern flat | a loop you draw frame by frame (a dance, a bounce, a wave), a draw-on, poses as separate drawings, camera moves |
+| **Cartoon** (drawn) | `hose` 1930s rubber hose, `midcentury` 1950s mid-century modern, `saturday` 1990s Saturday morning, `modern` 2010s modern flat | a **rig**: controls and moves keyed on beats (hop, kick, wave), timed to the song's tempo, with a singing mouth; a draw-on; camera moves |
 | **Pixel fighter** (built) | `pixel16` a 16-bit fighter, 64 x 96; `versus` a late-90s arcade versus fighter | real move cycles: idle, walk, punch, (kick, super), hit, win |
 
 Each cartoon era has a **rulebook** in [references/eras.md](references/eras.md): line, shapes, eyes, limbs, colour,
@@ -52,7 +52,8 @@ and studios' signature designs are not.
 the era the user picked. After they choose, draw it as a **drawing module**: one `.mjs` file that draws the character
 with the pen, on a 1000 x 1000 page, following the era's rulebook. [references/drawing.md](references/drawing.md) is
 the format and the pen; `examples/` has one finished character per era (`whistle.mjs`, `fenwick.mjs`, `dot.mjs`,
-`pip.mjs`). Start from the example for your era.
+`pip.mjs`). Start from the example for your era. If the character moves, make it a rig (controls and moves on beats):
+[references/animation.md](references/animation.md), with `whistle.mjs` as the example.
 
 **Pixel fighter:** write a design file. Every look is a field, so the fighter stays on model in every move:
 
@@ -71,14 +72,14 @@ folder.
 ### 3. Build and check
 
 ```bash
-node scripts/character.mjs draw drawings/whistle.mjs packs/whistle      # cartoon, from a drawing module
+node scripts/character.mjs draw drawings/whistle.mjs packs/whistle --bpm 71   # cartoon; a rig needs the tempo
 node scripts/character.mjs build design.json packs/sol                  # pixel fighter, from a design file
 node scripts/character.mjs sheet packs/whistle packs/whistle/sheet.png
 ```
 
 **Look at the sheet.** Check, for cartoons: nothing in the drawing breaks its era's rules, no stray line crosses the
 face (a closed path's closing line is a common culprit), the cutout's edges are clean, the loop's last frame flows
-into its first. For fighters: feet stay on the ground line and every cycle reads. If something is off, change the
+into its first, and each move's hit lands on a beat. For fighters: feet stay on the ground line and every cycle reads. If something is off, change the
 drawing or the design, never the pack's files: a pack is rebuilt from its source.
 
 ### 4. Deliver
@@ -94,9 +95,10 @@ how to use it; see [references/using-packs.md](references/using-packs.md).
 
 ## Limits, said plainly
 
-- A cartoon character is drawn by hand in code, so **every new pose is new drawing.** Loops come from moving parts
-  by `frame` in the drawing (a swing, a bounce); a different action is another drawing module. Keep motion simple
-  and make it loop.
+- A cartoon rig moves only as its controls allow: a new kind of motion (turning around, walking off) means new
+  controls in the drawing. Each move is built at one tempo; rebuild the pack for another song.
+- The singing mouth opens on sung words and closes between them (the track's viseme channel). It isn't per-phoneme
+  lip-sync.
 - The pen renders inside the kit and hands animspec finished images. animspec doesn't draw vector strokes itself yet,
   so a stroke can't grow inside a scene; the draw-on part is a sequence of images.
 - Anime isn't offered: tests showed it needs finer detail than drawn-by-code shapes give. Cartoon eras suit the pen.
@@ -106,5 +108,6 @@ how to use it; see [references/using-packs.md](references/using-packs.md).
 
 - [references/eras.md](references/eras.md): the rulebook for each cartoon era
 - [references/drawing.md](references/drawing.md): the drawing module format and the pen
+- [references/animation.md](references/animation.md): rigs: controls, moves on beats, overlap, singing
 - [references/using-packs.md](references/using-packs.md): the pack format and how a video skill uses a pack
 - [references/fighters.md](references/fighters.md): designing a versus fighter: silhouette, stance, follow-through, timing

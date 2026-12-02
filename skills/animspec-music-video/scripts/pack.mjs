@@ -6,13 +6,14 @@ import { createCanvas } from "@napi-rs/canvas";
 import { sha256 } from "./lib.mjs";
 
 export const ID = /^[a-z][a-z0-9-]{0,15}$/;
-/** Write a pack. parts: { id: { canvas, cols?, fps?, frames?: [names], anchor?: [x, y] in 0..1, role, note } }. */
+/** Write a pack. parts: { id: { canvas, cols?, rows?, count?, fps?, frames?: [names], anchor?: [x, y] in 0..1, role, note } }.
+ *  A sheet is a grid of cols x rows cells read row by row; count is how many cells are used (default all). */
 export function writePack(dir, { kind, name, style, design, parts, notes = "" }) {
   fs.mkdirSync(dir, { recursive: true }); const out = {};
   for (const [id, p] of Object.entries(parts)) {
     if (!ID.test(id)) throw new Error(`part id "${id}": lowercase letters, digits and -, starting with a letter, at most 16`);
-    const file = `${id}.png`, cols = p.cols ?? 1; fs.writeFileSync(path.join(dir, file), p.canvas.toBuffer("image/png"));
-    out[id] = { file, sha256: sha256(path.join(dir, file)), width: p.canvas.width, height: p.canvas.height, cols, cellWidth: p.canvas.width / cols, cellHeight: p.canvas.height, ...(p.frames ? { frames: p.frames } : {}), ...(p.fps !== undefined ? { fps: p.fps } : {}), anchor: p.anchor ?? [0.5, 1], role: p.role, ...(p.note ? { note: p.note } : {}) };
+    const file = `${id}.png`, cols = p.cols ?? 1, rows = p.rows ?? 1; fs.writeFileSync(path.join(dir, file), p.canvas.toBuffer("image/png"));
+    out[id] = { file, sha256: sha256(path.join(dir, file)), width: p.canvas.width, height: p.canvas.height, cols, ...(rows > 1 ? { rows } : {}), ...(p.count && p.count !== cols * rows ? { count: p.count } : {}), cellWidth: p.canvas.width / cols, cellHeight: p.canvas.height / rows, ...(p.frames ? { frames: p.frames } : {}), ...(p.fps !== undefined ? { fps: p.fps } : {}), anchor: p.anchor ?? [0.5, 1], role: p.role, ...(p.note ? { note: p.note } : {}) };
   }
   const pack = { format: "animspec-pack/1", kind, name, style, design, notes, parts: out };
   fs.writeFileSync(path.join(dir, "pack.json"), JSON.stringify(pack, null, 1) + "\n"); return pack;
@@ -21,7 +22,7 @@ export function writePack(dir, { kind, name, style, design, parts, notes = "" })
 export function readPack(dir) {
   const pack = JSON.parse(fs.readFileSync(path.join(dir, "pack.json"), "utf8")), problems = [];
   if (pack.format !== "animspec-pack/1") problems.push(`unknown format ${pack.format}`);
-  for (const [id, p] of Object.entries(pack.parts ?? {})) { const f = path.join(dir, p.file); if (!ID.test(id)) problems.push(`bad id ${id}`); if (!fs.existsSync(f)) problems.push(`${id}: ${p.file} missing`); else if (sha256(f) !== p.sha256) problems.push(`${id}: ${p.file} changed since the pack was made`); if (p.width % p.cols) problems.push(`${id}: width ${p.width} is not ${p.cols} equal cells`); }
+  for (const [id, p] of Object.entries(pack.parts ?? {})) { const f = path.join(dir, p.file); if (!ID.test(id)) problems.push(`bad id ${id}`); if (!fs.existsSync(f)) problems.push(`${id}: ${p.file} missing`); else if (sha256(f) !== p.sha256) problems.push(`${id}: ${p.file} changed since the pack was made`); if (p.width % p.cols) problems.push(`${id}: width ${p.width} is not ${p.cols} equal cells`); if (p.height % (p.rows ?? 1)) problems.push(`${id}: height ${p.height} is not ${p.rows} equal rows`); }
   if (problems.length) throw new Error(`pack ${dir}:\n- ${problems.join("\n- ")}`);
   return { ...pack, dir };
 }
@@ -36,13 +37,13 @@ export function partLayer(pack, id, { x = 0.5, y = 0.9, height = 0.5, frame, pla
   const p = pack.parts[id], sw = p.cellWidth, sh = p.cellHeight, contain = Math.min(dims.width / sw, dims.height / sh), k = (height * dims.height) / (sh * contain);
   const [ax, ay] = p.anchor, w = (sw * contain * k) / dims.width, h = (height * dims.height) / dims.height, cell = frame === undefined ? 0 : typeof frame === "number" ? frame : p.frames.indexOf(frame);
   if (cell < 0) throw new Error(`${id} has no frame ${frame}: ${p.frames?.join(", ")}`);
-  return { type: "image", asset: id, fit: "contain", scale: +k.toFixed(6), anchor: "center", x: +(x + (0.5 - ax) * w).toFixed(6), y: +(y + (0.5 - ay) * h).toFixed(6), drive: "none", smoothing: ["pixel16", "versus"].includes(pack.style) ? "nearest" : "smooth", ...(p.cols > 1 ? { sheetCols: p.cols, sheetRows: 1, fps: play ? p.fps ?? 8 : 0, frameStart: cell } : {}), ...(flip ? { flip: "x" } : {}), ...extra };
+  return { type: "image", asset: id, fit: "contain", scale: +k.toFixed(6), anchor: "center", x: +(x + (0.5 - ax) * w).toFixed(6), y: +(y + (0.5 - ay) * h).toFixed(6), drive: "none", smoothing: ["pixel16", "versus"].includes(pack.style) ? "nearest" : "smooth", ...(p.cols > 1 || p.rows > 1 ? { sheetCols: p.cols, sheetRows: p.rows ?? 1, ...(p.count ? { frames: p.count } : {}), fps: play ? p.fps ?? 8 : 0, frameStart: cell } : {}), ...(flip ? { flip: "x" } : {}), ...extra };
 }
 /** A model sheet: every part's every cell, labelled, on a neutral ground. */
 export async function modelSheet(pack, out, { thumb = 160 } = {}) {
   const { loadImage } = await import("@napi-rs/canvas"), cells = [];
-  for (const [id, p] of Object.entries(pack.parts)) { const img = await loadImage(path.join(pack.dir, p.file)); for (let i = 0; i < p.cols; i++) cells.push({ img, i, p, label: `${id}${p.frames ? ` ${p.frames[i]}` : p.cols > 1 ? ` ${i}` : ""}` }); }
+  for (const [id, p] of Object.entries(pack.parts)) { const img = await loadImage(path.join(pack.dir, p.file)); for (let i = 0; i < (p.count ?? p.cols * (p.rows ?? 1)); i++) cells.push({ img, i, p, label: `${id}${p.frames ? ` ${p.frames[i]}` : p.cols > 1 ? ` ${i}` : ""}` }); }
   const cols = 8, c = createCanvas(cols * (thumb + 10) + 10, Math.ceil(cells.length / cols) * (thumb + 30) + 10), g = c.getContext("2d"); g.fillStyle = "#4a4a56"; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingEnabled = !["pixel16", "versus"].includes(pack.style); g.font = "12px sans-serif";
-  cells.forEach(({ img, i, p, label }, k) => { const x = 10 + (k % cols) * (thumb + 10), y = 10 + Math.floor(k / cols) * (thumb + 30), s = Math.min(thumb / p.cellWidth, thumb / p.cellHeight); g.drawImage(img, i * p.cellWidth, 0, p.cellWidth, p.cellHeight, x + (thumb - p.cellWidth * s) / 2, y, p.cellWidth * s, p.cellHeight * s); g.fillStyle = "#fff"; g.fillText(label, x, y + thumb + 16); });
+  cells.forEach(({ img, i, p, label }, k) => { const x = 10 + (k % cols) * (thumb + 10), y = 10 + Math.floor(k / cols) * (thumb + 30), s = Math.min(thumb / p.cellWidth, thumb / p.cellHeight); g.drawImage(img, (i % p.cols) * p.cellWidth, Math.floor(i / p.cols) * p.cellHeight, p.cellWidth, p.cellHeight, x + (thumb - p.cellWidth * s) / 2, y, p.cellWidth * s, p.cellHeight * s); g.fillStyle = "#fff"; g.fillText(label, x, y + thumb + 16); });
   fs.writeFileSync(out, c.toBuffer("image/png"));
 }

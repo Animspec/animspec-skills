@@ -16,15 +16,28 @@ export function flatten(d, step = 24) {
     else if (c === "Z") { cur.closed = true; p = start; } }
   return out;
 }
+/** A 2D affine matrix [a, b, c, d, e, f]: x' = a x + c y + e, y' = b x + d y + f. */
+const I = [1, 0, 0, 1, 0, 0], mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+/** A transform: about `origin`, scale, then rotate (degrees), then move by `translate`. */
+export function matrixOf({ origin = [0, 0], translate = [0, 0], rotate = 0, scale = 1 } = {}) {
+  const [sx, sy] = Array.isArray(scale) ? scale : [scale, scale], a = (rotate * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a), [ox, oy] = origin;
+  const m = [cos * sx, sin * sx, -sin * sy, cos * sy, 0, 0]; m[4] = ox + translate[0] - (m[0] * ox + m[2] * oy); m[5] = oy + translate[1] - (m[1] * ox + m[3] * oy); return m;
+}
+export const apply = (m, [x, y]) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+const flattenM = (d, m) => { const s = flatten(d); return !m || m === I ? s : s.map((q) => ({ ...q, pts: q.pts.map((pt) => apply(m, pt)) })); };
 const poly = (g, pts) => { g.beginPath(); g.moveTo(...pts[0]); for (const q of pts.slice(1)) g.lineTo(...q); g.closePath(); };
 export class Pen {
-  constructor(W, H, { seed = 1, light = [-0.6, -0.8], ink = "#1c1424" } = {}) { this.c = createCanvas(W, H); this.g = this.c.getContext("2d"); this.seed = seed; this.light = light; this.ink = ink; this.ops = []; }
+  constructor(W, H, { seed = 1, light = [-0.6, -0.8], ink = "#1c1424" } = {}) { this.c = createCanvas(W, H); this.g = this.c.getContext("2d"); this.seed = seed; this.light = light; this.ink = ink; this.ops = []; this.m = I; }
+  /** Draw `fn` inside a transform (see matrixOf); groups nest. */
+  group(t, fn) { const prev = this.m; this.m = mul(prev, matrixOf(t)); try { fn(); } finally { this.m = prev; } return this; }
+  /** Where a point inside the current group lands on the page. */
+  point(x, y) { return apply(this.m, [x, y]); }
   /** Fill a path (cel colour). clip: a path string, or a list of them (intersected), to clip to. */
-  fill(d, color, clip, { detail = false, shade = false, light = false } = {}) { this.ops.push({ kind: "fill", d, color, clip, detail, shade, light }); return this; }
+  fill(d, color, clip, { detail = false, shade = false, light = false } = {}) { this.ops.push({ kind: "fill", d, color, clip, detail, shade, light, m: this.m }); return this; }
   /** A brush stroke. w: max width; taper: [start, end] fractions; outline: swell on the shadow side, break on the lit side. */
-  stroke(d, w = 3, { taper = [0.2, 0.25], outline = false, swell, color, wobble = 0.6 } = {}) { this.ops.push({ kind: "stroke", d, w, taper, outline, swell, color, wobble }); return this; }
+  stroke(d, w = 3, { taper = [0.2, 0.25], outline = false, swell, color, wobble = 0.6 } = {}) { this.ops.push({ kind: "stroke", d, w, taper, outline, swell, color, wobble, m: this.m }); return this; }
   /** A soft pencil construction line, drawn under everything. */
-  pencil(d) { this.ops.push({ kind: "pencil", d }); return this; }
+  pencil(d) { this.ops.push({ kind: "pencil", d, m: this.m }); return this; }
   /** Render. progress 0..1 draws it like an artist: ink lines stroke by stroke over the pencil (to 0.6), then colour
    *  washes in from the top (0.6 to 1). Hidden lines stay hidden: the line art is the drawing with fills in paper colour. */
   render({ paper = "#f4ecdc", progress = 1, pencilAlpha = 0.35, inkEnd = 0.6, recipe = {} } = {}) {
@@ -38,13 +51,13 @@ export class Pen {
   #draw({ paper, pencilAlpha, strokes, fills }) {
     const clear = this.recipe.paper === null, c = createCanvas(this.c.width, this.c.height), g = c.getContext("2d"); if (!clear) { g.fillStyle = paper; g.fillRect(0, 0, c.width, c.height); }
     const r = rnd(this.seed); if (this.recipe.grain && !clear) for (let i = 0; i < c.width * c.height / 90; i++) { g.fillStyle = `rgba(110,90,60,${r() * 0.07})`; g.fillRect(r() * c.width, r() * c.height, 1 + r() * 2, 1); }
-    g.save(); g.strokeStyle = `rgba(80,120,210,${pencilAlpha})`; g.lineWidth = 1.3; for (const o of this.ops.filter((o) => o.kind === "pencil")) for (const s of flatten(o.d)) { g.beginPath(); g.moveTo(...s.pts[0]); for (const q of s.pts) g.lineTo(q[0] + (r() - 0.5) * 1.5, q[1] + (r() - 0.5) * 1.5); if (s.closed) g.closePath(); g.stroke(); } g.restore();
+    g.save(); g.strokeStyle = `rgba(80,120,210,${pencilAlpha})`; g.lineWidth = 1.3; for (const o of this.ops.filter((o) => o.kind === "pencil")) for (const s of flattenM(o.d, o.m)) { g.beginPath(); g.moveTo(...s.pts[0]); for (const q of s.pts) g.lineTo(q[0] + (r() - 0.5) * 1.5, q[1] + (r() - 0.5) * 1.5); if (s.closed) g.closePath(); g.stroke(); } g.restore();
     const drawn = this.ops.filter((o) => o.kind !== "pencil"), shown = strokes * drawn.filter((o) => o.kind === "stroke").length; let k = 0;
     drawn.forEach((o, idx) => {
-      if (o.kind === "fill") { if (!fills && o.detail) return; g.save(); for (const cl of [o.clip ?? []].flat()) { g.beginPath(); for (const s of flatten(cl)) { g.moveTo(...s.pts[0]); for (const q of s.pts.slice(1)) g.lineTo(...q); g.closePath(); } g.clip(); }
+      if (o.kind === "fill") { if (!fills && o.detail) return; g.save(); for (const cl of [o.clip ?? []].flat()) { g.beginPath(); for (const s of flattenM(cl, o.m)) { g.moveTo(...s.pts[0]); for (const q of s.pts.slice(1)) g.lineTo(...q); g.closePath(); } g.clip(); }
         if (fills && (o.shade || o.light) && this.recipe.shading === "airbrush") g.filter = `blur(${this.recipe.soft}px)`; if (o.light && this.recipe.shading === "cel") { g.restore(); return; }
-        g.fillStyle = fills ? o.color : paper; if (!fills && clear) g.globalCompositeOperation = "destination-out"; g.beginPath(); for (const s of flatten(o.d)) { g.moveTo(...s.pts[0]); for (const q of s.pts.slice(1)) g.lineTo(...q); g.closePath(); } g.fill("evenodd"); g.restore(); return; }
-      const part = Math.max(0, Math.min(1, shown - k)); k++; if (part <= 0) return; for (const s of flatten(o.d)) this.#brush(g, s, o, part, idx); });
+        g.fillStyle = fills ? o.color : paper; if (!fills && clear) g.globalCompositeOperation = "destination-out"; g.beginPath(); for (const s of flattenM(o.d, o.m)) { g.moveTo(...s.pts[0]); for (const q of s.pts.slice(1)) g.lineTo(...q); g.closePath(); } g.fill("evenodd"); g.restore(); return; }
+      const part = Math.max(0, Math.min(1, shown - k)); k++; if (part <= 0) return; for (const s of flattenM(o.d, o.m)) this.#brush(g, s, o, part, idx); });
     return c;
   }
   #brush(g, s, o, part, idx) {
