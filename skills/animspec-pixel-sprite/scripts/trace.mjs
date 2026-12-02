@@ -75,8 +75,9 @@ function rdp(pts, eps) { if (pts.length < 3) return pts; const [a, b] = [pts[0],
   return md > eps ? [...rdp(pts.slice(0, mi + 1), eps).slice(0, -1), ...rdp(pts.slice(mi), eps)] : [a, b]; }
 const simplify = (loop, eps) => { let far = 0, fd = 0; for (let i = 1; i < loop.length; i++) { const d = Math.hypot(loop[i][0] - loop[0][0], loop[i][1] - loop[0][1]); if (d > fd) { fd = d; far = i; } } return [...rdp(loop.slice(0, far + 1), eps).slice(0, -1), ...rdp([...loop.slice(far), loop[0]], eps).slice(0, -1)]; };
 /** A smooth closed path through simplified points: quadratic curves between edge midpoints (rounded corners). */
-const smooth = (pts, s) => { const n = pts.length, P = (i) => pts[(i + n) % n], mid = (i) => [((P(i)[0] + P(i + 1)[0]) / 2) * s, ((P(i)[1] + P(i + 1)[1]) / 2) * s], f = (v) => +v.toFixed(1);
-  let d = `M ${f(mid(0)[0])} ${f(mid(0)[1])}`; for (let i = 1; i <= n; i++) { const c = P(i), m = mid(i); d += ` Q ${f(c[0] * s)} ${f(c[1] * s)} ${f(m[0])} ${f(m[1])}`; } return d + " Z"; };
+const smooth = (pts, s, W, H) => { const n = pts.length, P = (i) => pts[(i + n) % n], mid = (i) => [((P(i)[0] + P(i + 1)[0]) / 2) * s, ((P(i)[1] + P(i + 1)[1]) / 2) * s], f = (v) => +v.toFixed(1);
+  const edge = (q) => q[0] <= 0 || q[1] <= 0 || q[0] >= W || q[1] >= H;   // a point on the picture's border keeps its sharp corner (no paper showing at the frame's corners)
+  let d = `M ${f(mid(0)[0])} ${f(mid(0)[1])}`; for (let i = 1; i <= n; i++) { const c = P(i), m = mid(i); d += edge(c) ? ` L ${f(c[0] * s)} ${f(c[1] * s)} L ${f(m[0])} ${f(m[1])}` : ` Q ${f(c[0] * s)} ${f(c[1] * s)} ${f(m[0])} ${f(m[1])}`; } return d + " Z"; };
 const area = (pts) => { let a = 0; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
 
 /** Trace an image into drawing data: { width, height, regions: [{ d, fill, ink, area }] } sorted big to small. */
@@ -89,20 +90,22 @@ export async function traceImage(file, { colours = 8, detail = 3, width = 1920, 
     const col = R.cols[R.lab[firstPx.get(c)]], fill = hex(col), dark = hex(col.map((v) => v * 0.45)), a = Math.abs(area(outer)) * s * s;
     // ink a region only where it meets a clearly different tone over a real length: edges an artist would draw, not every colour band
     let edge = 0; for (const [o, len] of loops.shared.get(c) ?? []) { if (len < 6) continue; const oc = R.cols[R.lab[firstPx.get(o)]]; edge = Math.max(edge, Math.abs(luma(oc) - luma(col))); }
-    regions.push({ d: simp.map((l) => smooth(l, s)).join(" "), outline: smooth(outer, s), fill, ink: ink === "none" || edge < contrast ? null : ink === "dark" ? "#1c1424" : dark, area: Math.round(a), top: Math.min(...outer.map((p) => p[1])) });
+    regions.push({ d: simp.map((l) => smooth(l, s, R.w, R.h)).join(" "), outline: smooth(outer, s, R.w, R.h), fill, ink: ink === "none" || edge < contrast ? null : ink === "dark" ? "#1c1424" : dark, area: Math.round(a), top: Math.min(...outer.map((p) => p[1])) });
   }
   regions.sort((a, b) => b.area - a.area);
-  return { width, height: Math.round(R.h * s), colours: R.cols.map(hex), regions };
+  const avg = [0, 0, 0]; for (let q = 0; q < R.w * R.h; q++) { const c = R.cols[R.lab[q]]; avg[0] += c[0]; avg[1] += c[1]; avg[2] += c[2]; }
+  return { width, height: Math.round(R.h * s), colours: R.cols.map(hex), base: hex(avg.map((v) => v / (R.w * R.h))), regions };
 }
 /** The drawing module's source: the data, and a draw(p) that fills every region, pencils the big shapes, inks the outlines. */
 export function moduleSource(data, { name = "Traced picture", source = "" } = {}) {
   return `// A traced picture: an ordinary pen drawing module, made by trace.mjs from ${source || "an image"}. Edit it like any drawing.
 // Fills come first (so the line art hides nothing), then ink strokes big shapes first: the pen draws it like an artist.
 export const meta = { name: ${JSON.stringify(name)}, kind: "trace", width: ${data.width}, height: ${data.height} };
-export const data = ${JSON.stringify({ colours: data.colours, regions: data.regions.map(({ d, outline, fill, ink, area }) => ({ d, outline, fill, ink, area })) })};
+export const data = ${JSON.stringify({ colours: data.colours, base: data.base, regions: data.regions.map(({ d, outline, fill, ink, area }) => ({ d, outline, fill, ink, area })) })};
 export function draw(p, { inkWidth = ${Math.max(1.6, data.width / 900).toFixed(2)}, pencil = 0.004 } = {}) {
   const big = data.regions[0]?.area ?? 1;
   for (const r of data.regions) if (r.area > big * pencil) p.pencil(r.outline);
+  if (data.base) p.fill("M 0 0 L " + meta.width + " 0 L " + meta.width + " " + meta.height + " L 0 " + meta.height + " Z", data.base);   // under everything: hairline seams show this, not paper
   for (const r of data.regions) p.fill(r.d, r.fill);
   for (const r of data.regions) if (r.ink) p.stroke(r.outline, inkWidth * (r.area > big * 0.02 ? 1.4 : 1), { taper: [0.04, 0.04], wobble: 0.5, color: r.ink });
 }
