@@ -1,0 +1,50 @@
+{
+ "title": "SKYWAY COURIER",
+ "console": "snes",
+ "bpm": 120,
+ "direction": "direction.md",
+ "music": {
+  "mood": "bright",
+  "key": "C"
+ },
+ "shots": [
+  {
+   "logo": "SKYWAY COURIER",
+   "sub": "DELIVER BEFORE DARK",
+   "beats": 8
+  },
+  {
+   "scene": "runner.mjs",
+   "from": 0,
+   "caption": "RUN THE ROOFTOP ROUTES",
+   "hud": true,
+   "beats": 8
+  },
+  {
+   "card": [
+    "40 ROUTES",
+    "3 CITIES",
+    "1 BAG THAT NEVER CLOSES"
+   ],
+   "beats": 6
+  },
+  {
+   "versus": [
+    "KESTREL",
+    "THE STORM"
+   ],
+   "beats": 4,
+   "sfx": "hit"
+  },
+  {
+   "scene": "runner.mjs",
+   "from": 8,
+   "hud": true,
+   "beats": 6
+  },
+  {
+   "press": "PRESS START",
+   "beats": 8
+  }
+ ]
+}

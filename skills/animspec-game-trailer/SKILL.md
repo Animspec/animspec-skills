@@ -1,0 +1,88 @@
+---
+name: animspec-game-trailer
+description: "Make trailers and attract modes for original retro games in a Game Boy, Genesis, SNES or DOS look: a title that drops in, gameplay scenes, cards, a versus screen and PRESS START, cut on the beat to a chip-synth track. Use when someone wants a game trailer, an attract mode, a fake or concept game teaser, or a retro reveal for their own game."
+license: Apache-2.0
+compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux."
+metadata:
+  author: tosin2013
+  version: "0.1"
+  animspec: "0.13.0"
+---
+
+# animspec game trailer
+
+A trailer for an **original** game, the way consoles did them: the title drops in over a starfield, gameplay
+scenes with a score HUD and captions, cards that type out on the beat, a versus screen, and PRESS START, all cut
+on the beat to a chip-synth track with stings on the cuts. Pick a console and every frame takes its look: its
+resolution, its pixel shape and its palette. You write `trailer.json` and the gameplay scenes; the script does the
+rest. References (`references/…`, `examples/…`) are in this skill's folder; commands run from your project.
+
+## Workflow
+
+### 0. Set up
+
+```bash
+mkdir ~/videos/my-trailer && cd ~/videos/my-trailer && npm init -y
+npm install animspec@0.13.0 @napi-rs/canvas@1.0.11
+S=/path/to/animspec-game-trailer       # this skill's folder
+cp -R "$S/scripts" ./scripts           # the scripts beside node_modules (copy again after updating the skill)
+cp -R "$S/examples" ./examples         # the example trailer and its scene
+node scripts/doctor.mjs                # all "ok", or it prints the fix
+```
+
+Node finds a script's packages from the script's own folder, so the scripts must sit in the project beside
+`node_modules`. Every command below runs from the project folder.
+
+### 1. Brief
+
+The game (an original one: its name, its hero, its hook in one line), the console look, the length (20-45 s is a
+trailer; an attract mode loops longer), the tempo, and the beats: what the viewer should want by the end.
+**Never** a real game, its characters, a console maker's logo or boot screen: `trailer.mjs` refuses known names, and
+your own judgement is the real check.
+
+### 2. Gameplay scenes
+
+Each gameplay shot is a pixel-sprite **scene module** (`export const scene = { w, h, frame(f, beat) }` returning a
+`Stage`). Write it at the console's size ([references/consoles.md](references/consoles.md)); `examples/runner.mjs`
+is a finished one (a side-scroller at 256 x 224). For characters, tiles and genres, use animspec-pixel-sprite; its
+scenes plug straight in.
+
+### 3. Direction: stills first
+
+Write `trailer.json` ([references/shots.md](references/shots.md); `examples/trailer.json` is complete), then draft
+with stills at the moments that matter and show them:
+
+```bash
+node scripts/trailer.mjs render trailer.json draft.mp4 --draft --stills 3,12,22.5,36
+```
+
+Recommend a console and pacing, and **stop until the user answers**. Quote them in `direction.md` (a
+`## The user's answer` heading and their words as a `>` quote) and set `"direction": "direction.md"`: a final render
+refuses without it. Never write an answer they didn't give.
+
+### 4. Render
+
+```bash
+node scripts/trailer.mjs render trailer.json trailer.mp4
+```
+
+The picture is scaled by whole numbers where the console allows (Game Boy 7x, Genesis 4x in 1080p; SNES and DOS
+pixels aren't square, so their width scales by a fraction with sharp edges). The chip bed and stings are finished to
+-14 LUFS. The file is kept only if it passes the flash check: PRESS START blinks one beat on, one off, and nothing
+flashes full-frame.
+
+### 5. Deliver
+
+The MP4, its stills, the measured loudness, `trailer.json` and the scenes it came from, and what wasn't checked
+(nobody has listened on a phone speaker; the palette rule is a look, not an emulator).
+
+## Rules
+
+1. Original games only: no real titles, characters, logos, mascots or console boot screens.
+2. Never weaken the flash check; a blink stays under 2 Hz and small.
+3. No final render before the user has answered on the direction.
+
+## Reference
+
+- [references/consoles.md](references/consoles.md): each console's size, pixel shape, palette rule and UI colours
+- [references/shots.md](references/shots.md): trailer.json, every shot kind, sound, and pacing a trailer
