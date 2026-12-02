@@ -35,8 +35,8 @@ export async function drawCharacter(file, dir, { size = 512, bpm } = {}) {
     parts[`${k}-${name}`] = { ...sheet, fps: +fps.toFixed(6), role: "move", anchor: [0.5, 0.5], note: `${move.beats} beats at ${bpm} BPM; loops` };
     parts[`${k}-${name}-s`] = { ...sing, fps: +fps.toFixed(6), role: "sing", anchor: [0.5, 0.5], note: `the same move with the mouth open: layer it on top with opacity bound to viseme` };
   }
-  const card = penFor(mod, 0, true), steps = [0.1, 0.25, 0.4, 0.55, 0.68, 0.8, 0.9, 1];
-  const bare = penFor(mod, 0, false); parts[`${k}-drawon`] = { canvas: strip(steps.map((q) => scaled(bare.render({ recipe: cut, progress: q, pencilAlpha: 0.5 }), size)), size), cols: steps.length, fps: 4, role: "drawon", anchor: [0.5, 0.5], note: "transparent: pencil, then ink stroke by stroke, then colour; place it exactly where the still or loop will be, play once, then cut to it" };
+  const card = penFor(mod, 0, true), nd = Math.max(4, Math.min(48, m.drawon ?? 8)), steps = nd === 8 ? [0.1, 0.25, 0.4, 0.55, 0.68, 0.8, 0.9, 1] : Array.from({ length: nd }, (_, i) => +(0.1 + 0.9 * (1 - (1 - i / (nd - 1)) ** 1.3)).toFixed(4));
+  const bare = penFor(mod, 0, false); parts[`${k}-drawon`] = { ...gridSheet(steps.map((q) => scaled(bare.render({ recipe: cut, progress: q, pencilAlpha: 0.5 }), size)), size), fps: +(nd / 2).toFixed(4), role: "drawon", anchor: [0.5, 0.5], note: "transparent: pencil, then ink stroke by stroke, then colour; place it exactly where the still or loop will be, play once, then cut to it" };
   parts[`${k}-card`] = { canvas: scaled(card.render({ recipe, pencilAlpha: 0 }), size), role: "card", anchor: [0.5, 0.5], note: "the character on the era's page, with its set" };
   return writePack(dir, { kind: "character", name: m.name, style: `cartoon-${m.era}`, design: { era: m.era, drawing: file.split("/").pop(), frames: n, ...(mod.controls ? { bpm, moves: Object.keys(mod.moves ?? {}) } : {}) }, parts, notes: `${size} x ${size} cells. still, loop and drawon are transparent; card carries the ${m.era} page and set. Show with smoothing "smooth" (not pixel art).` });
 }
