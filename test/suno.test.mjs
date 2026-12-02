@@ -1,8 +1,8 @@
 // The shapes here follow a real response (2026-12-01); the words are invented.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { convert } from "../skills/animspec-music-video/scripts/suno-timing.mjs";
-import { lines } from "../skills/animspec-music-video/scripts/track.mjs";
+import { convert } from "../packages/kit/src/suno-timing.mjs";
+import { lines } from "../packages/kit/src/track.mjs";
 const w = (word, start_s, end_s = start_s + 0.3) => ({ word, start_s, end_s, success: true, p_align: 1 });
 const beats = Array.from({ length: 40 }, (_, i) => ({ time_s: 0.03 + i * 0.5, bar_position: (i % 4) + 1 }));
 const go = (words, sections = [{ start_s: 0, end_s: 20.2, label: "A" }]) => convert({ status: "complete", bpm: 120, beats, sections }, words && { status: "complete", words }, 20);

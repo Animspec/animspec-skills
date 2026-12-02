@@ -1,11 +1,16 @@
-# animspec-music-video
+# animspec skills
 
-An [Agent Skill](https://agentskills.io/specification) that plans and renders music videos with
-[animspec](https://github.com/tosin2013/animspec): a full 16:9 video and a recomposed 9:16 short.
+[Agent Skills](https://agentskills.io/specification) for [animspec](https://github.com/tosin2013/animspec), and the
+kit they share.
 
-- The skill: [skills/animspec-music-video/SKILL.md](skills/animspec-music-video/SKILL.md)
-- Setup: `npm install`, with Node 22+ and ffmpeg
-- Tests: `npm test`
-- Test song: `node examples/make-song.mjs song.wav`
+| Path | What |
+|---|---|
+| `packages/kit/src` | the shared kit: timing, signal tracks, rendering, flash screening, look stills, and 16-bit art (shading, palettes, lettering, tiling, stages) |
+| `skills/animspec-music-video` | long and short music videos |
+
+Each skill folder installs on its own, so its `scripts/` are copies of the kit made by `npm run sync`. Edit
+the kit, then sync; `npm test` fails if a copy is stale.
+
+Setup: `npm install`, Node 22+ and ffmpeg. Tests: `npm test`. Test song: `node examples/make-song.mjs song.wav`.
 
 Apache-2.0.

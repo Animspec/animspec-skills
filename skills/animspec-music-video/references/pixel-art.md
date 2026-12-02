@@ -15,8 +15,17 @@ cell, rows split by `/`. No image files, exact colours, deterministic, and every
 larger is cut by the validator. A grid always fills the frame. Four looks plus the background, no more. Set
 `solid: true`. Cells have a thin gap, so it reads as an LED wall: lean into that, or use `image` for fine art.
 
-**Tools** (`scripts/pixels.mjs`): `Pixels` (`set`, `rect`, `paint`, `stamp`, `text`), `pixelClips` and
-`splitClips`. It refuses a canvas that's too big, an unknown letter, and text that would be cut.
+**Tools**:
+- `scripts/pixels.mjs`: `Pixels` (`set`, `rect`, `paint`, `stamp`, `text`), `pixelClips` and `splitClips`. It
+  refuses a canvas that's too big, an unknown cell, and text that would be cut.
+- `scripts/art.mjs` (0.13.0+): **16-bit art from formulas.** `shade(f, w, h, scale)` takes `f(x, y)` returning a
+  height and a material, lights it from the upper left, picks colours from each material's ramp and outlines it.
+  Plus `word` (bevelled lettering), `tiles` and the palette `PAL` with ramps `RAMPS`.
+- `scripts/stage.mjs`: `Stage` places art in sprite pixels, splits it into 64 × 64 grids, and stops at 12 layers.
+
+**Palette art (0.13.0+)**: `colors` names up to 15 roles; the digits `1`–`9` and `A`–`F` draw them. Draw on a
+small stage (384 × 216, rendered at 1920 × 1080) so every cell is a whole number of pixels, and build large art
+from several grids, as arcade boards did.
 
 Selection: `selectDetailed("data-viz", 0.3, 0, [])`
 

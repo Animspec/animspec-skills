@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { FlashScreen } from "../skills/animspec-music-video/scripts/check-flash.mjs";
+import { FlashScreen } from "../packages/kit/src/check-flash.mjs";
 const run = (colour, { sec = 3, w = 48, h = 27, fps = 30 } = {}) => {
   const s = new FlashScreen(w, h, fps);
   for (let n = 0; n < sec * fps; n++) { const b = new Uint8Array(w * h * 3); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) b.set(colour(n, x / w, y / h), (y * w + x) * 3); s.push(b); }

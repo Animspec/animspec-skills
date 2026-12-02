@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Generated from packages/kit/src by scripts/sync-skills.mjs: edit it there.
 // contact-sheet.mjs <video> <sheet.png> [seconds,...]: a tile per moment (default: 12, evenly spaced).
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";

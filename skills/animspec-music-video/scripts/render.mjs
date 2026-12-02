@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Generated from packages/kit/src by scripts/sync-skills.mjs: edit it there.
 // render.mjs <project.json> <out.mp4> [--draft]: section specs + track + song -> checked video.
 // The output name appears only if the flash check passes.
 import { spawn } from "node:child_process";

@@ -1,3 +1,4 @@
+// Generated from packages/kit/src by scripts/sync-skills.mjs: edit it there.
 // Shared helpers: ffmpeg decode, FFT, timing validation. No dependencies.
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";

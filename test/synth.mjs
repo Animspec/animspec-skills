@@ -1,6 +1,6 @@
 // Synthesised audio for tests; no third-party music.
 import fs from "node:fs";
-import { SR } from "../skills/animspec-music-video/scripts/lib.mjs";
+import { SR } from "../packages/kit/src/lib.mjs";
 const rng = (s) => () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32) * 2 - 1;
 export function clicks(bpm, sec, offset = 0.3) {
   const pcm = new Float32Array(Math.round(sec * SR)), times = [];

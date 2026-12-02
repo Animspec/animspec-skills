@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Generated from packages/kit/src by scripts/sync-skills.mjs: edit it there.
 // primitives.mjs: list the vocabulary. primitives.mjs <kit> [type...]: a selection with every param.
 import { KIT_NAMES, PRIMITIVES, selectDetailed, validateAnimSpec } from "animspec";
 import { die, readJson } from "./lib.mjs";

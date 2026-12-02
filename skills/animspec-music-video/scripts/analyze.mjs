@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Generated from packages/kit/src by scripts/sync-skills.mjs: edit it there.
 // analyze.mjs <audio> <timing.json> [--bpm n]: local beats, tempo and sections.
 import { pathToFileURL } from "node:url";
 import { SR, bandAnalyser, checkTiming, decodePcm, die, sha256, writeJson } from "./lib.mjs";

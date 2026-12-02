@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Generated from packages/kit/src by scripts/sync-skills.mjs: edit it there.
 // suno-timing.mjs <audio> <analysis.json> <timing.json> [alignment.json]
 // Converts saved Suno connector results. No network. Refuses a shape it does not know.
 import { pathToFileURL } from "node:url";

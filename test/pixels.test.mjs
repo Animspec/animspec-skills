@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createCanvas } from "@napi-rs/canvas";
 import { drawSpec, validateAnimSpec } from "animspec";
-import { Pixels, pixelClips, splitClips } from "../skills/animspec-music-video/scripts/pixels.mjs";
+import { Pixels, pixelClips, splitClips } from "../packages/kit/src/pixels.mjs";
 const spec = (pattern) => ({ background: "black", accent: "#ff0000", roles: { fg2: "#00ff00" }, sequence: [{ from: 0, to: 30, layers: [{ type: "grid", solid: true, pattern }] }] });
 test("full-screen canvases validate unchanged, both ways round; larger ones are refused", () => {
   for (const [w, h] of [[64, 36], [36, 64], [64, 64]]) { const p = String(new Pixels(w, h).rect(0, 0, w, h, "b")), v = validateAnimSpec(spec(p)); assert.deepEqual(v.errors, []); assert.equal(v.spec.sequence[0].layers[0].pattern, p); }

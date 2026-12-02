@@ -5,12 +5,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { decodeSignalTrack, encodeSignalTrack } from "animspec";
-import { analyze } from "../skills/animspec-music-video/scripts/analyze.mjs";
-import { buildFrames, lines } from "../skills/animspec-music-video/scripts/track.mjs";
-import { renderProject } from "../skills/animspec-music-video/scripts/render.mjs";
-import { checkFlash } from "../skills/animspec-music-video/scripts/check-flash.mjs";
-import { convert } from "../skills/animspec-music-video/scripts/suno-timing.mjs";
-import { SR, decodePcm, sha256, writeJson } from "../skills/animspec-music-video/scripts/lib.mjs";
+import { analyze } from "../packages/kit/src/analyze.mjs";
+import { buildFrames, lines } from "../packages/kit/src/track.mjs";
+import { renderProject } from "../packages/kit/src/render.mjs";
+import { checkFlash } from "../packages/kit/src/check-flash.mjs";
+import { convert } from "../packages/kit/src/suno-timing.mjs";
+import { SR, decodePcm, sha256, writeJson } from "../packages/kit/src/lib.mjs";
 import { clicks, wav } from "./synth.mjs";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "amv-")), at = (f) => path.join(tmp, f);

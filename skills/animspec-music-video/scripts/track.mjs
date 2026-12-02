@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Generated from packages/kit/src by scripts/sync-skills.mjs: edit it there.
 // track.mjs <audio> <timing.json> <track.asft> [--fps 30]: the animspec signal track.
 import fs from "node:fs";
 import { encodeSignalTrack } from "animspec";

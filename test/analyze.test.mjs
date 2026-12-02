@@ -4,9 +4,9 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { analyze } from "../skills/animspec-music-video/scripts/analyze.mjs";
+import { analyze } from "../packages/kit/src/analyze.mjs";
 import { clicks, drums, pad } from "./synth.mjs";
-import { SR, decodePcm } from "../skills/animspec-music-video/scripts/lib.mjs";
+import { SR, decodePcm } from "../packages/kit/src/lib.mjs";
 const hit = (truth, got) => truth.filter((t) => got.some((g) => Math.abs(g.t - t) <= 0.05)).length / truth.length;
 for (const [name, make] of [["clicks", clicks], ["drums", drums]]) for (const bpm of [80, 120, 128, 174]) {
   test(`${name} ${bpm} BPM: tempo, or a reported octave ambiguity`, () => {

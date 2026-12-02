@@ -1,11 +1,19 @@
 {
-  "name": "animspec-music-video",
+  "name": "animspec-skills",
   "version": "0.1.0",
   "private": true,
-  "description": "Agent Skill: long- and short-form music videos with animspec",
+  "description": "Agent Skills for animspec and the shared kit they use",
   "type": "module",
   "license": "Apache-2.0",
-  "engines": { "node": ">=22" },
-  "scripts": { "test": "node --test --test-timeout=300000" },
-  "dependencies": { "@napi-rs/canvas": "1.0.11", "animspec": "0.12.0" }
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test --test-timeout=300000",
+    "sync": "node scripts/sync-skills.mjs"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "1.0.11",
+    "animspec": "0.13.0"
+  }
 }

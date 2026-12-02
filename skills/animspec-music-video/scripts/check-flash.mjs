@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Generated from packages/kit/src by scripts/sync-skills.mjs: edit it there.
 // check-flash.mjs <video>: screens for general and red flashes (WCAG 2.2 SC 2.3.1).
 // Exit 0 = none found, 3 = over threshold. A screening check, not a certification.
 import { execFileSync, spawn } from "node:child_process";

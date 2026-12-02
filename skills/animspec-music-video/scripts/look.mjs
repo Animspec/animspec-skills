@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Generated from packages/kit/src by scripts/sync-skills.mjs: edit it there.
 // look.mjs <looks.json> <sheet.png>: still frames of each proposed direction, side by side. No video, no song needed.
 // Images: a spec's "assets" load from "assetsDir" (<id>.png), checked by sha256 as the renderer does.
 // { "width": 1280, "height": 720, "seed": 7, "directions": [ { "name": "...", "stills": [ { "label": "...", "frame": 40, "text": "", "level": 0.7, "spec": { "layers": [...] } } ] } ] }

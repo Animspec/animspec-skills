@@ -1,15 +1,16 @@
+// Generated from packages/kit/src by scripts/sync-skills.mjs: edit it there.
 // Draw your own pixels with animspec's grid pattern. Import it from a project script.
-// import { Pixels, pixelClips } from ".../scripts/pixels.mjs"
-/** Letters a cell can be: . off, # foreground, a accent, b second tone (roles.fg2), ~ lit by the music. */
+// import { Pixels, pixelClips } from ".../scripts/pixels.mjs"; shaded art and stages: art.mjs, stage.mjs
+/** Cells: . off, # foreground, a accent, b second tone (roles.fg2), ~ lit by the music, 1-9 and A-F a `colors` palette (0.13.0+). */
 export const LIMIT = 64; // cells per side; 64 x 36 is full screen at 16:9, 36 x 64 at 9:16
-const GLYPHS = { A: "7e1111117e", B: "7f49494936", C: "3e41414122", D: "7f4141221c", E: "7f49494941", F: "7f09090901", G: "3e4149497a", H: "7f0808087f", I: "00417f4100", J: "2040413f01", K: "7f08142241", L: "7f40404040", M: "7f020c027f", N: "7f0408107f", O: "3e4141413e", P: "7f09090906", Q: "3e4151215e", R: "7f09192946", S: "4649494931", T: "01017f0101", U: "3f4040403f", V: "1f2040201f", W: "3f4038403f", X: "6314081463", Y: "0708700807", Z: "6151494543", "'": "0000070000", "’": "0000070000", "?": "0201510906", 1: "00427f4000", 6: "3c4a494930", "-": "0808080808" };
+import { GLYPHS } from "./font.mjs";
 export class Pixels {
   constructor(w, h) {
     if (!(Number.isInteger(w) && Number.isInteger(h) && w > 0 && h > 0 && w <= LIMIT && h <= LIMIT)) throw new Error(`a pixel canvas is at most ${LIMIT} x ${LIMIT} cells, got ${w} x ${h}`);
     this.w = w; this.h = h; this.cells = Array.from({ length: h }, () => Array(w).fill("."));
   }
   /** Off-canvas cells are ignored, so shapes may run off the edge. */
-  set(x, y, c) { if (!/^[.#ab~]$/.test(c)) throw new Error(`unknown cell "${c}": use . # a b ~`); x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.cells[y][x] = c; return this; }
+  set(x, y, c) { if (!/^[.#ab~1-9A-F]$/.test(c)) throw new Error(`unknown cell "${c}": use . # a b ~ or 1-9, A-F`); x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.cells[y][x] = c; return this; }
   rect(x, y, w, h, c) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.set(x + i, y + j, c); return this; }
   /** Draws fn(x, y) -> a cell letter, or nothing to leave the cell as it is. */
   paint(fn) { for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) { const c = fn(x, y); if (c) this.set(x, y, c); } return this; }
