@@ -131,6 +131,12 @@ clips for the tail; paste them as the last clips of the last spec.
 The 9:16 cut is a window of the film (one or two chapters, starting on a sentence), with its own specs and project
 (1080 × 1920) over the same timing and track: see [references/project.md](references/project.md).
 
+### Collage episodes (history, unsolved mysteries)
+
+For an episode built from real photographs, maps and documents, skip the specs: trace the licensed pictures into 2-3
+moody tones and describe one shot per sentence in `shots.json`, then `node scripts/collage.mjs render`. Rights, the
+real-events rules and every shot kind: [references/collage.md](references/collage.md).
+
 ### 6. Deliver
 
 The film, the cut, their manifests, the sources list as text for the description, whether the voice is
@@ -151,3 +157,4 @@ synthetic, the flash result in its exact words, and what you did not check.
 - [references/project.md](references/project.md): specs, segments, projects, looks and the 9:16 cut
 - [references/drawn-art.md](references/drawn-art.md): drawn pixel art and your own images
 - [references/presenter.md](references/presenter.md): a cartoon presenter who talks and points, with diagrams that draw on
+- [references/collage.md](references/collage.md): history and mystery episodes from traced, licensed pictures
