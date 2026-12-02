@@ -1,0 +1,21 @@
+{
+ "dialogue": "dialogue.json", "audio": "final.wav", "direction": "direction.md", "fps": 30, "size": [1920, 1080], "duration": 30,
+ "ground": 0.648, "drawn": 0.44,
+ "sets": { "lit": "art/kitchen-lit.png", "night": "art/kitchen-night.png" },
+ "props": { "spill": { "image": "art/spill.png", "x": 0.76, "y": 0.655, "scale": 0.3 } },
+ "cast": {
+  "toast":   { "pack": "packs/toaster", "x": 0.24 },
+  "whistle": { "pack": "packs/whistle", "x": 0.5 },
+  "pinch":   { "pack": "packs/salt",    "x": 0.76 }
+ },
+ "beats": [
+  { "at": 0,    "set": "lit" },
+  { "at": 2.6,  "set": "night" },
+  { "at": 3.6,  "act": { "toast": "pop" }, "for": 0.4 },
+  { "at": 11.6, "act": { "all": "dance" }, "for": 9.6, "title": "♪" },
+  { "at": 22.6, "act": { "toast": "dance", "whistle": "dance", "pinch": "shiver" }, "for": 0.8 },
+  { "at": 23.4, "show": ["spill"], "flip": { "pinch": "y" } },
+  { "at": 24.8, "set": "lit" },
+  { "at": 28.2, "title": "THE KITCHEN AFTER DARK", "for": 1.8 }
+ ]
+}

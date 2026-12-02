@@ -1,0 +1,18 @@
+title: The Kitchen After Dark
+speaker toast: kokoro am_onyx 0.98 pan -0.3 name "Toast-Master"
+speaker whistle: kokoro am_puck 1.1 pan 0 name "Whistle"
+speaker pinch: kokoro af_nicole 1.08 pan 0.3 name "Pinch"
+speaker human: kokoro af_heart 0.95 name "Human"
+gaps: turn 0.3 same 0.2 head 4.0 tail 2.0
+---
+# Lights out
+TOAST: Is she gone?
+WHISTLE: Gone! The kitchen's ours!
+PINCH (quick): Shh! What if she forgot her keys?
+TOAST: Then we'd hear the keys. Hit it, Whistle!
+# Dance
+(pause 9.6)
+PINCH: Footsteps! She's back!
+# Freeze
+(pause 2.6)
+HUMAN: ...Why is there salt everywhere?

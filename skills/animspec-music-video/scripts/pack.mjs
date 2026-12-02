@@ -33,12 +33,13 @@ export function useParts(pack, ids, assetsDir) {
   return assets;
 }
 /** An image layer showing one part: its anchor at (x, y), `height` as a fraction of the frame height. frame picks
- *  a cell of a sheet (held); play: true runs the sheet at its fps. dims: the output frame size. */
+ *  a cell of a sheet (held); play: true runs the sheet at its fps. dims: the output frame size. flip: "x" (or true),
+ *  "y" or "xy" mirrors the image about its centre (for y, see placeOnGround to keep it on the floor). */
 export function partLayer(pack, id, { x = 0.5, y = 0.9, height = 0.5, frame, play = false, flip, dims = { width: 1920, height: 1080 }, ...extra } = {}) {
   const p = pack.parts[id], sw = p.cellWidth, sh = p.cellHeight, contain = Math.min(dims.width / sw, dims.height / sh), k = (height * dims.height) / (sh * contain);
   const [ax, ay] = p.anchor, w = (sw * contain * k) / dims.width, h = (height * dims.height) / dims.height, cell = frame === undefined ? 0 : typeof frame === "number" ? frame : p.frames.indexOf(frame);
   if (cell < 0) throw new Error(`${id} has no frame ${frame}: ${p.frames?.join(", ")}`);
-  return { type: "image", asset: id, fit: "contain", scale: +k.toFixed(6), anchor: "center", x: +(x + (0.5 - ax) * w).toFixed(6), y: +(y + (0.5 - ay) * h).toFixed(6), drive: "none", smoothing: pack.pixelArt ? "nearest" : "smooth", ...(p.cols > 1 || p.rows > 1 ? { sheetCols: p.cols, sheetRows: p.rows ?? 1, ...(p.count ? { frames: p.count } : {}), fps: play ? p.fps ?? 8 : 0, frameStart: cell } : {}), ...(flip ? { flip: "x" } : {}), ...extra };
+  return { type: "image", asset: id, fit: "contain", scale: +k.toFixed(6), anchor: "center", x: +(x + (0.5 - ax) * w).toFixed(6), y: +(y + (0.5 - ay) * h).toFixed(6), drive: "none", smoothing: pack.pixelArt ? "nearest" : "smooth", ...(p.cols > 1 || p.rows > 1 ? { sheetCols: p.cols, sheetRows: p.rows ?? 1, ...(p.count ? { frames: p.count } : {}), fps: play ? p.fps ?? 8 : 0, frameStart: cell } : {}), ...(flip && flip !== "none" ? { flip: flip === true ? "x" : flip } : {}), ...extra };
 }
 /** A model sheet: every part's every cell, labelled, on a neutral ground. */
 export async function modelSheet(pack, out, { thumb = 160 } = {}) {

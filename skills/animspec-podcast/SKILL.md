@@ -69,6 +69,13 @@ slightly larger, and pulses with the voice (`drive: "level"`); the others dim. S
 captions follow the words (`--names` prefixes the speaker's name). Long episodes are split into specs of 60 clips.
 `ep/` also gets `captions.srt`, `captions.vtt` and `chapters.txt` (timestamps for the description).
 
+### Skits: characters acting the scene
+
+For a sketch rather than a conversation (objects coming alive, a cartoon scene), stage the cast with a timeline:
+`node $S/scripts/skit.mjs build timeline.json` then `render.mjs project.json skit.mp4`. Beats enter, exit, act, flip,
+swap sets and show props; talking is automatic. See [references/skits.md](references/skits.md) and
+`examples/kitchen-timeline.json`.
+
 ### 4. Clips
 
 ```bash
@@ -86,5 +93,6 @@ measured loudness of the delivered file (`audio.mjs measure`), and what nobody h
 
 ## Scripts
 
-`podcast.mjs` (import, moments, build) with the kit's `dialogue.mjs`, `track.mjs`, `render.mjs` and `check-flash.mjs`,
-synced into `scripts/`. `examples/episode.txt` is a short two-voice script with chapters.
+`podcast.mjs` (import, moments, build) and `skit.mjs` (staged skits) with the kit's `dialogue.mjs`, `track.mjs`, `render.mjs` and `check-flash.mjs`,
+synced into `scripts/`. `examples/episode.txt` is a short two-voice script with chapters; `examples/kitchen-skit.txt`
+and `examples/kitchen-timeline.json` are a four-voice skit and its staging.
