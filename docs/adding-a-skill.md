@@ -39,7 +39,9 @@ npm test       # fails if a copy is stale
 
 What the kit has: timing (`analyze`, `suno-timing`, and for narration `align`, `narrate`, `script`), signal tracks (`track`), rendering and flash screening
 (`render`, `check-flash`), stills (`look`, `contact-sheet`), the vocabulary (`primitives`), pixels (`pixels`), and
-16-bit art (`art`: `shade`, `word`, `tiles`, `PAL`, `RAMPS`; `stage`: `Stage`).
+16-bit art (`art`: `shade`, `word`, `tiles`, `PAL`, `RAMPS`; `stage`: `Stage`), characters (`anime`, `fighter`,
+`character`) and asset packs (`pack`: `writePack`, `readPack`, `useParts`, `partLayer`, `modelSheet`). Skills that make
+assets write packs; skills that make videos read them.
 
 ## 4. Test it
 
