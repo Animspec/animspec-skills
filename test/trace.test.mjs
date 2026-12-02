@@ -58,3 +58,14 @@ test("story: one character bible across scene prompts; refusals refine the promp
   assert.throws(() => newStory({ idea: "Pikachu at the beach", character: "x", scenes: ["y"] }), /existing character/);
   assert.throws(() => newStory({ idea: "x", character: "y", scenes: [] }), /at least one/);
 });
+
+import { route } from "../packages/kit/src/story.mjs";
+test("story routes each scene to the skill that can make it; without an image generator nothing needs a picture", () => {
+  assert.equal(route("an 8-bit title card").method, "pixel");
+  assert.equal(route("a map of the ship's route").method, "diagram");
+  assert.equal(route("a crowd cheers").method, "stickman");
+  assert.equal(route("the fox waves hello").method, "character");
+  assert.equal(route("a detailed stone lighthouse on a cliff").method, "trace");
+  const np = route("a detailed stone lighthouse on a cliff", { pictures: false }); assert.equal(np.method, "character"); assert.ok(!np.alternatives.includes("trace"));
+  const s = newStory({ idea: "x", character: "a fox", scenes: ["the fox waves", "a detailed castle"], pictures: false }); assert.deepEqual(s.scenes.map((x) => [x.method, x.status]), [["character", "to build"], ["character", "to build"]]);
+});

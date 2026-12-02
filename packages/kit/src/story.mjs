@@ -7,7 +7,11 @@
 //   story.mjs new    <story.json> --idea "..." --character "..." --scene "..." [--scene "..."]... [--style flat|lineart] [--seconds 8]
 //   story.mjs prompt <story.json> [scene]     the image prompt for a scene (default: the next one that needs a picture)
 //   story.mjs add    <story.json> <scene> <image>   check the picture; refused -> a refined prompt; accepted -> animate the scene
+//   story.mjs use    <story.json> <scene> <character|pixel|stickman|diagram|trace>   change how a scene is made (the user decides)
+//   story.mjs done   <story.json> <scene> <video.mp4>   a scene built with another skill is finished
 //   story.mjs status <story.json>             every scene's state and the one next step
+// Most scenes need NO picture: new suggests, for each scene, whether our own skills can draw it (character rigs, pixel
+// sprites, stickmen, pen diagrams) or it needs a picture to trace, with the reason. --no-pictures: no image generator.
 //   story.mjs film   <story.json> <out.mp4>   the finished scenes, joined with short dissolves (when every scene is done)
 // The agent writes the idea, the character bible and the scenes WITH the user; the script keeps them consistent.
 // Rights: the idea must be original: no existing characters, franchises, logos, or "in the style of" a named artist.
@@ -21,13 +25,33 @@ const AVOID = "No text, no logos, no watermark, no lightning, sparks or glow eff
 // a light first check; the agent's look at the idea is the real gate
 const KNOWN = /\b(goku|vegeta|naruto|pikachu|pok[eé]mon|mario|luigi|sonic|mickey|minnie|donald duck|batman|superman|spider-?man|iron man|elsa|shrek|simpson|spongebob|zelda|link|kirby|disney|pixar|marvel|dc comics|ghibli|toriyama|miyazaki)\b/i;
 
+/** The ways a scene can be made. Most need no picture: the other skills draw in code. */
+export const METHODS = {
+  character: { skill: "animspec-character", good: "a cartoon character doing simple things (wave, dance, talk, point, hop) in one of the eras", picture: false },
+  pixel: { skill: "animspec-pixel-sprite", good: "anything 16-bit: a game screen, sprites, a tile scene, a puzzle, Mode 7", picture: false },
+  stickman: { skill: "animspec (stickman primitive)", good: "quick figures, crowds, a presenter pointing at something", picture: false },
+  diagram: { skill: "animspec-character (pen drawings) / animspec primitives", good: "shapes, maps, routes, geometry, charts, a diagram drawing itself", picture: false },
+  trace: { skill: "a picture (from an image generator or the user) + trace", good: "a specific look the user has in mind, detailed scenery or props the pens can't draw; flat-colour or line-art pictures only", picture: true },
+};
+const RULES = [
+  [/\b(pixel|8-?bit|16-?bit|snes|retro game|arcade|sprite|tile|platformer|rpg|mode ?7)\b/i, "pixel", "it asks for a 16-bit or game look"],
+  [/\b(chart|graph|diagram|map|route|geometry|shape|cube|tesseract|timeline|data)\b/i, "diagram", "it's a diagram or shapes, which the pen draws on exactly"],
+  [/\b(crowd|stick ?(figure|man)|audience|presenter points?)\b/i, "stickman", "quick figures or a crowd"],
+  [/\b(detailed|realistic|ornate|intricate|landscape|cityscape|castle|forest|lighthouse|scenery|specific look|my (drawing|picture|art))\b/i, "trace", "it needs a detailed or specific picture the pens can't draw"],
+  [/\b(wav(e|es|ing)|danc|talk|speak|sing|point|hop|jump|nod|bow|walk|stand(s|ing)?|celebrat)/i, "character", "a character doing a simple action is what the rigs do"],
+];
+/** Suggest a method for a scene, with the reason. The agent shows these and the user decides. */
+export function route(text, { pictures = true } = {}) {
+  for (const [re, m, why] of RULES) if (re.test(text)) { if (m === "trace" && !pictures) return { method: "character", why: `${why}, but no image generator: draw a simpler version with a pen character and a drawn set`, alternatives: ["diagram"] }; return { method: m, why, alternatives: Object.keys(METHODS).filter((k) => k !== m && (pictures || !METHODS[k].picture)).slice(0, 2) }; }
+  return { method: "character", why: "nothing calls for a picture: a pen character and a drawn set can carry it", alternatives: pictures ? ["trace", "stickman"] : ["stickman", "diagram"] };
+}
 const load = (f) => JSON.parse(fs.readFileSync(f, "utf8")), save = (f, s) => fs.writeFileSync(f, JSON.stringify(s, null, 1) + "\n");
-export function newStory({ idea, character, scenes, style = "flat", seconds = 8 }) {
+export function newStory({ idea, character, scenes, style = "flat", seconds = 8, pictures = true }) {
   for (const [k, v] of Object.entries({ idea, character })) if (!v) throw new Error(`--${k} is required`);
   if (!scenes?.length) throw new Error("add at least one --scene");
   const hit = [idea, character, ...scenes].join(" ").match(KNOWN); if (hit) throw new Error(`"${hit[0]}" names an existing character, franchise or artist: describe an original character instead`);
   if (!STYLES[style]) throw new Error(`style: ${Object.keys(STYLES).join(" or ")}`);
-  return { format: "animspec-story/1", idea, character, style, seconds, scenes: scenes.map((text, i) => ({ id: i + 1, text, status: "needs picture", tries: [] })) };
+  return { format: "animspec-story/1", idea, character, style, seconds, pictures, scenes: scenes.map((text, i) => { const r = route(text, { pictures }); return { id: i + 1, text, method: r.method, why: r.why, alternatives: r.alternatives, status: r.method === "trace" ? "needs picture" : "to build", tries: [] }; }) };
 }
 /** The image prompt for one scene: style, the character bible, the scene, framing that suits tracing and rigging, what to
  *  avoid, continuity with earlier scenes, and fixes learned from refused pictures. */
@@ -54,6 +78,7 @@ export function fixesFrom(a) {
   return out.length ? out : ["simplify: fewer colours, bolder outlines, a plainer background"];
 }
 const next = (story) => { const s = story.scenes.find((x) => x.status !== "done"); if (!s) return "every scene is done: story.mjs film <story.json> <out.mp4>";
+  if (s.method && s.method !== "trace") return `scene ${s.id}: build it with ${METHODS[s.method].skill} (${s.method}: ${s.why}); then \`story.mjs done <story.json> ${s.id} <video.mp4>\` (or \`story.mjs use <story.json> ${s.id} trace\` to make it from a picture instead)`;
   return s.status === "refused" || s.status === "needs picture" ? `scene ${s.id}: make the picture from \`story.mjs prompt <story.json> ${s.id}\` (with any image generator), then \`story.mjs add <story.json> ${s.id} <image>\`` : `scene ${s.id}: ${s.status}`; };
 
 async function animateScene(story, dir, sc, image) {
@@ -70,14 +95,17 @@ async function animateScene(story, dir, sc, image) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [cmd, file, ...rest] = process.argv.slice(2), pos = rest.filter((a, i) => !a.startsWith("--") && !rest[i - 1]?.startsWith("--")), flag = (n, d) => { const i = rest.indexOf(`--${n}`); return i < 0 ? d : rest[i + 1]; }, all = (n) => rest.flatMap((a, i) => (a === `--${n}` ? [rest[i + 1]] : [])), die = (m, c = 1) => { console.error(m); process.exit(c); };
+  const [cmd, file, ...rest] = process.argv.slice(2), pos = rest.filter((a, i) => !a.startsWith("--") && !(rest[i - 1]?.startsWith("--") && rest[i - 1] !== "--no-pictures")), flag = (n, d) => { const i = rest.indexOf(`--${n}`); return i < 0 ? d : rest[i + 1]; }, all = (n) => rest.flatMap((a, i) => (a === `--${n}` ? [rest[i + 1]] : [])), die = (m, c = 1) => { console.error(m); process.exit(c); };
   try {
-    if (cmd === "new" && file) { if (fs.existsSync(file)) die(`${file} exists; not overwriting`); const s = newStory({ idea: flag("idea"), character: flag("character"), scenes: all("scene"), style: flag("style", "flat"), seconds: Number(flag("seconds", 8)) }); save(file, s); console.log(`${file}: ${s.scenes.length} scenes\nnext: ${next(s)}`); }
+    if (cmd === "new" && file) { if (fs.existsSync(file)) die(`${file} exists; not overwriting`); const s = newStory({ idea: flag("idea"), character: flag("character"), scenes: all("scene"), style: flag("style", "flat"), seconds: Number(flag("seconds", 8)), pictures: !rest.includes("--no-pictures") }); save(file, s);
+      console.log(`${file}: ${s.scenes.length} scenes${s.pictures ? "" : " (no image generator: our own skills only)"}\n`); for (const sc of s.scenes) console.log(`  ${sc.id}. ${sc.method.padEnd(9)} ${sc.text}\n     why: ${sc.why}; or: ${sc.alternatives.join(", ")}`); console.log(`\nShow these to the user and agree each scene's method (story.mjs use <story.json> <scene> <method>).\nnext: ${next(s)}`); }
     else if (cmd === "prompt" && file) { const s = load(file), n = Number(pos[0] ?? s.scenes.find((x) => x.status !== "done")?.id); console.log(promptFor(s, n)); }
     else if (cmd === "add" && file && pos.length === 2) { const s = load(file), sc = s.scenes.find((x) => x.id === Number(pos[0])); if (!sc) die(`no scene ${pos[0]}`); const dir = path.dirname(path.resolve(file)), dest = path.join(dir, `scene-${sc.id}-picture${path.extname(pos[1])}`);
       fs.copyFileSync(pos[1], dest); const r = await animateScene(s, dir, sc, dest); save(file, s);
       console.log(r.refused ? `scene ${sc.id} refused: ${r.why}\nask again with: story.mjs prompt ${file} ${sc.id}   (it now includes: ${r.fixes.join("; ")})` : `scene ${sc.id} animated: ${r.video} (detail kept ${Math.round(r.retention * 100)}%${r.rig ? ", rigged" : ", whole picture"})`); console.log(`next: ${next(s)}`); }
-    else if (cmd === "status" && file) { const s = load(file); console.log(`${s.idea}\n${s.character}\n`); for (const sc of s.scenes) console.log(`  ${sc.id}. [${sc.status}] ${sc.text}${sc.tries.length ? `  (${sc.tries.length} tr${sc.tries.length > 1 ? "ies" : "y"})` : ""}`); console.log(`\nnext: ${next(s)}`); }
+    else if (cmd === "use" && file && pos.length === 2) { const s = load(file), sc = s.scenes.find((x) => x.id === Number(pos[0])); if (!sc) die(`no scene ${pos[0]}`); if (!METHODS[pos[1]]) die(`method: ${Object.keys(METHODS).join(", ")}`); if (pos[1] === "trace" && s.pictures === false) die("this story has no image generator (--no-pictures)"); sc.method = pos[1]; sc.why = "chosen by the user"; sc.status = pos[1] === "trace" ? "needs picture" : "to build"; save(file, s); console.log(`scene ${sc.id}: ${pos[1]}\nnext: ${next(s)}`); }
+    else if (cmd === "done" && file && pos.length === 2) { const s = load(file), sc = s.scenes.find((x) => x.id === Number(pos[0])); if (!sc) die(`no scene ${pos[0]}`); const dir = path.dirname(path.resolve(file)), dest = path.join(dir, `scene-${sc.id}.mp4`); if (path.resolve(pos[1]) !== dest) fs.copyFileSync(pos[1], dest); sc.status = "done"; sc.video = path.basename(dest); save(file, s); console.log(`scene ${sc.id} done\nnext: ${next(s)}`); }
+    else if (cmd === "status" && file) { const s = load(file); console.log(`${s.idea}\n${s.character}\n`); for (const sc of s.scenes) console.log(`  ${sc.id}. [${sc.status}] (${sc.method ?? "trace"}) ${sc.text}${sc.tries.length ? `  (${sc.tries.length} tr${sc.tries.length > 1 ? "ies" : "y"})` : ""}`); console.log(`\nnext: ${next(s)}`); }
     else if (cmd === "film" && file && pos[0]) { const s = load(file), dir = path.dirname(path.resolve(file)), left = s.scenes.filter((x) => x.status !== "done"); if (left.length) die(`not finished: scene ${left.map((x) => x.id).join(", ")}`);
       const vids = s.scenes.map((x) => path.join(dir, x.video)), d = (v) => Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", v], { encoding: "utf8" })), X = 0.6;
       const [FW, FH] = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", vids[0]], { encoding: "utf8" }).trim().split(",").map(Number);   // the first scene sets the frame
