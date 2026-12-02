@@ -12,7 +12,7 @@ metadata:
 
 Sound for a video, in three layers (**voice, music, sound effects**) on one cue sheet, timed to the picture. The skill
 does not choose the sources: **the caller does**. It tells you what each cue needs, checks what comes back, and
-finishes it. Set up a project like the other skills: `npm init -y`, `npm install animspec@0.13.0 @napi-rs/canvas@1.0.11`, then
+finishes it. Set up a project like the other skills: `npm init -y`, `npm install animspec@0.14.0 @napi-rs/canvas@1.0.11`, then
 `cp -R "$S/scripts" ./scripts` (Node finds packages from the script's own folder, so the scripts must sit beside
 `node_modules`) and `node scripts/doctor.mjs`. Commands below run from the project folder.
 

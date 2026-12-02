@@ -6,7 +6,7 @@ compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux.
 metadata:
   author: tosin2013
   version: "0.1"
-  animspec: "0.13.0"
+  animspec: "0.14.0"
 ---
 
 # animspec documentary
@@ -25,7 +25,7 @@ project's dependencies, so create one first:
 
 ```bash
 mkdir ~/videos/my-project && cd ~/videos/my-project && npm init -y
-npm install animspec@0.13.0 @napi-rs/canvas@1.0.11
+npm install animspec@0.14.0 @napi-rs/canvas@1.0.11
 node --version; ffmpeg -version | head -1; ffprobe -version | head -1
 S=/path/to/animspec-documentary          # this skill's folder
 cp -R "$S/scripts" ./scripts           # the scripts beside node_modules (copy again after updating the skill)
@@ -97,7 +97,10 @@ One row per sentence or pair of sentences: what is said, what we see, its source
 chapter. Build each chapter as a spec whose `sequence` clips tile its frames exactly; how specs, segments and the
 project fit together is in [references/project.md](references/project.md). Choose layers with
 `node scripts/primitives.mjs data-viz chapter-card quote-card` (a kit first, then extra types); the line
-`Selection: …` above each example names the selection it needs. Drawn art and images:
+`Selection: …` above each example names the selection it needs. From animspec 0.14.0, documentaries also get
+`lower-third` (a name and title as someone speaks: the active label `Name | Title`), `timeline` (dated events with a
+playhead), `stat-callout` (one sourced number), `data-bars` (labelled bars) and `table-reveal`; their data comes
+through the track's coords and labels, and every number on screen still needs its source in the script. Drawn art and images:
 [references/drawn-art.md](references/drawn-art.md). Colour limits: [references/styles.md](references/styles.md).
 
 Selection: `selectDetailed("data-viz", 0.3, 0, ["chapter-card", "quote-card", "line-chart"])`
