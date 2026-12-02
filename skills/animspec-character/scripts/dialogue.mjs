@@ -23,24 +23,31 @@
 //   OCULA: ...
 //   PELL (over): Mm-hm.            starts 0.4 s before the previous line ends (a back-channel or an interruption)
 //   PELL (quick): ...              a tight 0.1 s gap; (slow) a 0.8 s gap
+//   (header) gaps: turn 0.3 same 0.12 head 0.6 tail 1   seconds between speakers, the same speaker going on, before the first line, after the last
 //   # a comment
 import fs from "node:fs"; import path from "node:path"; import { execFileSync, spawnSync } from "node:child_process"; import { fileURLToPath } from "node:url";
 import { readPlan, measure } from "./audio.mjs";
 
-/** Parse a dialogue script into { title, speakers, music, lines }. */
+/** One "speaker <id>: <provider> <voice> [speed] [pan p] [name "Shown"]" line -> { id, speaker }, or null. Shared with
+ *  the documentary script, which declares its voices the same way. */
+export function parseSpeaker(line) {
+  const m = line.match(/^speaker\s+([a-z][a-z0-9_-]*)\s*:\s*(\S+)\s+(\S+)(.*)$/i); if (!m) return null;
+  const rest = m[4], sp = { provider: m[2], voice: m[3] }, num = rest.match(/^\s*([\d.]+)/); if (num) sp.speed = Number(num[1]);
+  const pan = rest.match(/pan\s+(-?[\d.]+)/); if (pan) sp.pan = Number(pan[1]); const nm = rest.match(/name\s+"([^"]+)"/); sp.name = nm ? nm[1] : m[1][0].toUpperCase() + m[1].slice(1);
+  return { id: m[1].toLowerCase(), speaker: sp };
+}
+/** Parse a dialogue script into { title, speakers, music, gaps, lines }. */
 export function parseScript(text) {
-  const out = { title: "", speakers: {}, music: {}, lines: [] }; let body = false, pause = 0;
+  const out = { title: "", speakers: {}, music: {}, gaps: {}, lines: [] }; let body = false, pause = 0;
   for (const [n, raw] of text.split(/\r?\n/).entries()) {
     const line = raw.trim(); if (!line || line.startsWith("#")) continue;
     if (!body) {
       if (line === "---") { body = true; continue; }
       let m;
       if ((m = line.match(/^title:\s*(.+)$/i))) out.title = m[1];
-      else if ((m = line.match(/^speaker\s+([a-z][a-z0-9_-]*)\s*:\s*(\S+)\s+(\S+)(.*)$/i))) {
-        const rest = m[4], sp = { provider: m[2], voice: m[3] }, num = rest.match(/^\s*([\d.]+)/); if (num) sp.speed = Number(num[1]);
-        const pan = rest.match(/pan\s+(-?[\d.]+)/); if (pan) sp.pan = Number(pan[1]); const nm = rest.match(/name\s+"([^"]+)"/); sp.name = nm ? nm[1] : m[1][0].toUpperCase() + m[1].slice(1);
-        out.speakers[m[1].toLowerCase()] = sp;
-      } else if ((m = line.match(/^music\s+(intro|outro|bed)\s*:\s*(\S+)(.*)$/i))) { const g = m[3].match(/gain\s+(-?[\d.]+)/), f = m[3].match(/fade\s+([\d.]+)/); const pv = m[3].match(/\b(suno|library|synth|recording|other)\b/); out.music[m[1].toLowerCase()] = { file: m[2], gain: g ? Number(g[1]) : -10, fade: f ? Number(f[1]) : 1.5, provider: pv ? pv[1] : "other" }; }
+      else if ((m = parseSpeaker(line))) out.speakers[m.id] = m.speaker;
+      else if ((m = line.match(/^gaps:\s*(.+)$/i))) for (const [, k, v] of m[1].matchAll(/(turn|same|head|tail)\s+([\d.]+)/g)) out.gaps[k] = Number(v);
+      else if ((m = line.match(/^music\s+(intro|outro|bed)\s*:\s*(\S+)(.*)$/i))) { const g = m[3].match(/gain\s+(-?[\d.]+)/), f = m[3].match(/fade\s+([\d.]+)/); const pv = m[3].match(/\b(suno|library|synth|recording|other)\b/); out.music[m[1].toLowerCase()] = { file: m[2], gain: g ? Number(g[1]) : -10, fade: f ? Number(f[1]) : 1.5, provider: pv ? pv[1] : "other" }; }
       else throw new Error(`line ${n + 1}: before "---", expected title:, speaker or music, got "${line}"`);
       continue;
     }
@@ -62,7 +69,7 @@ export function scriptToPlan(s) {
   const cues = s.lines.map((l, i) => ({ id: `l${String(i + 1).padStart(3, "0")}`, layer: "voice", at: 0, speaker: l.speaker, text: l.text, file: `voice/${String(i + 1).padStart(3, "0")}-${l.speaker}.wav`,
     turn: { pause: l.pause, ...(l.over ? { over: true } : {}), ...(l.quick ? { quick: true } : {}), ...(l.slow ? { slow: true } : {}) } }));
   for (const [k, m] of Object.entries(s.music)) cues.push({ id: k, layer: "music", at: 0, file: m.file, gain: m.gain, fadeIn: k === "intro" ? 0 : m.fade, fadeOut: m.fade, duck: true, source: { provider: m.provider } });
-  return { format: "animspec-audio/1", title: s.title, duration: 1, rights: "", speakers: s.speakers, dialogue: { music: s.music }, cues };
+  return { format: "animspec-audio/1", title: s.title, duration: 1, rights: "", speakers: s.speakers, dialogue: { music: s.music, gaps: s.gaps }, cues };
 }
 
 const probe = (f) => Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f], { encoding: "utf8" }).trim());
@@ -76,14 +83,15 @@ export function speechSpan(f) {
 /** Time every line from its audio. Gaps between speakers ~0.3 s (a natural turn), 0.12 s for the same speaker going on,
  *  `quick` 0.1, `slow` 0.8, plus any (pause); `over` starts 0.4 s before the previous line's speech ends. A small,
  *  seeded variation keeps the rhythm from sounding metronomic. Voice levels are matched (gain) to `level` LUFS. */
-export function layout(plan, { level = -20, head = 0.6, tail = 1.0, seed = 7 } = {}) {
+export function layout(plan, { level = -20, seed = 7 } = {}) {
+  const G = { turn: 0.3, same: 0.12, head: 0.6, tail: 1.0, ...(plan.dialogue?.gaps ?? {}) }, head = G.head, tail = G.tail;
   const voice = plan.cues.filter((c) => c.layer === "voice"), music = plan.dialogue?.music ?? {}; let prevEnd = null, prevSp = null, k = seed; const jitter = () => { k = (k * 9301 + 49297) % 233280; return (k / 233280 - 0.5) * 0.12; };
   const introLen = music.intro ? Math.min(probe(path.join(plan.dir, music.intro.file)), 6) : 0, segments = [];
   for (const c of voice) {
     const f = path.join(plan.dir, c.file); if (!fs.existsSync(f)) throw new Error(`${c.id}: ${c.file} is missing; voice the lines first`);
     const sp = speechSpan(f), t = c.turn ?? {}; let start;
     if (prevEnd === null) start = head + introLen * 0.6 + (t.pause ?? 0);
-    else { const gap = t.over ? -0.4 : t.quick ? 0.1 : t.slow ? 0.8 : prevSp === c.speaker ? 0.12 : 0.3 + jitter(); start = Math.max(0, prevEnd + gap + (t.pause ?? 0)); }
+    else { const gap = t.over ? -0.4 : t.quick ? 0.1 : t.slow ? 0.8 : prevSp === c.speaker ? G.same : G.turn + jitter(); start = Math.max(0, prevEnd + gap + (t.pause ?? 0)); }
     c.at = +(start - sp.s).toFixed(3); if (c.at < 0) { c.trimStart = -c.at; c.at = 0; }
     const lv = (() => { try { return measure(f).lufs; } catch { return NaN; } })(); c.gain = Number.isFinite(lv) && lv > -70 ? +Math.max(-12, Math.min(12, level - lv)).toFixed(1) : 0;
     const s = plan.speakers?.[c.speaker]; if (s?.pan !== undefined) c.pan = s.pan;
@@ -95,6 +103,19 @@ export function layout(plan, { level = -20, head = 0.6, tail = 1.0, seed = 7 } =
   plan.duration = +(prevEnd + tail + (music.outro ? Math.min(outroLen, 4) : 0)).toFixed(3);
   for (const c of plan.cues.filter((q) => q.layer === "music")) { if (c.id === "outro") c.at = +(prevEnd + 0.3).toFixed(3); else c.at = 0; if (c.id === "bed") c.loop = true; }
   return { segments, duration: plan.duration };
+}
+/** Who holds the floor, as contiguous spans covering 0..duration: [{ t0, t1, speaker }]. The floor changes at each line's
+ *  start, except for short overlapping back-channels ("mm-hm", under `backchannel` seconds), which leave it where it is.
+ *  animspec has ONE viseme (and one amplitude) channel, so a scene with several talking characters shows the active
+ *  speaker's mouth layer in each span and the others' closed: cut the picture into clips at these spans. */
+export function speakerSpans(segments, duration, { backchannel = 1.2 } = {}) {
+  const spans = [];
+  for (const g of segments) {
+    if (spans.length && g.over && g.t1 - g.t0 < backchannel) continue;
+    if (spans.length && spans.at(-1).speaker === g.speaker) continue;
+    const t0 = spans.length ? g.t0 : 0; if (spans.length) spans.at(-1).t1 = t0; spans.push({ t0, t1: duration, speaker: g.speaker });
+  }
+  return spans.map((x) => ({ ...x, t0: +x.t0.toFixed(3), t1: +x.t1.toFixed(3) }));
 }
 const stamp = (t, vtt) => { const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = Math.floor(t % 60), ms = Math.round((t % 1) * 1000); return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}${vtt ? "." : ","}${String(ms).padStart(3, "0")}`; };
 /** Captions from dialogue.json segments: SRT with "Name: " prefixes, or WebVTT with <v Name> voice tags. Long lines split at ~84 chars. */
