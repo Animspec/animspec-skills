@@ -67,11 +67,12 @@ export function mixPlan(plan, out, { duck = { threshold: 0.03, ratio: 8, attack:
   const cues = (plan.cues ?? []).filter((c) => c.file), inputs = [], chains = [], bus = { voice: [], music: [], sfx: [] }, ducked = [];
   cues.forEach((c, i) => {
     const t0 = cueStart(plan, c), f = path.join(plan.dir, c.file), len = probe(f), dur = Math.min(c.trim ?? Infinity, c.loop ? plan.duration - t0 : len, plan.duration - t0);
-    inputs.push(...(c.loop ? ["-stream_loop", "-1"] : []), "-i", f);
+    inputs.push(...(c.loop ? ["-stream_loop", "-1", "-t", String(plan.duration)] : []), "-i", f);   // a looped input is capped at the picture length
     const ts = c.trimStart ?? 0, fx = [`aformat=sample_rates=48000:channel_layouts=stereo`, `atrim=${ts}:${(ts + dur).toFixed(4)}`, "asetpts=PTS-STARTPTS", `volume=${c.gain ?? 0}dB`];
     if (c.pan) { const p = Math.max(-1, Math.min(1, c.pan)); fx.push(`pan=stereo|c0=${(p > 0 ? 1 - p : 1).toFixed(3)}*c0|c1=${(p < 0 ? 1 + p : 1).toFixed(3)}*c1`); }   // -1 left .. 1 right
     if (c.fadeIn) fx.push(`afade=t=in:d=${c.fadeIn}`); if (c.fadeOut) fx.push(`afade=t=out:st=${Math.max(0, dur - c.fadeOut).toFixed(4)}:d=${c.fadeOut}`);
-    fx.push(`adelay=${Math.round(t0 * 1000)}:all=1`); chains.push(`[${i}:a]${fx.join(",")}[c${i}]`);
+    fx.push(`adelay=${Math.round(t0 * 1000)}:all=1`, `apad=whole_dur=${plan.duration}`, `atrim=0:${plan.duration}`);   // every chain exactly the picture's length: no early end-of-stream races
+    chains.push(`[${i}:a]${fx.join(",")}[c${i}]`);
     (c.layer === "music" && c.duck ? ducked : bus[c.layer]).push(`[c${i}]`);
   });
   const mixOf = (labels, name) => (labels.length ? (labels.length === 1 ? `${labels[0]}anull[${name}]` : `${labels.join("")}amix=inputs=${labels.length}:normalize=0:dropout_transition=0[${name}]`) : null);
@@ -85,8 +86,9 @@ export function mixPlan(plan, out, { duck = { threshold: 0.03, ratio: 8, attack:
   const m = mixOf(bus.music, "music"); if (m) { g.push(m); outs.push("[music]"); }
   const s = mixOf(bus.sfx, "sfx"); if (s) { g.push(s); outs.push("[sfx]"); }
   if (!outs.length) throw new Error("no cue has a file yet: nothing to mix");
-  g.push(`${outs.join("")}amix=inputs=${outs.length}:normalize=0:dropout_transition=0,apad,atrim=0:${plan.duration}[out]`);
-  execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", ...inputs, "-filter_complex", g.join(";"), "-map", "[out]", "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", out]);
+  // finite everywhere: each chain is padded to the picture's length above, and the output is capped (an unbounded apad left ffmpeg spinning)
+  g.push(`${outs.join("")}amix=inputs=${outs.length}:normalize=0:dropout_transition=0:duration=longest,atrim=0:${plan.duration}[out]`);
+  execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", ...inputs, "-filter_complex", g.join(";"), "-map", "[out]", "-t", String(plan.duration), "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", out], { timeout: Math.max(120000, plan.duration * 4000) });
   const manifest = { plan: plan.title ?? "", duration: plan.duration, out: path.basename(out), sha256: sha(out), cues: cues.map((c) => ({ id: c.id, layer: c.layer, at: +cueStart(plan, c).toFixed(3), file: c.file, sha256: sha(path.join(plan.dir, c.file)), provider: providerOf(plan, c) })) };
   fs.writeFileSync(out.replace(/\.wav$/, "") + ".mix.json", JSON.stringify(manifest, null, 1)); return manifest;
 }

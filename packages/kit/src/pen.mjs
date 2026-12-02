@@ -10,7 +10,7 @@ export function flatten(d, step = 24) {
   const num = () => +t[i++];
   while (i < t.length) { const c = t[i++].toUpperCase();
     if (c === "M") { p = [num(), num()]; start = p; cur = { pts: [p], closed: false }; out.push(cur); }
-    else if (c === "L") { p = [num(), num()]; cur.pts.push(p); }
+    else if (c === "L") { const e = [num(), num()], o = p, n = Math.max(4, Math.ceil(Math.hypot(e[0] - o[0], e[1] - o[1]) / 40)); for (let s = 1; s <= n; s++) cur.pts.push([o[0] + ((e[0] - o[0]) * s) / n, o[1] + ((e[1] - o[1]) * s) / n]); p = e; }   // subdivided, so a tapered straight stroke has a middle to be wide in
     else if (c === "Q") { const a = [num(), num()], b = [num(), num()], o = p; for (let s = 1; s <= step; s++) { const u = s / step, v = 1 - u; cur.pts.push([v * v * o[0] + 2 * v * u * a[0] + u * u * b[0], v * v * o[1] + 2 * v * u * a[1] + u * u * b[1]]); } p = b; }
     else if (c === "C") { const a = [num(), num()], b = [num(), num()], e = [num(), num()], o = p; for (let s = 1; s <= step; s++) { const u = s / step, v = 1 - u; cur.pts.push([v ** 3 * o[0] + 3 * v * v * u * a[0] + 3 * v * u * u * b[0] + u ** 3 * e[0], v ** 3 * o[1] + 3 * v * v * u * a[1] + 3 * v * u * u * b[1] + u ** 3 * e[1]]); } p = e; }
     else if (c === "Z") { cur.closed = true; p = start; } }

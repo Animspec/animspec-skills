@@ -1,6 +1,6 @@
 ---
 name: animspec-podcast
-description: "Turn a conversation into video: a podcast episode, interview, panel or any two-plus-voice discussion becomes an audiogram (the speakers on screen with whoever is talking lit and pulsing to their voice, spectrum bars, speaker-labelled captions, chapters) and vertical clips of its best moments. Works from a scripted dialogue voiced with animspec-audio (Kokoro, recordings, any TTS) or from a recorded episode plus a transcript with speaker names (VTT voice tags or 'Name:' lines). Use when someone wants a podcast video, audiogram, video podcast, clips or shorts from an episode, or captions and chapters for a conversation."
+description: "Turn a conversation into video: a podcast episode, interview, panel or any two-plus-voice discussion becomes an audiogram (the speakers on screen as portraits, badges or talking cartoon rigs, with whoever is talking lit, pulsing or moving their mouth, spectrum bars, speaker-labelled captions, chapters) and vertical clips of its best moments. Works from a scripted dialogue voiced with animspec-audio (Kokoro, recordings, any TTS) or from a recorded episode plus a transcript with speaker names (VTT voice tags or 'Name:' lines). Use when someone wants a podcast video, audiogram, video podcast, clips or shorts from an episode, or captions and chapters for a conversation."
 license: Apache-2.0
 compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux. Voicing a script needs animspec-audio and the caller's provider (e.g. Kokoro)."
 metadata:
@@ -53,9 +53,16 @@ Show the speakers, their portraits or badges, the title and show name, and the f
 
 ```bash
 node $S/scripts/podcast.mjs build dialogue.json episode.wav ep --title "Episode title" --show "Show name" \
-     --portrait dana=dana.png --portrait lee=lee.png          # optional; without one, a badge with initials
+     --portrait dana=dana.png --rig lee=packs/lee            # optional: a portrait, a rig, or (neither) a badge with initials
 node $S/scripts/render.mjs ep/project.json ep/episode.mp4 --draft   # look, then render without --draft
 ```
+
+**Speakers don't have to be pictures.** `--rig zib=packs/zib` makes a speaker a cartoon rig from animspec-character
+(any era: the 1950s presenter, 1990s Saturday-morning aliens, a rubber-hose kettle). While they talk, their talk move
+plays and their mouth layer snaps open with the voice; while they listen, they hold still with the mouth shut. Rigs
+stand on a floor line by their drawn feet, with a name plate that lights for the speaker. Build the rig at `--bpm 60`.
+Mix freely: one host as a rig, the guest as a photo or a badge. `--page bg.png` replaces the drawn backdrop with your
+own set (a studio, a spaceship, the era's page).
 
 The episode is cut into clips at every change of speaker (`speakerSpans`): the speaking portrait is full strength,
 slightly larger, and pulses with the voice (`drive: "level"`); the others dim. Spectrum bars run along the bottom and

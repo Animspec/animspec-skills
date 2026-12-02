@@ -1,4 +1,5 @@
 import test from "node:test";
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { RATE, bed, sfx, wav, SFX } from "../packages/kit/src/chip.mjs";
@@ -82,4 +83,17 @@ test("podcast: transcripts import with speakers, moments avoid back-channels, bu
   assert.equal(spec.sequence.at(-1).to, 300); assert.match(fs.readFileSync(path.join(dir, "out", "captions.vtt"), "utf8"), /<v Bo>Five six/);
   const clip = await buildPodcast({ title: "T", speakers: { a: { name: "Ann" }, b: { name: "Bo" } }, segments: segs }, wavf, path.join(dir, "clip"), { format: "9:16", from: 3, to: 9 });
   assert.equal(clip.format, "9:16"); assert.ok(Math.abs(clip.seconds - 6) < 0.1);
+});
+
+test("podcast: a speaker can be a talking cartoon rig; only the speaker's mouth layer is live", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "podrig-")), pk = path.join(dir, "fen");
+  execFileSync("node", [path.resolve("packages/kit/src/character.mjs"), "draw", path.resolve("skills/animspec-character/examples/fenwick.mjs"), pk, "--size", "160", "--bpm", "60"], { stdio: "ignore" });
+  const wavf = path.join(dir, "ep.wav"), b = new Float32Array(RATE * 6); for (let i = 0; i < b.length; i++) b[i] = 0.2 * Math.sin(i / 20); fs.writeFileSync(wavf, wav(b));
+  const segs = [{ speaker: "a", t0: 0.3, t1: 2.5, text: "One two three four." }, { speaker: "b", t0: 2.8, t1: 5, text: "Five six seven eight." }];
+  await buildPodcast({ speakers: { a: { name: "Fen" }, b: { name: "Bo" } }, segments: segs }, wavf, path.join(dir, "out"), { rigs: { a: pk } });
+  const proj = JSON.parse(fs.readFileSync(path.join(dir, "out", "project.json"), "utf8")), spec = JSON.parse(fs.readFileSync(path.join(dir, "out", proj.segments[0].spec), "utf8"));
+  assert.ok(validateAnimSpec(spec).valid);
+  const mouth = (clip) => clip.layers.filter((l) => l.bind?.opacity?.from === "amplitude").length, aClip = spec.sequence.find((c) => c.from <= 30 && c.to > 30), bClip = spec.sequence.find((c) => c.from <= 120 && c.to > 120);
+  assert.equal(mouth(aClip), 1); assert.equal(mouth(bClip), 0);
+  assert.ok(aClip.layers.some((l) => l.asset === "fenwi-talk" && l.fps > 0)); assert.ok(bClip.layers.some((l) => l.asset === "fenwi-talk" && l.fps === 0));
 });

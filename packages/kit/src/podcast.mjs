@@ -6,7 +6,9 @@
 //                       voice tags, or "Name: text" cues) -> dialogue.json, so any podcast works, not only voiced scripts
 //   podcast.mjs moments <dialogue.json> [--min 20] [--max 45]                    candidate short clips: whole exchanges, ranked
 //   podcast.mjs build   <dialogue.json> <episode.wav> <out-dir> [--title "Episode"] [--show "Show"] [--format 16:9|9:16]
-//                       [--from s --to s] [--portrait id=image.png ...] [--names] [--fps 30]
+//                       [--from s --to s] [--portrait id=image.png ...] [--rig id=pack-dir[:move] ...] [--page bg.png] [--names] [--fps 30]
+//       --rig: the speaker is a character rig (animspec-character): their talk move plays and their mouth layer opens with the
+//       voice while they speak; they hold still, mouth closed, while they listen. --page: your own backdrop instead of the drawn one.
 //       writes art/ (backdrop, speaker badges), timing.json, track.asft, specs/, project.json, captions.srt/.vtt and
 //       chapters.txt; then render with:  node render.mjs <out-dir>/project.json episode.mp4 [--draft]
 import fs from "node:fs"; import path from "node:path"; import crypto from "node:crypto"; import { execFileSync } from "node:child_process"; import { fileURLToPath } from "node:url";
@@ -15,6 +17,8 @@ import { encodeSignalTrack } from "animspec";
 import { checkTiming, decodePcm, sha256, writeJson } from "./lib.mjs";
 import { buildFrames } from "./track.mjs";
 import { speakerSpans, captionChunks, captions } from "./dialogue.mjs";
+import { readPack, useParts, partLayer } from "./pack.mjs";
+import { feetFraction } from "./sprite-lib.mjs";
 
 export const COLOURS = ["#e0407c", "#8cc040", "#40a8e0", "#f0b040", "#a070e0", "#40c0a0"];
 const probe = (f) => Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f], { encoding: "utf8" }).trim());
@@ -55,6 +59,10 @@ export function moments(d, { min = 20, max = 45, top = 5 } = {}) {
   return picked;
 }
 
+function plate(file, { name, colour }) {
+  const c = createCanvas(420, 96), g = c.getContext("2d"); g.fillStyle = "#14121e"; g.beginPath(); g.roundRect(4, 4, 412, 88, 30); g.fill(); g.lineWidth = 8; g.strokeStyle = colour; g.stroke();
+  g.fillStyle = "#f2ecd6"; g.font = "bold 52px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(name, 210, 52); fs.writeFileSync(file, c.toBuffer("image/png")); return { width: 420, height: 96 };
+}
 async function badge(file, { name, colour, portrait, size = 520 }) {
   const c = createCanvas(size, size + 90), g = c.getContext("2d"), r = size / 2 - 16;
   g.fillStyle = colour; g.beginPath(); g.arc(size / 2, size / 2, r, 0, Math.PI * 2); g.fill();
@@ -74,7 +82,7 @@ function backdrop(file, W, H, { title, show }) {
   fs.writeFileSync(file, c.toBuffer("image/png"));
 }
 
-export async function build(d, audio, out, { title = d.title || "", show = "", format = "16:9", from, to, portraits = {}, names = false, fps = 30 } = {}) {
+export async function build(d, audio, out, { title = d.title || "", show = "", format = "16:9", from, to, portraits = {}, rigs: rigDirs = {}, page, names = false, fps = 30 } = {}) {
   fs.mkdirSync(path.join(out, "art"), { recursive: true }); fs.mkdirSync(path.join(out, "specs"), { recursive: true });
   // a clip: cut the audio, shift the lines
   let song = path.resolve(audio), segs = d.segments.map((g) => ({ ...g, name: g.name ?? d.speakers?.[g.speaker]?.name ?? g.speaker })), off = 0, dur = probe(song);
@@ -92,19 +100,35 @@ export async function build(d, audio, out, { title = d.title || "", show = "", f
   writeJson(path.join(out, "timing.json"), timing);
   const { data, sidecar } = encodeSignalTrack({ fps, frames: buildFrames(decodePcm(song), timing, fps) }); fs.writeFileSync(path.join(out, "track.asft"), data); if (sidecar) fs.writeFileSync(path.join(out, "track.asft.ndjson"), sidecar);
   // art
-  backdrop(path.join(out, "art", "bg.png"), W, H, { title, show }); const assets = {}, add = (id, f, w, h) => (assets[id] = { sha256: crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex"), width: w, height: h });
-  add("bg", path.join(out, "art", "bg.png"), W, H);
-  for (const [i, id] of ids.entries()) { const f = path.join(out, "art", `${id.slice(0, 12)}.png`), sz = await badge(f, { name: d.speakers[id].name ?? id, colour: COLOURS[i % COLOURS.length], portrait: portraits[id] }); add(id.slice(0, 12), f, sz.width, sz.height); }
+  const assets = {}, add = (id, f, w, h) => (assets[id] = { sha256: crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex"), width: w, height: h }), bgf = path.join(out, "art", "bg.png");
+  if (page) { const img = await loadImage(page); fs.copyFileSync(page, bgf); add("bg", bgf, img.width, img.height); } else { backdrop(bgf, W, H, { title, show }); add("bg", bgf, W, H); }
+  const rig = {};
+  for (const [i, id] of ids.entries()) {
+    const name = d.speakers[id].name ?? id, colour = COLOURS[i % COLOURS.length];
+    if (rigDirs[id]) {
+      const [dir, move = "talk"] = rigDirs[id].split(":"), pk = readPack(dir), base = Object.keys(pk.parts).find((k) => k.endsWith(`-${move}`)), talk = Object.keys(pk.parts).find((k) => k.endsWith(`-${move}-s`));
+      if (!base) throw new Error(`${dir}: no "${move}" move; build the rig with character.mjs draw ... --bpm 60`);
+      Object.assign(assets, useParts(pk, [base, talk].filter(Boolean), path.join(out, "art"))); const f = path.join(out, "art", `${id.slice(0, 10)}-name.png`), sz = plate(f, { name, colour }); add(`${id.slice(0, 10)}-name`, f, sz.width, sz.height);
+      rig[id] = { pk, base, talk, feet: await feetFraction({ ...pk, dir: pk.dir ?? dir }, base) };   // where the drawn feet are in the cell
+    } else { const f = path.join(out, "art", `${id.slice(0, 12)}.png`), sz = await badge(f, { name, colour, portrait: portraits[id] }); add(id.slice(0, 12), f, sz.width, sz.height); }
+  }
   // where each speaker sits: a row across the middle (16:9) or the upper half (9:16)
   const n = ids.length, pos = Object.fromEntries(ids.map((id, i) => [id, { x: +((i + 1) / (n + 1)).toFixed(4), y: vertical ? 0.3 : 0.45 }])), hgt = vertical ? Math.min(0.3, 0.75 / n) : Math.min(0.5, 1.4 / n);
   const F = (t) => Math.round(t * fps), total = F(dur), spans = speakerSpans(segs, dur);
   const clips = []; for (const s of spans) { const a = F(s.t0), b = Math.min(total, F(s.t1)); if (b <= a) continue; if (clips.length && b - a < 6) { clips.at(-1).to = b; continue; } clips.push({ from: a, to: b, speaker: s.speaker }); }
   if (!clips.length || clips[0].from > 0) clips.unshift({ from: 0, to: clips[0]?.from ?? total, speaker: null }); if (clips.at(-1).to < total) clips.at(-1).to = total;
+  const anyRig = Object.keys(rig).length, dims = { width: W, height: H }, feet = vertical ? 0.52 : 0.76, rigH = vertical ? Math.min(0.3, 0.8 / n) : Math.min(0.56, 1.3 / n);
+  const speaker = (id, active) => {
+    if (!rig[id]) return [{ type: "image", asset: id.slice(0, 12), fit: "contain", x: pos[id].x, y: pos[id].y, scale: +(hgt * (id === active ? 1.08 : 0.94)).toFixed(4), opacity: id === active || !active ? 1 : 0.38, drive: id === active ? "level" : "none", smoothing: "smooth" }];
+    const r = rig[id], at = { x: pos[id].x, y: +(feet - (r.feet - r.pk.parts[r.base].anchor[1]) * rigH).toFixed(4), height: rigH, dims }, on = id === active;   // feet on the floor line   // one amplitude channel: only the speaker's mouth layer is in the clip
+    return [partLayer(r.pk, r.base, { ...at, play: on, frame: 0 }), ...(on && r.talk ? [{ ...partLayer(r.pk, r.talk, { ...at, play: true }), opacity: 0, bind: { opacity: { from: "amplitude", in: [0.12, 0.15], out: [0, 1] } } }] : []),   // a narrow band: the mouth snaps open and shut instead of ghosting
+      { type: "image", asset: `${id.slice(0, 10)}-name`, fit: "contain", x: pos[id].x, y: +(feet + (vertical ? 0.025 : 0.035)).toFixed(4), scale: vertical ? 0.07 : 0.15, opacity: on || !active ? 1 : 0.45, drive: "none", smoothing: "smooth" }];
+  };
   const layersFor = (active) => [
     { type: "image", asset: "bg", fit: "cover", drive: "none", smoothing: "smooth" },
-    ...ids.map((id) => ({ type: "image", asset: id.slice(0, 12), fit: "contain", x: pos[id].x, y: pos[id].y, scale: +(hgt * (id === active ? 1.08 : 0.94)).toFixed(4), opacity: id === active || !active ? 1 : 0.38, drive: id === active ? "level" : "none", smoothing: "smooth" })),
-    { type: "bars", heightFrac: vertical ? 0.1 : 0.14, tone2: "alternate" },
-    { type: "caption", case: "asis", box: "none", position: "bottom", maxLines: vertical ? 3 : 2, margin: vertical ? 5 : 3.2 },
+    ...ids.flatMap((id) => speaker(id, active)),
+    { type: "bars", heightFrac: anyRig ? 0.07 : vertical ? 0.1 : 0.14, tone2: "alternate" },
+    { type: "caption", case: "asis", box: anyRig ? "solid" : "none", position: "bottom", maxLines: vertical ? 3 : 2, margin: anyRig ? (vertical ? 6 : 1.2) : vertical ? 5 : 3.2 },
   ];
   const segments = []; for (let i = 0; i < clips.length; i += 60) { const part = clips.slice(i, i + 60), spec = { background: "black", accent: "#f0c040", assets, sequence: part.map((c) => ({ from: c.from, to: c.to, layers: layersFor(c.speaker) })) }, f = `specs/part-${String(segments.length + 1).padStart(2, "0")}.json`; writeJson(path.join(out, f), spec); segments.push({ spec: f, from: part[0].from, to: part.at(-1).to }); }
   writeJson(path.join(out, "project.json"), { song: path.relative(out, song), timing: "timing.json", track: "track.asft", assets: "art", direction: "direction.md", width: W, height: H, seed: 7, creative: true, segments });
@@ -120,7 +144,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (cmd === "import" && pos.length === 2) { const a = flag("audio"); if (!a) die("--audio <episode.wav> is required (the duration and the clip cuts come from it)", 2); const d = importTranscript(fs.readFileSync(pos[0], "utf8"), probe(a)); writeJson(pos[1], d); console.log(`${pos[1]}: ${d.segments.length} lines, speakers ${Object.values(d.speakers).map((s) => s.name).join(", ")}`); }
     else if (cmd === "moments" && pos.length === 1) { const d = JSON.parse(fs.readFileSync(pos[0], "utf8")); for (const m of moments(d, { min: Number(flag("min", 20)), max: Number(flag("max", 45)) })) console.log(`--from ${m.from} --to ${m.to}   ${m.seconds}s  score ${m.score}  ${m.lines} lines  "${m.first}..."`); }
     else if (cmd === "build" && pos.length === 3) { const d = JSON.parse(fs.readFileSync(pos[0], "utf8")), portraits = Object.fromEntries(all("portrait").map((p) => { const [k, ...v] = p.split("="); return [k, path.resolve(v.join("="))]; }));
-      const r = await build(d, pos[1], pos[2], { title: flag("title"), show: flag("show", ""), format: flag("format", "16:9"), from: flag("from") !== undefined ? Number(flag("from")) : undefined, to: flag("to") !== undefined ? Number(flag("to")) : undefined, portraits, names: flag("names", false), fps: Number(flag("fps", 30)) });
+      const rigs = Object.fromEntries(all("rig").map((p) => { const [k, ...v] = p.split("="); return [k, path.resolve(v.join("="))]; }));
+      const r = await build(d, pos[1], pos[2], { title: flag("title"), show: flag("show", ""), format: flag("format", "16:9"), from: flag("from") !== undefined ? Number(flag("from")) : undefined, to: flag("to") !== undefined ? Number(flag("to")) : undefined, portraits, rigs, page: flag("page") ? path.resolve(flag("page")) : undefined, names: flag("names", false), fps: Number(flag("fps", 30)) });
       console.log(JSON.stringify(r)); console.log(`next: write ${pos[2]}/direction.md (the user's answer), then render.mjs ${pos[2]}/project.json out.mp4 (--draft to preview)`); }
     else die("usage:\n  podcast.mjs import <transcript.vtt|srt> <dialogue.json> --audio <episode.wav>\n  podcast.mjs moments <dialogue.json> [--min 20] [--max 45]\n  podcast.mjs build <dialogue.json> <episode.wav> <out-dir> [--title T] [--show S] [--format 16:9|9:16] [--from s --to s] [--portrait id=img.png ...] [--names]", 2);
   } catch (e) { die(e.message); }
