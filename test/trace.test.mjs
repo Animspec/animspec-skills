@@ -49,7 +49,7 @@ test("autorig: bones come from the shape itself; more levels mean more joints; p
 import { newStory, promptFor, fixesFrom } from "../packages/kit/src/story.mjs";
 test("story: one character bible across scene prompts; refusals refine the prompt; existing characters are refused", () => {
   const s = newStory({ idea: "A fox knight guards a lighthouse", character: "a small red fox knight with a long green scarf", scenes: ["standing guard", "waving at a ship"], style: "flat" });
-  assert.deepEqual(s.scenes.map((x) => x.status), ["needs picture", "needs picture"]);
+  assert.deepEqual(s.scenes.map((x) => [x.method, x.status]), [["character", "to build"], ["character", "to build"]]);   // simple actions route to our own skills first
   const p1 = promptFor(s, 1), p2 = promptFor(s, 2);
   for (const p of [p1, p2]) { assert.match(p, /long green scarf/); assert.match(p, /bold, clean, dark outlines/); assert.match(p, /not in the style of any named artist/); }
   assert.doesNotMatch(p1, /exactly the same as in the earlier pictures/); assert.match(p2, /exactly the same as in the earlier pictures/);
