@@ -11,7 +11,7 @@ export function flatten(d, step = 24) {
   const num = () => +t[i++];
   while (i < t.length) { const c = t[i++].toUpperCase();
     if (c === "M") { p = [num(), num()]; start = p; cur = { pts: [p], closed: false }; out.push(cur); }
-    else if (c === "L") { p = [num(), num()]; cur.pts.push(p); }
+    else if (c === "L") { const e = [num(), num()], o = p, n = Math.max(4, Math.ceil(Math.hypot(e[0] - o[0], e[1] - o[1]) / 40)); for (let s = 1; s <= n; s++) cur.pts.push([o[0] + ((e[0] - o[0]) * s) / n, o[1] + ((e[1] - o[1]) * s) / n]); p = e; }   // subdivided, so a tapered straight stroke has a middle to be wide in
     else if (c === "Q") { const a = [num(), num()], b = [num(), num()], o = p; for (let s = 1; s <= step; s++) { const u = s / step, v = 1 - u; cur.pts.push([v * v * o[0] + 2 * v * u * a[0] + u * u * b[0], v * v * o[1] + 2 * v * u * a[1] + u * u * b[1]]); } p = b; }
     else if (c === "C") { const a = [num(), num()], b = [num(), num()], e = [num(), num()], o = p; for (let s = 1; s <= step; s++) { const u = s / step, v = 1 - u; cur.pts.push([v ** 3 * o[0] + 3 * v * v * u * a[0] + 3 * v * u * u * b[0] + u ** 3 * e[0], v ** 3 * o[1] + 3 * v * v * u * a[1] + 3 * v * u * u * b[1] + u ** 3 * e[1]]); } p = e; }
     else if (c === "Z") { cur.closed = true; p = start; } }
@@ -34,7 +34,7 @@ export class Pen {
   /** Where a point inside the current group lands on the page. */
   point(x, y) { return apply(this.m, [x, y]); }
   /** Fill a path (cel colour). clip: a path string, or a list of them (intersected), to clip to. */
-  fill(d, color, clip, { detail = false, shade = false, light = false } = {}) { this.ops.push({ kind: "fill", d, color, clip, detail, shade, light, m: this.m }); return this; }
+  fill(d, color, clip, { detail = false, shade = false, light = false, ink = false } = {}) { this.ops.push({ kind: "fill", d, color, clip, detail, shade, light, ink, m: this.m }); return this; }
   /** A brush stroke. w: max width; taper: [start, end] fractions; outline: swell on the shadow side, break on the lit side. */
   stroke(d, w = 3, { taper = [0.2, 0.25], outline = false, swell, color, wobble = 0.6 } = {}) { this.ops.push({ kind: "stroke", d, w, taper, outline, swell, color, wobble, m: this.m }); return this; }
   /** A soft pencil construction line, drawn under everything. */
@@ -53,8 +53,10 @@ export class Pen {
     const clear = this.recipe.paper === null, c = createCanvas(this.c.width, this.c.height), g = c.getContext("2d"); if (!clear) { g.fillStyle = paper; g.fillRect(0, 0, c.width, c.height); }
     const r = rnd(this.seed); if (this.recipe.grain && !clear) for (let i = 0; i < c.width * c.height / 90; i++) { g.fillStyle = `rgba(110,90,60,${r() * 0.07})`; g.fillRect(r() * c.width, r() * c.height, 1 + r() * 2, 1); }
     g.save(); g.strokeStyle = `rgba(80,120,210,${pencilAlpha})`; g.lineWidth = 1.3; for (const o of this.ops.filter((o) => o.kind === "pencil")) for (const s of flattenM(o.d, o.m)) { g.beginPath(); g.moveTo(...s.pts[0]); for (const q of s.pts) g.lineTo(q[0] + (r() - 0.5) * 1.5, q[1] + (r() - 0.5) * 1.5); if (s.closed) g.closePath(); g.stroke(); } g.restore();
-    const drawn = this.ops.filter((o) => o.kind !== "pencil"), shown = strokes * drawn.filter((o) => o.kind === "stroke").length; let k = 0;
+    const drawn = this.ops.filter((o) => o.kind !== "pencil"), shown = strokes * drawn.filter((o) => o.kind === "stroke" || o.ink).length; let k = 0;
     drawn.forEach((o, idx) => {
+      // an ink fill (a solid black shape in line art, a traced ink line) is revealed with the strokes, in order, and shows in both phases
+      if (o.kind === "fill" && o.ink) { const part = shown - k; k++; if (part <= 0) return; g.save(); for (const cl of [o.clip ?? []].flat()) { g.beginPath(); for (const s3 of flattenM(cl, o.m)) { g.moveTo(...s3.pts[0]); for (const q of s3.pts.slice(1)) g.lineTo(...q); g.closePath(); } g.clip(); } g.fillStyle = o.color; g.beginPath(); for (const s2 of flattenM(o.d, o.m)) { g.moveTo(...s2.pts[0]); for (const q of s2.pts.slice(1)) g.lineTo(...q); g.closePath(); } g.fill("evenodd"); g.restore(); return; }
       if (o.kind === "fill") { if (!fills && o.detail) return; g.save(); for (const cl of [o.clip ?? []].flat()) { g.beginPath(); for (const s of flattenM(cl, o.m)) { g.moveTo(...s.pts[0]); for (const q of s.pts.slice(1)) g.lineTo(...q); g.closePath(); } g.clip(); }
         if (fills && (o.shade || o.light) && this.recipe.shading === "airbrush") g.filter = `blur(${this.recipe.soft}px)`; if (o.light && this.recipe.shading === "cel") { g.restore(); return; }
         g.fillStyle = fills ? o.color : paper; if (!fills && clear) g.globalCompositeOperation = "destination-out"; g.beginPath(); for (const s of flattenM(o.d, o.m)) { g.moveTo(...s.pts[0]); for (const q of s.pts.slice(1)) g.lineTo(...q); g.closePath(); } g.fill("evenodd"); g.restore(); return; }

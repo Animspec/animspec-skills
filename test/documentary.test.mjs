@@ -77,3 +77,21 @@ test("the sources card wraps long citations into lines that fit, and pages under
   const clips = sourcesCard(script, { from: 0, to: 300 }); assert.ok(clips.length > 1, "paged"); assert.equal(clips.at(-1).to, 300);
   for (const c of clips) { assert.ok(c.layers.length <= 12); for (const l of c.layers) assert.ok(!l.text.includes("\n") && l.text.length <= 100, l.text); }
 });
+
+import { parseScript as docScript, toDialogue, timingFromDialogue } from "../packages/kit/src/script.mjs";
+import { speakerSpans } from "../packages/kit/src/dialogue.mjs";
+test("documentary scripts take two voices: speakers per paragraph, sources unchanged, a dialogue script and timing back", () => {
+  const s = docScript(`title: T\nspeaker host: kokoro am_michael pan -0.2 name "Ada"\nspeaker guest: kokoro af_heart name "Ben"\n\n# One\n\nHOST: A claim from 1858.[^a]\n\nBen: It took 16 hours.[^a]\nNo source here in 1866.\n\n# Two\n\nPlain words.\n\n[^a]: "Source", Site, 2026. https://example.org\n`);
+  const xs = s.chapters.flatMap((c) => c.sentences);
+  assert.deepEqual(xs.map((x) => x.speaker), ["host", "guest", "guest", "host"]);
+  assert.match(s.problems.join(), /needs a source: "No source here in 1866\."/);
+  const d = toDialogue({ ...s, problems: [] }, { chapterGap: 2 });
+  assert.match(d, /speaker host: kokoro am_michael pan -0.2 name "Ada"/); assert.match(d, /GUEST: It took 16 hours\.\n/); assert.match(d, /\(pause 2\)\nHOST: Plain words\./); assert.doesNotMatch(d, /\[\^a\]/);
+  const segs = xs.map((x, i) => ({ t0: 1 + i * 2, t1: 2.5 + i * 2, speaker: x.speaker }));
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "doc2-")), "v.wav"); fs.writeFileSync(f, "x");
+  const t = timingFromDialogue(s, { duration: 10, segments: segs }, f);
+  assert.equal(t.words[1].speaker, "guest"); assert.deepEqual(t.words[0].refs, ["a"]); assert.equal(t.sections.length, 2); assert.equal(t.sections.at(-1).end, 10);
+  assert.throws(() => timingFromDialogue(s, { duration: 10, segments: segs.slice(1) }, f), /voice the script again/);
+  assert.deepEqual(speakerSpans([{ t0: 1, t1: 3, speaker: "a" }, { t0: 2.6, t1: 3.1, speaker: "b", over: true }, { t0: 3.4, t1: 5, speaker: "b" }, { t0: 5.3, t1: 6, speaker: "b" }], 7),
+    [{ t0: 0, t1: 3.4, speaker: "a" }, { t0: 3.4, t1: 7, speaker: "b" }]);
+});

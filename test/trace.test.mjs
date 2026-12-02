@@ -1,0 +1,90 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs"; import os from "node:os"; import path from "node:path"; import { pathToFileURL } from "node:url";
+import { createCanvas } from "@napi-rs/canvas";
+import { traceImage, moduleSource } from "../packages/kit/src/trace.mjs";
+import { Pen } from "../packages/kit/src/pen.mjs";
+
+test("trace: a picture becomes a pen drawing with regions, holes and inked contrast edges", async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "trace-")), src = path.join(d, "in.png"), c = createCanvas(400, 240), g = c.getContext("2d");
+  g.fillStyle = "#2a3a8a"; g.fillRect(0, 0, 400, 240); g.fillStyle = "#e8d070"; g.beginPath(); g.arc(200, 120, 80, 0, Math.PI * 2); g.fill();
+  g.fillStyle = "#2a3a8a"; g.beginPath(); g.arc(200, 120, 30, 0, Math.PI * 2); g.fill(); fs.writeFileSync(src, c.toBuffer("image/png"));   // a ring: a hole inside
+  const data = await traceImage(src, { colours: 2, detail: 2, width: 800 });
+  assert.equal(data.width, 800); assert.equal(data.height, 480); assert.ok(data.regions.length >= 3, `${data.regions.length} regions`);
+  const ring = data.regions.find((r) => /^#e/.test(r.fill) || /^#d/.test(r.fill)); assert.ok(ring, JSON.stringify(data.colours)); assert.ok((ring.d.match(/M /g) ?? []).length >= 2, "the ring keeps its hole");
+  assert.ok(data.regions.some((r) => r.ink), "a high-contrast edge is inked");
+  const f = path.join(d, "t.mjs"); fs.writeFileSync(f, moduleSource(data, { name: "Ring" })); const m = await import(pathToFileURL(f).href);
+  const p = new Pen(m.meta.width, m.meta.height); m.draw(p); const out = p.render({ progress: 1 }).getContext("2d").getImageData(400, 240, 1, 1).data;
+  assert.ok(out[2] > out[0], "the hole shows the blue behind, not the ring's yellow");
+});
+
+test("trace --lineart: ink splits from paper at Otsu's cut, keeps thin lines, and the pen draws centre-line strokes gradually", async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "trace-la-")), src = path.join(d, "ink.png"), c = createCanvas(600, 400), g = c.getContext("2d");
+  g.fillStyle = "#fbfbf8"; g.fillRect(0, 0, 600, 400); g.strokeStyle = "#181818"; g.lineWidth = 3; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(40, 40 + i * 60); g.bezierCurveTo(200, 10 + i * 60, 400, 90 + i * 60, 560, 40 + i * 60); g.stroke(); }
+  g.beginPath(); g.moveTo(300, 20); g.lineTo(300, 380); g.stroke(); fs.writeFileSync(src, c.toBuffer("image/png"));   // one connected figure of thin lines
+  const data = await traceImage(src, { detail: 3, width: 600, lineart: true });
+  assert.equal(data.colours.length, 2); assert.ok(data.regions.some((r) => r.inkFill), "the lines become ink");
+  const f = path.join(d, "la.mjs"); fs.writeFileSync(f, moduleSource(data, { name: "Lines" })); const m = await import(pathToFileURL(f).href), p = new Pen(m.meta.width, m.meta.height); m.draw(p);
+  assert.ok(m.data.strokes.length >= 5, `centre-line strokes: ${m.data.strokes.length}`); assert.ok(p.ops.filter((o) => o.kind === "stroke").length >= 5, "the pen draws the lines as strokes"); assert.equal(m.meta.inkEnd, 0.85);
+  const dark = (q) => { const im = p.render({ progress: q, paper: "#fbfbf8", inkEnd: 0.85 }).getContext("2d").getImageData(0, 0, m.meta.width, m.meta.height).data; let n = 0; for (let i = 0; i < im.length; i += 4) if (im[i] < 100) n++; return n; };
+  const a = dark(0.15), b = dark(0.45), z = dark(1); assert.ok(a > 0 && a < b && b < z, `${a} < ${b} < ${z}`);
+});
+
+import { rigImage, pose, motion, deformPath, weights, analyze } from "../packages/kit/src/autorig.mjs";
+test("autorig: bones come from the shape itself; more levels mean more joints; points bend with their own limb", async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "rig-")), src = path.join(d, "x.png"), c = createCanvas(600, 600), g = c.getContext("2d");
+  g.fillStyle = "#f7f3e8"; g.fillRect(0, 0, 600, 600); g.strokeStyle = "#c8783c"; g.lineCap = "round"; g.lineWidth = 70;   // a plus sign: four limbs from a centre
+  g.beginPath(); g.moveTo(300, 60); g.lineTo(300, 540); g.moveTo(60, 300); g.lineTo(540, 300); g.stroke(); fs.writeFileSync(src, c.toBuffer("image/png"));
+  const data = await traceImage(src, { colours: 2, detail: 2, width: 600 }), f = path.join(d, "x.mjs"); fs.writeFileSync(f, moduleSource(data)); const mod = await import(pathToFileURL(f).href);
+  const r1 = await rigImage(src, mod, { level: 1, work: 200 }), r3 = await rigImage(src, mod, { level: 3, work: 200 });
+  const limbs = (r) => new Set(r.bones.filter((b) => Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]) > 40).map((b) => b.chain)).size;
+  assert.ok(limbs(r1) >= 4, `${limbs(r1)} limbs`); assert.ok(r3.bones.length > r1.bones.length, `${r3.bones.length} > ${r1.bones.length}`);
+  assert.ok(Math.hypot(r1.root[0] - 300, r1.root[1] - 300) < 30, `root at the centre: ${r1.root}`); assert.ok(r1.map?.rle);
+  const tip = [300, 80], w = weights(r1, tip); assert.ok(w.every(([b]) => b >= 0), "a tip belongs to a limb, not the root");
+  const P = pose(r1, motion(r1, 0.5, { beats: 2 }).angles), moved = deformPath("M 300 80 L 300 300", r1, P).split(" ").map(Number);
+  const an = await analyze(src); assert.equal(an.mode.use, "trace", JSON.stringify(an.mode)); assert.ok(an.fidelity.retention >= 0.6); assert.ok(an.figure && an.figure.limbs.length >= 4);
+  assert.ok(Math.hypot(moved[1] - 300, moved[2] - 80) > 5, "the tip moves"); assert.ok(Math.hypot(moved[4] - 300, moved[5] - 300) < 8, "the centre stays (near the root)");
+});
+
+import { newStory, promptFor, fixesFrom } from "../packages/kit/src/story.mjs";
+test("story: one character bible across scene prompts; refusals refine the prompt; existing characters are refused", () => {
+  const s = newStory({ idea: "A fox knight guards a lighthouse", character: "a small red fox knight with a long green scarf", scenes: ["standing guard", "waving at a ship"], style: "flat" });
+  assert.deepEqual(s.scenes.map((x) => [x.method, x.status]), [["character", "to build"], ["character", "to build"]]);   // simple actions route to our own skills first
+  const p1 = promptFor(s, 1), p2 = promptFor(s, 2);
+  for (const p of [p1, p2]) { assert.match(p, /long green scarf/); assert.match(p, /bold, clean, dark outlines/); assert.match(p, /not in the style of any named artist/); }
+  assert.doesNotMatch(p1, /exactly the same as in the earlier pictures/); assert.match(p2, /exactly the same as in the earlier pictures/);
+  s.scenes[0].tries.push({ fixes: fixesFrom({ fidelity: { retention: 0.3 }, figure: null, flashRisk: true }) });
+  assert.match(promptFor(s, 1), /from the last attempt: use only flat colours.*plain, empty, light background.*no glow/);
+  assert.throws(() => newStory({ idea: "Pikachu at the beach", character: "x", scenes: ["y"] }), /existing character/);
+  assert.throws(() => newStory({ idea: "x", character: "y", scenes: [] }), /at least one/);
+});
+
+import { route } from "../packages/kit/src/story.mjs";
+test("story routes each scene to the skill that can make it; without an image generator nothing needs a picture", () => {
+  assert.equal(route("an 8-bit title card").method, "pixel");
+  assert.equal(route("a map of the ship's route").method, "diagram");
+  assert.equal(route("a crowd cheers").method, "stickman");
+  assert.equal(route("the fox waves hello").method, "character");
+  assert.equal(route("a detailed stone lighthouse on a cliff").method, "trace");
+  const np = route("a detailed stone lighthouse on a cliff", { pictures: false }); assert.equal(np.method, "character"); assert.ok(!np.alternatives.includes("trace"));
+  const s = newStory({ idea: "x", character: "a fox", scenes: ["the fox waves", "a detailed castle"], pictures: false }); assert.deepEqual(s.scenes.map((x) => [x.method, x.status]), [["character", "to build"], ["character", "to build"]]);
+});
+
+import { addFeedback } from "../packages/kit/src/story.mjs";
+test("story feedback is sized: small and medium reopen the scene, large is recorded as a capability gap", () => {
+  const s = newStory({ idea: "x", character: "a fox", scenes: ["the fox waves", "the fox bows"] }); s.scenes.forEach((x) => (x.status = "done"));
+  assert.equal(addFeedback(s, 1, "slower wave", "small").status, "open"); assert.equal(s.scenes[0].status, "revising"); assert.equal(s.scenes[1].status, "done");
+  assert.equal(addFeedback(s, "all", "the fox should walk across", "large").status, "gap"); assert.equal(s.scenes[1].status, "done");
+  addFeedback(s, "all", "a warmer palette", "medium"); assert.deepEqual(s.scenes.map((x) => x.status), ["revising", "revising"]);
+  assert.throws(() => addFeedback(s, 9, "x", "small"), /no scene/); assert.throws(() => addFeedback(s, 1, "x", "huge"), /size/);
+});
+
+import { tonesOf } from "../packages/kit/src/trace.mjs";
+test("trace --silhouette: brightness in 2-3 tones on a mood palette, refused when the tones don't separate", async () => {
+  assert.deepEqual(tonesOf(Float32Array.from([...Array(500).fill(20), ...Array(500).fill(230)]), 2).cuts.length, 1);
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "sil-")), ok = path.join(d, "ok.png"), flat = path.join(d, "flat.png");
+  let c = createCanvas(400, 300), g = c.getContext("2d"); g.fillStyle = "#e8e4da"; g.fillRect(0, 0, 400, 300); g.fillStyle = "#1a2030"; g.fillRect(150, 60, 100, 240); g.fillStyle = "#6a7488"; g.fillRect(0, 220, 400, 80); fs.writeFileSync(ok, c.toBuffer("image/png"));
+  const data = await traceImage(ok, { detail: 2, width: 400, silhouette: "night" }); assert.equal(data.silhouette, true); assert.deepEqual(data.colours, ["#0b1020", "#2e3a52", "#d8d2c2"]); assert.ok(data.separation >= 0.75);
+  c = createCanvas(400, 300); g = c.getContext("2d"); for (let x = 0; x < 400; x++) { g.fillStyle = `rgb(${100 + (x % 7)},${100 + (x % 5)},${100 + (x % 3)})`; g.fillRect(x, 0, 1, 300); } fs.writeFileSync(flat, c.toBuffer("image/png"));
+  await assert.rejects(traceImage(flat, { detail: 2, width: 400, silhouette: "night" }), /tones separate only/);
+});

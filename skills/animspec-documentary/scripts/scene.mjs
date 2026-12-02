@@ -3,7 +3,7 @@
 // animspec-pixel-sprite: render ANY 16-bit scene (a puzzle board, a field, a side-scroller, a title screen) to a checked MP4.
 // You write the scene; this does the beat clock, whole-pixel or 8:7 scaling, encoding, the flash check, stills and a GIF.
 //
-//   node scene.mjs <scene.mjs> <out-prefix> [--par 8:7] [--scale 3] [--gif] [--click] [--audio song.wav] [--stills 2,9.5] [--still-only]
+//   node scene.mjs <scene.mjs> <out-prefix> [--par 8:7] [--scale 3] [--size 1920x1080] [--gif] [--click] [--audio song.wav] [--stills 2,9.5] [--still-only]
 //
 // A scene module exports `scene`:
 //   export const scene = { bpm: 100, beats: 16, fps: 30, w: 256, h: 224, caption: (b) => "beat " + b.toFixed(1),
@@ -20,7 +20,7 @@ import { checkFlash } from "./check-flash.mjs";
 export const beatFrame = (beat, bpm, fps = 30) => Math.round((beat * 60 * fps) / bpm);
 
 /** Render a scene to `<out>.mp4` (+ `.gif`, stills). Returns { video, pass, hits, frames, seconds, scale }. */
-export async function renderScene(scene, out, { par = "1:1", scale, size = [1280, 720], bg = "#14121f", gif = false, click = false, audio, stills = [], stillOnly = false } = {}) {
+export async function renderScene(scene, out, { par = "1:1", scale, size = scene.size ?? [1280, 720], bg = "#14121f", gif = false, click = false, audio, stills = [], stillOnly = false } = {}) {
   const { bpm, beats, fps = 30, frame, caption } = scene; if (!(bpm > 0 && beats > 0 && typeof frame === "function")) throw new Error("scene needs bpm, beats and frame(f, b)");
   const w = scene.w ?? 256, h = scene.h ?? 224, [W, H] = size, k = scale ?? scene.scale ?? Math.max(1, Math.floor(Math.min((H - 40) / h, W / (w * parScale(1, par).kx)))), sc = parScale(k, par);
   if (Math.round(w * sc.kx) > W || h * sc.ky > H) throw new Error(`a ${w}x${h} stage at ${+sc.kx.toFixed(2)}x${sc.ky} does not fit ${W}x${H}; lower --scale`);
@@ -50,7 +50,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const rest = process.argv.slice(2), bool = ["--gif", "--click", "--still-only"], pos = rest.filter((a, i) => !a.startsWith("--") && !(rest[i - 1]?.startsWith("--") && !bool.includes(rest[i - 1]))), flag = (n, d) => { const i = rest.indexOf(`--${n}`); return i < 0 ? d : bool.includes(`--${n}`) ? true : rest[i + 1]; };
   if (pos.length < 2) { console.error("usage: scene.mjs <scene.mjs> <out-prefix> [--par 8:7] [--scale 3] [--gif] [--click] [--audio song.wav] [--stills 2,9.5] [--still-only]"); process.exit(2); }
   const mod = await import(path.resolve(pos[0])); if (!mod.scene) { console.error(`${pos[0]} must export scene`); process.exit(2); }
-  const r = await renderScene(mod.scene, pos[1], { par: String(flag("par", "1:1")), scale: flag("scale") ? Number(flag("scale")) : undefined, gif: flag("gif", false), click: flag("click", false), audio: flag("audio"), stills: String(flag("stills", "")).split(",").filter(Boolean).map(Number), stillOnly: flag("still-only", false) });
+  const r = await renderScene(mod.scene, pos[1], { par: String(flag("par", "1:1")), scale: flag("scale") ? Number(flag("scale")) : undefined, ...(flag("size") ? { size: String(flag("size")).split("x").map(Number) } : {}), gif: flag("gif", false), click: flag("click", false), audio: flag("audio"), stills: String(flag("stills", "")).split(",").filter(Boolean).map(Number), stillOnly: flag("still-only", false) });
   console.log(JSON.stringify({ ...r, scale: r.scale && { kx: +r.scale.kx.toFixed(3), ky: r.scale.ky, exact: r.scale.exact } }));
   if (r.pass === false) { console.error(`flash check failed; kept ${r.video}`); process.exit(3); }
 }

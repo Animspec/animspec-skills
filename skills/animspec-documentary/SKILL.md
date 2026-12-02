@@ -73,6 +73,10 @@ Narrate leaves room for cards: `--lead 2.5` (opening title), `--chapter-gap 2.5`
 chapter's section starts as that pause begins) and `--tail 5` (the sources card). A quote is spoken without its
 attribution, which goes on the quote card instead.
 
+- **Two or more voices** (a host and a guest, two hosts, a narrator and the people quoted): declare them in `script.md`
+  and mark paragraphs with the speaker, then voice it with **animspec-audio** (any provider per voice). See
+  [references/two-voices.md](references/two-voices.md). The sources rules don't change.
+
 Then `node scripts/track.mjs voice.wav timing.json track.asft`. Each sentence becomes the frame's label, so a
 `caption` layer shows it; `amplitude` follows the voice.
 

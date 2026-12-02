@@ -5,13 +5,29 @@ kit they share.
 
 | Path | What |
 |---|---|
-| `packages/kit/src` | the shared kit: timing, signal tracks, rendering, flash screening, look stills, 16-bit art (shading, palettes, lettering, tiling, stages), pixel sprites and tile maps |
+| `packages/kit/src` | the shared kit: timing, signal tracks, rendering, flash screening, look stills, 16-bit art (shading, palettes, lettering, tiling, stages), pixel sprites and tile maps, scenes, audio plans and mixing, a chip synth |
 | `skills/animspec-music-video` | long and short music videos |
-| `skills/animspec-documentary` | narrated documentaries with sourced claims |
+| `skills/animspec-documentary` | documentaries with sourced claims, narrated by one voice or several (a host and a guest, two presenters) |
 | `skills/animspec-character` | reusable characters as asset packs: cartoon-era characters drawn with the pen, rigged to move on the beat and talk or sing |
-| `skills/animspec-pixel-sprite` | original pixel-art characters as sprite packs: SNES-era palettes, a hi-res-to-quantize pipeline, beat-timed loops, and tile-based field maps; mixes with vector character packs |
+| `skills/animspec-pixel-sprite` | original pixel-art characters and any 16-bit screen (puzzle, platformer, shmup, Mode 7 racing, RPG...): SNES-era palettes, a hi-res-to-quantize pipeline, beat-timed loops, tile maps, a scene renderer; mixes with vector character packs |
+| `skills/animspec-podcast` | a conversation as video: speakers lit and pulsing as they talk, spectrum bars, speaker-labelled captions, chapters, and vertical clips of the best moments; from a voiced script or a recorded episode with a transcript |
+| `skills/animspec-audio` | voice, music and sound effects as one cue sheet, provider-neutral (Suno, Kokoro, recordings, libraries, a built-in chip synth): rights checks, mixing with ducking, loudness finishing re-measured on the delivered file, credits, word timings |
 
 To add one, see [docs/adding-a-skill.md](docs/adding-a-skill.md).
+
+## Ideas, and building them
+
+Skills we'd like but haven't built are open issues labelled
+[`skill idea`](https://github.com/tosin2013/animspec-skills/labels/skill%20idea) (a data story, a news desk, lessons,
+stickman stories, retro game trailers, ambient visualisers, stream overlays, localisation and more), and kit work every
+skill would share is labelled [`shared kit`](https://github.com/tosin2013/animspec-skills/labels/shared%20kit).
+
+- **Want to build one?** Comment on its issue first so two people don't build the same thing, then follow
+  [docs/adding-a-skill.md](docs/adding-a-skill.md). A first version that does one thing well beats a plan for ten.
+- **Have an idea that isn't there?** Open a new issue with the "Skill idea" template. Ideas nobody has thought of
+  are exactly what the list is for.
+- Whatever you build: original characters, voices and music only; flash screening on every video; and a
+  `direction.md` with the user's own words before a final render.
 
 Each skill folder installs on its own, so its `scripts/` are copies of the kit made by `npm run sync`. Edit
 the kit, then sync; `npm test` fails if a copy is stale.

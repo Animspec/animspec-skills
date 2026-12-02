@@ -1,0 +1,19 @@
+title: Shadows of the fourth axis
+speaker ocula: kokoro af_bella 1.0 pan -0.3 name "Ocula"
+speaker pell:  kokoro am_echo 0.92 pan 0.3 name "Pell"
+music bed: music/bed.wav gain -16 fade 2 synth
+---
+OCULA: Pell. Have you ever looked at a shadow and thought, that is not the whole thing?
+PELL: Every morning. Usually it's my shell.
+OCULA: Right, but a shadow is a flat copy of something with more depth. A cube casts a square.
+PELL (over): Mm-hm.
+OCULA (quick): So what casts a cube?
+(pause 0.8)
+PELL (slow): ...Is this a trick question?
+OCULA: A tesseract. A shape with one more direction than we have.
+PELL: One more direction. I barely use the three I've got.
+OCULA: When it turns through that fourth direction, its shadow folds inside out. Cubes pass through cubes.
+PELL (quick): And you find that relaxing.
+OCULA: I find it beautiful.
+(pause 0.6)
+PELL: Fine. Show me. Slowly.

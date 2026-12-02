@@ -1,0 +1,90 @@
+---
+name: animspec-podcast
+description: "Turn a conversation into video: a podcast episode, interview, panel or any two-plus-voice discussion becomes an audiogram (the speakers on screen as portraits, badges or talking cartoon rigs, with whoever is talking lit, pulsing or moving their mouth, spectrum bars, speaker-labelled captions, chapters) and vertical clips of its best moments. Works from a scripted dialogue voiced with animspec-audio (Kokoro, recordings, any TTS) or from a recorded episode plus a transcript with speaker names (VTT voice tags or 'Name:' lines). Use when someone wants a podcast video, audiogram, video podcast, clips or shorts from an episode, or captions and chapters for a conversation."
+license: Apache-2.0
+compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux. Voicing a script needs animspec-audio and the caller's provider (e.g. Kokoro)."
+metadata:
+  author: tosin2013
+  version: "0.1"
+  animspec: "0.13.0"
+---
+
+# animspec podcast
+
+A conversation, on screen. Paths below are relative to this skill's folder; run scripts as `node $S/scripts/<name>.mjs`.
+Set up a project folder like the other skills (`npm init -y`, `npm install animspec@0.13.0 @napi-rs/canvas@1.0.11`).
+
+## What this skill does not do
+
+- It does not transcribe or tell voices apart. A recorded episode needs a transcript with speaker names, made with
+  whatever tool the user trusts; the skill reads it.
+- It does not generate voices: that is animspec-audio, with the caller's provider. Original voices only; never a
+  synthetic copy of a real person, and never words put in a real person's mouth.
+- It does not decide what is worth clipping: `moments` suggests, the user picks.
+
+## Workflow
+
+### 0. Inventory
+
+Which kind of episode? **Scripted** (a dialogue to be voiced) or **recorded** (audio plus a transcript)? Who speaks,
+and does each have a portrait (a character pack still, a pixel sprite, a logo) or should the skill draw a badge
+with their initials? Where will it be published (16:9 episode, 9:16 clips, both)? Who holds the rights to the audio?
+
+### 1. The conversation: `dialogue.json`
+
+- **Scripted**: write the script (animspec-audio `references/dialogue.md`: speakers, `(over)`, `(pause)`, and
+  `# Chapter` lines for chapters), voice it, lay it out:
+  ```bash
+  node $A/scripts/dialogue.mjs plan episode.txt audio-plan.json
+  python $A/providers/kokoro_say.py --plan audio-plan.json     # or recordings / any TTS
+  node $A/scripts/dialogue.mjs layout audio-plan.json          # -> dialogue.json
+  node $A/scripts/audio.mjs mix audio-plan.json mix.wav && node $A/scripts/audio.mjs finish mix.wav episode.wav --tp -1.5
+  ```
+- **Recorded**: `node $S/scripts/podcast.mjs import transcript.vtt dialogue.json --audio episode.wav`. VTT voice tags
+  (`<v Dana>`) or `Dana: ...` cues name the speakers; consecutive cues by one speaker merge into one line. Finish the
+  audio's loudness with animspec-audio `finish` if it isn't already.
+
+### 2. Direction: stop for the user
+
+Show the speakers, their portraits or badges, the title and show name, and the formats. Quote the answer in
+`direction.md` under `## The user's answer`; the render refuses without it.
+
+### 3. Build and render
+
+```bash
+node $S/scripts/podcast.mjs build dialogue.json episode.wav ep --title "Episode title" --show "Show name" \
+     --portrait dana=dana.png --rig lee=packs/lee            # optional: a portrait, a rig, or (neither) a badge with initials
+node $S/scripts/render.mjs ep/project.json ep/episode.mp4 --draft   # look, then render without --draft
+```
+
+**Speakers don't have to be pictures.** `--rig zib=packs/zib` makes a speaker a cartoon rig from animspec-character
+(any era: the 1950s presenter, 1990s Saturday-morning aliens, a rubber-hose kettle). While they talk, their talk move
+plays and their mouth layer snaps open with the voice; while they listen, they hold still with the mouth shut. Rigs
+stand on a floor line by their drawn feet, with a name plate that lights for the speaker. Build the rig at `--bpm 60`.
+Mix freely: one host as a rig, the guest as a photo or a badge. `--page bg.png` replaces the drawn backdrop with your
+own set (a studio, a spaceship, the era's page).
+
+The episode is cut into clips at every change of speaker (`speakerSpans`): the speaking portrait is full strength,
+slightly larger, and pulses with the voice (`drive: "level"`); the others dim. Spectrum bars run along the bottom and
+captions follow the words (`--names` prefixes the speaker's name). Long episodes are split into specs of 60 clips.
+`ep/` also gets `captions.srt`, `captions.vtt` and `chapters.txt` (timestamps for the description).
+
+### 4. Clips
+
+```bash
+node $S/scripts/podcast.mjs moments dialogue.json --min 20 --max 45     # whole exchanges, ranked; never starts on an "mm-hm"
+node $S/scripts/podcast.mjs build dialogue.json episode.wav clip1 --format 9:16 --from 312.4 --to 351.0 --title "..."
+```
+
+A clip cuts the audio, shifts the lines and lays the screen out vertically: speakers on top, big captions in the lower
+third. Recompose, don't crop: that is what `--format 9:16` does. Hand the user the list and let them choose.
+
+### 5. Deliver
+
+The MP4s (each passed the flash screening, or it isn't kept), captions, chapters, credits from animspec-audio, the
+measured loudness of the delivered file (`audio.mjs measure`), and what nobody has checked by ear.
+
+## Scripts
+
+`podcast.mjs` (import, moments, build) with the kit's `dialogue.mjs`, `track.mjs`, `render.mjs` and `check-flash.mjs`,
+synced into `scripts/`. `examples/episode.txt` is a short two-voice script with chapters.

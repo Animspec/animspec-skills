@@ -52,7 +52,9 @@ the era the user picked. After they choose, draw it as a **drawing module**: one
 with the pen, on a 1000 x 1000 page, following the era's rulebook. [references/drawing.md](references/drawing.md) is
 the format and the pen; `examples/` has one finished character per era (`whistle.mjs`, `fenwick.mjs`, `dot.mjs`,
 `pip.mjs`). Start from the example for your era. If the character moves, make it a rig (controls and moves on beats):
-[references/animation.md](references/animation.md), with `whistle.mjs` as the example.
+[references/animation.md](references/animation.md), with `whistle.mjs` as the example. Talking rigs (a talk move and a
+`mouth` control) are `fenwick.mjs` (1950s presenter) and `zib.mjs` / `glorp.mjs` (1990s Saturday-morning aliens, made
+for a two-host podcast).
 
 Show the user what you made (step 3) and **stop until they pick.** Quote their answer in `design.md` in the pack
 folder.
