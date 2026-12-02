@@ -1,25 +1,20 @@
 #!/usr/bin/env node
-// character.mjs build <design.json> <pack-dir>: a character pack from a design.
-// character.mjs sheet <pack-dir> <sheet.png>: its model sheet, to look at before anyone uses it.
-// Styles: "anime" (modern cel bust) and "anime90" (early-90s cel bust), each in layers per expression: body, eyes
-// sheet, mouth sheet; "pixel16" (a 64 x 96 16-bit fighter) and "versus" (a late-90s versus fighter in 168 x 144
-// cells: a fighting style, costume pieces with follow-through, arcade timing with hit-stop baked into each sheet,
-// a kick, a super with its comic-book effect, and a hit spark), one sprite sheet per move.
+// character.mjs draw <drawing.mjs> <pack-dir> [--size 512]: a cartoon character pack from a drawing module (an era
+//   rulebook in references/eras.md, drawn with the pen). Parts: a transparent cutout, an animated loop when the
+//   drawing has frames, a draw-on sheet on the era's page, and a card on the page with the drawing's set.
+// character.mjs build <design.json> <pack-dir>: a pixel fighter pack: "pixel16" (a 64 x 96 16-bit fighter) or "versus"
+//   (a late-90s versus fighter in 168 x 144 cells: fighting style, costume with follow-through, hit-stop, a super).
+// character.mjs sheet <pack-dir> <sheet.png>: the pack's model sheet, to look at before anyone uses it.
 import fs from "node:fs"; import { pathToFileURL } from "node:url";
 import { die, readJson } from "./lib.mjs";
-import { bust } from "./anime.mjs";
-import { bust90 } from "./anime90.mjs";
+import { createCanvas } from "@napi-rs/canvas";
+import { ERAS, Pen, mirror, oval, shift } from "./pen.mjs";
 import { MOVES, MOVES_VS2, STYLES, TIMING, frames, framesVs2, palette, paletteVs, sheetPng, spark, superFx } from "./fighter.mjs";
 import { modelSheet, readPack, writePack } from "./pack.mjs";
 
-export const EXPRESSIONS = ["neutral", "smile", "surprised", "determined", "sad"];
 const short = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "char";
 export function buildCharacter(design, dir) {
   const k = short(design.name), parts = {};
-  if (design.style === "anime" || design.style === "anime90") {
-    for (const e of design.expressions ?? EXPRESSIONS) { const l = (design.style === "anime90" ? bust90 : bust)(design, e), x = e.slice(0, 4); parts[`${k}-${x}-body`] = { canvas: l.body, role: "body", anchor: [0.5, 1], note: e }; parts[`${k}-${x}-eyes`] = { canvas: l.eyes, cols: 3, frames: ["open", "half", "closed"], role: "eyes", anchor: [0.5, 1], note: e }; parts[`${k}-${x}-mouth`] = { canvas: l.mouth, cols: 4, frames: ["closed", "small", "wide", "smile"], fps: 10, role: "mouth", anchor: [0.5, 1], note: e }; }
-    return writePack(dir, { kind: "character", name: design.name, style: design.style, design, parts, notes: "A bust in three layers per expression: draw body, eyes, mouth at the same place and size. Blink with eyes frames open-half-closed; talk with mouth play or frames per word." });
-  }
   if (design.style === "pixel16") {
     const pal = palette(design); for (const m of Object.keys(MOVES)) parts[`${k}-${m}`] = { canvas: sheetPng(frames(design, m), pal), cols: MOVES[m], fps: m === "walk" ? 10 : m === "idle" ? 6 : 12, role: m, anchor: [0.5, 1] };
     return writePack(dir, { kind: "character", name: design.name, style: "pixel16", design, parts, notes: "64 x 96 cells facing right; flip for left. Feet at the bottom edge: place the anchor on the ground line. Show with pixelMode and smoothing nearest." });
@@ -31,14 +26,36 @@ export function buildCharacter(design, dir) {
     parts[`${k}-spark`] = { canvas: spark(64), cols: 4, fps: 20, role: "effect", anchor: [0.5, 0.5], note: "a hit spark; place it where the blow lands" };
     return writePack(dir, { kind: "character", name: design.name, style: "versus", design, parts, notes: "168 x 144 cells facing right; flip for left. The feet stand 6 units above the cell's bottom edge, which the anchor accounts for. Moves play at 20 fps with hold frames and hit-stop already in the sheet. Show with pixelMode and smoothing nearest." });
   }
-  throw new Error(`style must be anime, anime90, pixel16 or versus, not ${design.style}`);
+  throw new Error(`style must be pixel16 or versus, not ${design.style} (cartoon characters use: character.mjs draw <drawing.mjs> <pack-dir>)`);
+}
+
+const H = { oval, shift, mirror };
+const scaled = (src, s) => { const c = createCanvas(s, s), g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(src, 0, 0, s, s); return c; };
+const strip = (cells, s) => { const c = createCanvas(s * cells.length, s), g = c.getContext("2d"); cells.forEach((x, i) => g.drawImage(x, i * s, 0)); return c; };
+/** A pen for one frame of a drawing module, with its set when asked. */
+function penFor(mod, frame, withSet) { const m = mod.meta, p = new Pen(1000, 1000, { seed: m.seed ?? 7 }), h = { ...H, frame, frames: m.frames ?? 1 };
+  if (withSet && mod.set) mod.set(p, h); mod.draw(p, h); return p; }
+/** A cartoon character pack from a drawing module (a file exporting meta { name, era, frames?, fps?, recipe? } and
+ *  draw(pen, helpers), and optionally set(pen, helpers) for its backdrop). */
+export async function drawCharacter(file, dir, { size = 512 } = {}) {
+  const mod = await import(pathToFileURL(file).href), m = mod.meta ?? {};
+  if (!m.name || typeof mod.draw !== "function") throw new Error("a drawing exports meta { name, era } and draw(pen, helpers)");
+  if (!ERAS[m.era]) throw new Error(`era must be ${Object.keys(ERAS).join(", ")}, not ${m.era}`);
+  const recipe = { ...ERAS[m.era], ...(m.recipe ?? {}) }, cut = { ...recipe, paper: null }, k = short(m.name), n = Math.max(1, Math.min(48, m.frames ?? 1)), parts = {};
+  parts[`${k}-still`] = { canvas: scaled(penFor(mod, 0, false).render({ recipe: cut }), size), role: "cutout", anchor: [0.5, 0.5], note: "transparent: place it over any background" };
+  if (n > 1) parts[`${k}-loop`] = { canvas: strip(Array.from({ length: n }, (_, f) => scaled(penFor(mod, f, false).render({ recipe: cut }), size)), size), cols: n, fps: m.fps ?? 12, role: "loop", anchor: [0.5, 0.5], note: "loops seamlessly; transparent" };
+  const card = penFor(mod, 0, true), steps = [0.1, 0.25, 0.4, 0.55, 0.68, 0.8, 0.9, 1];
+  parts[`${k}-drawon`] = { canvas: strip(steps.map((q) => scaled(card.render({ recipe, progress: q, pencilAlpha: 0.4 }), size)), size), cols: steps.length, fps: 4, role: "drawon", anchor: [0.5, 0.5], note: "pencil, then ink stroke by stroke, then colour; play once and hold the last frame" };
+  parts[`${k}-card`] = { canvas: scaled(card.render({ recipe, pencilAlpha: 0 }), size), role: "card", anchor: [0.5, 0.5], note: "the character on the era's page, with its set" };
+  return writePack(dir, { kind: "character", name: m.name, style: `cartoon-${m.era}`, design: { era: m.era, drawing: file.split("/").pop(), frames: n }, parts, notes: `${size} x ${size} cells. still and loop are transparent cutouts; drawon and card carry the ${m.era} page. Show with smoothing "smooth" (not pixel art).` });
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const [cmd, a, b] = process.argv.slice(2);
   try {
-    if (cmd === "build" && a && b) { const p = buildCharacter(readJson(a), b); console.log(JSON.stringify({ pack: b, parts: Object.keys(p.parts) }, null, 1)); }
+    if (cmd === "draw" && a && b) { const i = process.argv.indexOf("--size"), p = await drawCharacter(a, b, { size: i > 0 ? +process.argv[i + 1] : 512 }); console.log(JSON.stringify({ pack: b, parts: Object.keys(p.parts) }, null, 1)); }
+    else if (cmd === "build" && a && b) { const p = buildCharacter(readJson(a), b); console.log(JSON.stringify({ pack: b, parts: Object.keys(p.parts) }, null, 1)); }
     else if (cmd === "sheet" && a && b) { await modelSheet(readPack(a), b); console.log(b); }
-    else die("usage: character.mjs build <design.json> <pack-dir> | sheet <pack-dir> <sheet.png>", 2);
+    else die("usage: character.mjs draw <drawing.mjs> <pack-dir> [--size 512] | build <design.json> <pack-dir> | sheet <pack-dir> <sheet.png>", 2);
   } catch (e) { die(e.message); }
 }

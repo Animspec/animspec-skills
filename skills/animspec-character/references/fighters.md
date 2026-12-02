@@ -1,6 +1,6 @@
 # Designing a versus fighter
 
-The brief, in one line: **late-90s arcade fighter proportions with early-2000s anime costume design.** One
+The brief, in one line: **late-90s arcade fighter proportions with early-2000s action-cartoon costume design.** One
 unmistakable silhouette, a stance that tells you how they fight, clothes that follow through on every move, hard
 shadows and one strong costume colour. Ordinary strikes feel physical; the super goes full comic book.
 

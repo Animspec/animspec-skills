@@ -1,11 +1,11 @@
 ---
 name: animspec-character
-description: "Design and build reusable characters for animspec videos as asset packs: anime-style busts with expressions, blinks and mouth shapes for lip-sync, and 16-bit fighting-game sprites with idle, walk, punch, hit and win cycles. Use when a music video, documentary or other animspec production needs a character that stays on model across scenes, or when someone asks for an anime character, a mascot, a presenter or a pixel fighter."
+description: "Design and build reusable characters for animspec videos as asset packs: original cartoon characters drawn as clean vector-style art in American cartoon eras (1930s rubber hose, 1950s mid-century modern, 1990s Saturday morning, 2010s modern flat), with a transparent cutout, an animated loop, a draw-on sequence and a card, plus 16-bit and late-90s versus fighting-game sprites with move cycles. Use when a music video, documentary or other animspec production needs a character that stays on model across scenes, or when someone asks for a cartoon character, a mascot, a presenter or a pixel fighter."
 license: Apache-2.0
 compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux."
 metadata:
   author: tosin2013
-  version: "0.1"
+  version: "0.2"
   animspec: "0.13.0"
 ---
 
@@ -34,68 +34,77 @@ folder, with `scripts/…` meaning `$S/scripts/…`.
 
 ### 1. Brief
 
-Who the character is, what they do in the production, the style, and what to avoid. Two styles today:
+Who the character is, what they do in the production, the style, and what to avoid. Two families:
 
-| Style | Looks like | Moves by |
+| Family | Styles | Moves by |
 |---|---|---|
-| `anime` | modern cel shading, large round eyes, line art; a bust (head and shoulders) | expressions, blinks (eyes frames), talking (mouth frames), camera moves |
-| `anime90` | early-90s cel anime: long faces, pointed chins, tall angular eyes with heavy lids, big clumped hair with a hard highlight, thick lines | the same as `anime` |
-| `pixel16` | a 16-bit fighting-game sprite, 15 colours, 64 x 96 | real cycles: idle, walk, punch, hit, win |
-| `versus` | a late-90s arcade versus fighter: heroic build, a fighting style, costume that changes the silhouette and trails the motion | idle, walk, punch, kick, hit, win and a **super** with a comic-book effect; coil, one-frame snap and hit-stop are baked into each sheet |
+| **Cartoon** (drawn) | `hose` 1930s rubber hose, `midcentury` 1950s mid-century modern, `saturday` 1990s Saturday morning, `modern` 2010s modern flat | a loop you draw frame by frame (a dance, a bounce, a wave), a draw-on, poses as separate drawings, camera moves |
+| **Pixel fighter** (built) | `pixel16` a 16-bit fighter, 64 x 96; `versus` a late-90s arcade versus fighter | real move cycles: idle, walk, punch, (kick, super), hit, win |
 
-Era styles are fair game; particular games and shows are not. Never draw an existing character, a real person's likeness, or a design that copies a particular show or game.
+Each cartoon era has a **rulebook** in [references/eras.md](references/eras.md): line, shapes, eyes, limbs, colour,
+shading, page and motion. Follow it closely. A style named but not followed drifts into a generic "house style", and
+every character then looks like it lives in the same world. Era styles are fair game; particular characters, shows
+and studios' signature designs are not.
 
 ### 2. Design, with the user, before building
 
-Write a design file. Every look is a field, so the character stays on model in every pose:
+**Cartoon:** write two or three short concepts (who, shape idea, palette, the one prop or trait people remember) in
+the era the user picked. After they choose, draw it as a **drawing module**: one `.mjs` file that draws the character
+with the pen, on a 1000 x 1000 page, following the era's rulebook. [references/drawing.md](references/drawing.md) is
+the format and the pen; `examples/` has one finished character per era (`whistle.mjs`, `fenwick.mjs`, `dot.mjs`,
+`pip.mjs`). Start from the example for your era.
 
-```json
-{ "name": "Ana", "style": "anime", "skin": "#8a5a3c", "hair": { "style": "puff", "color": "#1d1426" },
-  "eyes": "#e0a040", "top": { "style": "hoodie", "color": "#2d3480" }, "line": "#140c14" }
-```
+**Pixel fighter:** write a design file. Every look is a field, so the fighter stays on model in every move:
 
 ```json
 { "name": "Sol", "style": "versus", "fightStyle": "duelist", "skin": "#e8c0a0", "hair": "#d8d8e8", "gi": "#1a1a28",
   "coat": "#7a1020", "belt": "#c0c0d0", "costume": { "coat": true, "blade": true } }
 ```
 
-Options: anime and anime90 `hair.style` is `puff`, `bob`, `long` or `spiky`; `top.style` is `hoodie` or `jacket`.
-Fighters (`pixel16`, `versus`) take `skin`, `hair`, `gi` (outfit) and `belt` (belt, headband, boots and accents).
-`versus` adds `fightStyle` (`brawler`, `agile`, `duelist`, `heavy`), `coat` (a colour) and `costume`
-(`coat`, `scarf`, `blade`: true; `hair`: `"long"`). See [references/fighters.md](references/fighters.md). Colours are
-`#rrggbb`. Make two or three variants (different hair, palette, outfit), build each, and show their model sheets
-(step 3). Recommend one and **stop until the user picks.** Quote their answer in `design.md` in the pack folder.
+Fighters take `skin`, `hair`, `gi` (outfit) and `belt` (belt, headband, boots and accents). `versus` adds
+`fightStyle` (`brawler`, `agile`, `duelist`, `heavy`), `coat` (a colour) and `costume` (`coat`, `scarf`, `blade`:
+true; `hair`: `"long"`). See [references/fighters.md](references/fighters.md). Colours are `#rrggbb`.
+
+Show the user what you made (step 3) and **stop until they pick.** Quote their answer in `design.md` in the pack
+folder.
 
 ### 3. Build and check
 
 ```bash
-node scripts/character.mjs build design.json packs/ana
-node scripts/character.mjs sheet packs/ana packs/ana/sheet.png
+node scripts/character.mjs draw drawings/whistle.mjs packs/whistle      # cartoon, from a drawing module
+node scripts/character.mjs build design.json packs/sol                  # pixel fighter, from a design file
+node scripts/character.mjs sheet packs/whistle packs/whistle/sheet.png
 ```
 
-**Look at the sheet.** Check: the face is the same in every expression, eyes blink cleanly, mouths line up, the
-fighter's feet stay on the ground line and every cycle reads. If something is off, change the design, not the pack's
-files: a pack is rebuilt from its design.
+**Look at the sheet.** Check, for cartoons: nothing in the drawing breaks its era's rules, no stray line crosses the
+face (a closed path's closing line is a common culprit), the cutout's edges are clean, the loop's last frame flows
+into its first. For fighters: feet stay on the ground line and every cycle reads. If something is off, change the
+drawing or the design, never the pack's files: a pack is rebuilt from its source.
 
 ### 4. Deliver
 
-The pack folder (`pack.json`, PNGs, `design.md`, `sheet.png`) and how to use it; see
-[references/using-packs.md](references/using-packs.md).
+The pack folder (`pack.json`, PNGs, `design.md`, `sheet.png`, and the drawing module or design file it came from) and
+how to use it; see [references/using-packs.md](references/using-packs.md).
 
 ## Rules
 
-1. Original characters only. No real person's likeness without their consent.
+1. Original characters only. No existing character, studio mascot, or real person's likeness.
 2. Never edit a pack's PNGs by hand: the digests in `pack.json` would no longer match, and renders refuse it.
 3. No pack before the user has picked a design.
 
 ## Limits, said plainly
 
-- Anime characters are busts in still layers. They blink and talk, but full-body anime animation (walking, waving)
-  needs vector drawing in animspec, which doesn't exist yet. Show full figures from behind or far away, or use
-  `pixel16`.
-- Fighters face right; flip them to face left. One body type per style; more moves and builds come later.
+- A cartoon character is drawn by hand in code, so **every new pose is new drawing.** Loops come from moving parts
+  by `frame` in the drawing (a swing, a bounce); a different action is another drawing module. Keep motion simple
+  and make it loop.
+- The pen renders inside the kit and hands animspec finished images. animspec doesn't draw vector strokes itself yet,
+  so a stroke can't grow inside a scene; the draw-on part is a sequence of images.
+- Anime isn't offered: tests showed it needs finer detail than drawn-by-code shapes give. Cartoon eras suit the pen.
+- Fighters face right; flip them to face left. One body type per style.
 
 ## Reference
 
+- [references/eras.md](references/eras.md): the rulebook for each cartoon era
+- [references/drawing.md](references/drawing.md): the drawing module format and the pen
 - [references/using-packs.md](references/using-packs.md): the pack format and how a video skill uses a pack
 - [references/fighters.md](references/fighters.md): designing a versus fighter: silhouette, stance, follow-through, timing

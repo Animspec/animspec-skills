@@ -83,7 +83,7 @@ export const STYLES = {
   duelist: (p) => ({ ...p, lean: (p.lean ?? 0) - 8, thighB: p.thighB * 0.6, thighF: p.thighF * 0.6, shinB: p.shinB * 0.5, shinF: p.shinF * 0.5, armB: p.armB - 60, foreB: p.foreB - 60, armF: p.armF + 18, foreF: p.foreF - 46 }),
   heavy: (p) => ({ ...p, dy: (p.dy ?? 0) + 3, lean: (p.lean ?? 0) - 4, thighB: p.thighB - 12, thighF: p.thighF + 12, armB: p.armB - 18, armF: p.armF - 22, foreB: p.foreB - 30, foreF: p.foreF - 34 }),
 };
-const KS = { ...KV, super: (i) => { const k = [-0.6, -1, -1, 0.4, 1, 1, 1, 0.6][i]; return { dx: k * 4, lean: 14 + k * 10, thighB: -30, shinB: 16, thighF: 34, shinF: -8, armB: k < 0 ? 40 : 84, foreB: k < 0 ? 170 : 92, armF: k < 0 ? 30 : 90, foreF: k < 0 ? 180 : 90 }; } };
+export const KS = { ...KV, super: (i) => { const k = [-0.6, -1, -1, 0.4, 1, 1, 1, 0.6][i]; return { dx: k * 4, lean: 14 + k * 10, thighB: -30, shinB: 16, thighF: 34, shinF: -8, armB: k < 0 ? 40 : 84, foreB: k < 0 ? 170 : 92, armF: k < 0 ? 30 : 90, foreF: k < 0 ? 180 : 90 }; } };
 /** Frame order per move, timing baked in: the coil holds, the strike is one frame, the impact freezes (hit-stop). */
 export const TIMING = { idle: [0, 1, 2, 3, 4, 5], walk: [0, 1, 2, 3, 4, 5, 6, 7], punch: [0, 0, 1, 2, 3, 3, 3, 4], kick: [0, 1, 2, 3, 3, 3, 4, 5], hit: [0, 1, 1, 2, 2], win: [0, 1, 2, 2], super: [0, 1, 2, 2, 3, 4, 5, 5, 5, 6, 7] };
 const POSES_VS = { idle: 6, walk: 8, punch: 5, kick: 6, hit: 3, win: 3, super: 8 };

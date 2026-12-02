@@ -23,12 +23,13 @@ Not one idea in three colours. Take each from a different family:
 | Drawn pixels | anything you can draw at 64 × 36, animated | `grid` patterns ([pixel-art.md](pixel-art.md)) |
 | Characters | someone who acts | `stickman`, `sprite`, `rig`, or your own in pixels |
 
-**Anime and other character styles.** animspec draws characters in two ways: 16-bit pixel art from formulas
-(`scripts/art.mjs`, `scripts/stage.mjs`, [pixel-art.md](pixel-art.md)), or your own still drawings shown with
-`image` ([images.md](images.md)). Either way, motion is cuts, poses, camera moves and beat pulses, so it reads as a
-motion comic or a 16-bit game, not as hand-drawn animation: say so in the direction's weakness. Anime's shared
-conventions are fair game (large eyes, cel bands, speed lines, glowing circles); a particular show's signatures are
-not (Fullmetal Alchemist's ground-drawn transmutation circles, Evangelion's hexagon barriers, any named character).
+**Character styles.** Characters come from the animspec-character skill as packs: **cartoon eras** (1930s rubber
+hose, 1950s mid-century, 1990s Saturday morning, 2010s modern flat), drawn with a loop, a draw-on and a card; or
+**16-bit and versus fighters** with move cycles. You can also draw 16-bit art here (`scripts/art.mjs`,
+`scripts/stage.mjs`, [pixel-art.md](pixel-art.md)) or show your own stills with `image` ([images.md](images.md)).
+A cartoon moves by its loop plus cuts, poses and camera moves, not full animation: say so in the direction's
+weakness. Anime isn't offered (it needs more detail than drawn-by-code shapes give). Era conventions are fair game;
+particular characters and shows are not.
 
 Use at most one character direction, and none if the user doesn't want figures. Don't reach for the stick
 figure because it is easy. For each: a title, one sentence, the motif, the palette, the turn, the last image,
