@@ -90,11 +90,15 @@ export function tileset(tiles, palettes, T = 16) {
 /** Mode 7, the SNES's rotating, scaling floor: rows from `horizon` down to the bottom of `dst` sample a flat map Stage `src` in
  *  perspective, as seen from (x, y) on the map, facing `angle` (radians, 0 = up the map), at `height` above it. Each row is one
  *  scanline at one scale, as the hardware did it with a per-line table. Pixels are sampled nearest, so colours stay in palette.
- *  wrap: true tiles the map; otherwise outside the map draws `outside` (a hex) or leaves the row transparent. */
-export function mode7(dst, src, { x, y, angle = 0, height = 32, horizon = 64, fov = 1, wrap = true, outside } = {}) {
+ *  wrap: true tiles the map; otherwise outside the map draws `outside` (a hex) or leaves the row transparent.
+ *  far: { depth, colour }: rows farther than `depth` map pixels are drawn as one flat haze colour. Far rows squeeze many map
+ *  pixels into one, so a detailed map ALIASES there and shimmers frame to frame: a flash-check failure waiting to happen.
+ *  The haze band is the period fix; keep high-contrast patterns (checkers, curbs) out of the distance. */
+export function mode7(dst, src, { x, y, angle = 0, height = 32, horizon = 64, fov = 1, wrap = true, outside, far } = {}) {
   const cos = Math.cos(angle), sin = Math.sin(angle), half = dst.w / 2;
   for (let row = Math.max(0, Math.ceil(horizon) + 1); row < dst.h; row++) {
     const depth = (height * dst.h) / (2 * (row - horizon));   // distance along the view for this scanline
+    if (far && depth > far.depth) { for (let col = 0; col < dst.w; col++) dst.set(col, row, far.colour); continue; }
     for (let col = 0; col < dst.w; col++) {
       const side = ((col - half) / half) * depth * fov, mx = Math.floor(x + sin * depth + cos * side), my = Math.floor(y - cos * depth + sin * side);
       let u = mx, v = my; if (wrap) { u = ((u % src.w) + src.w) % src.w; v = ((v % src.h) + src.h) % src.h; } else if (u < 0 || v < 0 || u >= src.w || v >= src.h) { if (outside) dst.set(col, row, outside); continue; }

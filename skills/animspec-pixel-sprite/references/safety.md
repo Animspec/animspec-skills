@@ -24,6 +24,7 @@ third of the frame. Check the render, not the PNG.
 | A bright **aura or burst** behind a dark sprite (the sprite is the dark side of a big luminance swing) | Make the effect a ring or a few sparks, not a filled shape; keep it under a third of the frame |
 | **Saturated red** impact fills | Use red only in outlines and small accents |
 | A sprite scaled so large it fills the frame, loops at 4 to 6 drawings a beat | Scale down to 192 to 320 px tall; the mixed scenes in this skill stand at about a fifth to a third of the frame |
+| A **Mode 7 floor** or scrolling layer with a high-contrast checker or stripes: at speed the cells sweep past several times a second over a large area, which is flashing, and far rows alias and shimmer | A flat-toned floor with sparse flecks, curbs only at the road edge, and `mode7(..., { far: { depth, colour } })` to haze the distance. `examples/mode7-race.mjs` failed the check with a checkered field and passed with flat grass |
 | Hard cuts between a dark scene and a bright scene every beat | Cut on the bar, not on the beat, or fade |
 | A loop whose body contrasts hard with the background and alternates every drawing (e.g. a strobe-like "glitch") | Hold each pose for two drawings, or reduce the contrast |
 
