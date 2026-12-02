@@ -175,7 +175,11 @@ export function deformPath(d, rig, P, W = new Map()) {
 export function motion(rig, beat, { beats = 2, swing = 1 } = {}) {
   const amp = { 1: 14, 2: 9, 3: 6 }[rig.level] * swing, ph = (beat / beats) * Math.PI * 2;
   // bones pointing down (legs on the ground) shift gently; everything else (arms, scarves, tails, hair) swings
-  const plant = (b) => { const vx = b.b[0] - b.a[0], vy = b.b[1] - b.a[1]; return vy > Math.abs(vx) * 1.2 ? 0.25 : 1; };
+  // planted: every bone on the way from the root to a foot (a tip low in the figure) barely moves; small turns add up down a chain
+  if (!rig._low) { const low = rig.bones.map((b) => b.b[1]), bottom = Math.max(...low, rig.root[1]), cut = rig.root[1] + (bottom - rig.root[1]) * 0.7;
+    for (let i = rig.bones.length - 1; i >= 0; i--) { const pi = rig.bones[i].parent; if (pi >= 0) low[pi] = Math.max(low[pi], low[i]); }
+    Object.defineProperty(rig, "_low", { value: low.map((y) => y > cut), enumerable: false }); }
+  const plant = (b) => (rig._low[rig.bones.indexOf(b)] ? 0.05 : 1);
   return { angles: rig.bones.map((b) => amp * plant(b) * Math.sin(ph - b.depth * 0.9 + (b.chain % 2 ? Math.PI : 0)) * (1 + 0.15 * b.depth)), root: [0, -Math.abs(Math.sin(ph)) * rig.thick * 0.12] };
 }
 
