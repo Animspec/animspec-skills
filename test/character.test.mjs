@@ -25,3 +25,10 @@ test("in animspec: the part's feet land where asked, at the height asked; a held
   const b = box(draw({})); assert.ok(Math.abs(b.y1 - 324) <= 2, `feet at ${b.y1}`); assert.ok(b.y1 - b.y0 > 0.8 * 180 && b.y1 - b.y0 <= 180, `height ${b.y1 - b.y0}`); assert.ok(b.x0 > 240 && b.x1 < 400);
   const f = box(draw({ flip: true })); assert.ok(Math.abs((b.x0 + b.x1) / 2 + (f.x0 + f.x1) / 2 - 640) < 30, "flip mirrors about x");
 });
+test("anime90 and versus build and differ from their modern and 16-bit siblings", () => {
+  const a = readPack((buildCharacter({ ...ana, style: "anime90" }, path.join(tmp, "a90")), path.join(tmp, "a90"))), v = readPack((buildCharacter({ ...rook, style: "versus" }, path.join(tmp, "vs")), path.join(tmp, "vs")));
+  assert.notEqual(a.parts["ana-smil-body"].sha256, readPack(path.join(tmp, "ana")).parts["ana-smil-body"].sha256);
+  assert.deepEqual(Object.keys(v.parts), ["rook-idle", "rook-walk", "rook-punch", "rook-kick", "rook-hit", "rook-win", "rook-spark"]);
+  assert.ok(v.parts["rook-walk"].cellWidth === 96 && v.parts["rook-walk"].cellHeight === 144 && v.parts["rook-walk"].cols === 8);
+  assert.throws(() => buildCharacter({ ...rook, style: "claymation" }, path.join(tmp, "x")), /style must be/);
+});

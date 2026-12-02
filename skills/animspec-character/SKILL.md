@@ -38,10 +38,12 @@ Who the character is, what they do in the production, the style, and what to avo
 
 | Style | Looks like | Moves by |
 |---|---|---|
-| `anime` | smooth cel shading, large eyes, line art; a bust (head and shoulders) | expressions, blinks (eyes frames), talking (mouth frames), camera moves |
+| `anime` | modern cel shading, large round eyes, line art; a bust (head and shoulders) | expressions, blinks (eyes frames), talking (mouth frames), camera moves |
+| `anime90` | early-90s cel anime: long faces, pointed chins, tall angular eyes with heavy lids, big clumped hair with a hard highlight, thick lines | the same as `anime` |
 | `pixel16` | a 16-bit fighting-game sprite, 15 colours, 64 x 96 | real cycles: idle, walk, punch, hit, win |
+| `versus` | a late-90s arcade versus fighter, 96 x 144: heroic build, broad shoulders, big fists, heavy boots | idle (6 frames), walk (8), punch with wind-up (5), kick (6), hit (3), win (3), and a hit spark |
 
-Never draw an existing character, a real person's likeness, or a design that copies a particular show or game.
+Era styles are fair game; particular games and shows are not. Never draw an existing character, a real person's likeness, or a design that copies a particular show or game.
 
 ### 2. Design, with the user, before building
 
@@ -53,10 +55,11 @@ Write a design file. Every look is a field, so the character stays on model in e
 ```
 
 ```json
-{ "name": "Rook", "style": "pixel16", "skin": "#c88858", "hair": "#20202c", "gi": "#e8e0d0", "belt": "#c02020" }
+{ "name": "Rook", "style": "versus", "skin": "#c88858", "hair": "#20202c", "gi": "#e8e0d0", "belt": "#c02020" }
 ```
 
-Options: anime `hair.style` is `puff`, `bob`, `long` or `spiky`; `top.style` is `hoodie` or `jacket`. Colours are
+Options: anime and anime90 `hair.style` is `puff`, `bob`, `long` or `spiky`; `top.style` is `hoodie` or `jacket`.
+Fighters (`pixel16`, `versus`) take `skin`, `hair`, `gi` (outfit) and `belt` (belt, headband and boots). Colours are
 `#rrggbb`. Make two or three variants (different hair, palette, outfit), build each, and show their model sheets
 (step 3). Recommend one and **stop until the user picks.** Quote their answer in `design.md` in the pack folder.
 
@@ -87,7 +90,7 @@ The pack folder (`pack.json`, PNGs, `design.md`, `sheet.png`) and how to use it;
 - Anime characters are busts in still layers. They blink and talk, but full-body anime animation (walking, waving)
   needs vector drawing in animspec, which doesn't exist yet. Show full figures from behind or far away, or use
   `pixel16`.
-- `pixel16` fighters face right; flip them to face left. 64 x 96 cells; more moves and sizes come later.
+- Fighters face right; flip them to face left. One body type per style; more moves and builds come later.
 
 ## Reference
 

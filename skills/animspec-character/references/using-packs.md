@@ -7,6 +7,7 @@ the cell; characters use the feet or the base of the bust, `[0.5, 1]`), `role` a
 Parts are named `<name>-<thing>`, at most 16 characters, for example:
 - anime: `ana-smil-body`, `ana-smil-eyes` (frames `open`, `half`, `closed`), `ana-smil-mouth` (`closed`, `small`, `wide`, `smile`), one set per expression (`neut`, `smil`, `surp`, `dete`, `sad`)
 - pixel16: `rook-idle`, `rook-walk`, `rook-punch`, `rook-hit`, `rook-win`
+- versus: the same plus `rook-kick` and `rook-spark` (a 4-frame hit spark, anchored at its centre)
 
 In a production, with the kit's `scripts/pack.mjs`:
 
