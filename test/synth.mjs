@@ -27,7 +27,9 @@ export function drums(bpm, sec, offset = 0.25) {
 export function pad(sec, freqs = [220, 277, 330], gain = 0.15) {
   return Float32Array.from({ length: Math.round(sec * SR) }, (_, i) => freqs.reduce((s, f) => s + gain * Math.sin((2 * Math.PI * f * i) / SR), 0) * Math.min(1, i / SR, (sec * SR - i) / SR));
 }
-export function wav(file, pcm) {
+import { wavFile } from "../packages/kit/src/wav.mjs";
+export function wav(file, pcm) { return wavFile(file, pcm); }
+function unusedOldWav(file, pcm) {
   const b = Buffer.alloc(44 + pcm.length * 2);
   b.write("RIFF", 0); b.writeUInt32LE(36 + pcm.length * 2, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
   b.writeUInt32LE(SR, 24); b.writeUInt32LE(SR * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(pcm.length * 2, 40);

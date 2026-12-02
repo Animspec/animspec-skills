@@ -37,7 +37,7 @@ npm test       # fails if a copy is stale
 - **A rendering feature** (something every animspec user would want drawn the same way): an animspec issue, not
   the kit. Examples: a pixel font (#171), grids larger than 64 × 64.
 
-What the kit has: timing (`analyze`, `suno-timing`), signal tracks (`track`), rendering and flash screening
+What the kit has: timing (`analyze`, `suno-timing`, and for narration `align`, `narrate`, `script`), signal tracks (`track`), rendering and flash screening
 (`render`, `check-flash`), stills (`look`, `contact-sheet`), the vocabulary (`primitives`), pixels (`pixels`), and
 16-bit art (`art`: `shade`, `word`, `tiles`, `PAL`, `RAMPS`; `stage`: `Stage`).
 

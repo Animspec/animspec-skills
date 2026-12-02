@@ -105,3 +105,12 @@ test("a final render needs the user's recorded answer; a draft does not", async 
   assert.ok((await renderProject(p(undefined), at("z.mp4"), { draft: true })).delivered);
   assert.match((await renderProject(p("direction.md"), at("y.mp4"))).directionSha256, /^[0-9a-f]{64}$/);
 });
+test("a documentary's final render needs a sourced script; a draft does not", async () => {
+  fs.writeFileSync(at("bad.script.md"), "# A\n\nIt sold 100 million copies.\n");
+  const p = project("doc", [[0, 30, [clip(0, 30)]]], { direction: "direction.md", script: "bad.script.md" });
+  await assert.rejects(renderProject(p, at("doc.mp4")), /unsourced[\s\S]*100 million/);
+  assert.ok((await renderProject(p, at("doc-d.mp4"), { draft: true })).delivered);
+  fs.writeFileSync(at("good.script.md"), "# A\n\nIt sold 100 million copies.[^s]\n\n[^s]: Report, 1999.\n");
+  const q = project("doc2", [[0, 30, [clip(0, 30)]]], { direction: "direction.md", script: "good.script.md" });
+  assert.match((await renderProject(q, at("doc2.mp4"))).scriptSha256, /^[0-9a-f]{64}$/);
+});

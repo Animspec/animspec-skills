@@ -20,6 +20,16 @@ function cliPath() {
 }
 
 /** The creative direction must exist, and quote the user's answer, before a final render. */
+/** A documentary's script must have every claim sourced before a final render. */
+export async function checkScript(p, at) {
+  if (!p.script) return undefined;
+  const { parseScript } = await import("./script.mjs"), f = at(p.script);
+  if (!fs.existsSync(f)) throw new Error(`project.script ${p.script} not found`);
+  const s = parseScript(fs.readFileSync(f, "utf8"));
+  if (s.problems.length) throw new Error(`the script has unsourced or broken claims (node scripts/script.mjs check ${p.script}):\n- ${s.problems.join("\n- ")}`);
+  return sha256(f);
+}
+
 export function checkDirection(p, at) {
   const f = p.direction && at(p.direction);
   if (!f || !fs.existsSync(f)) throw new Error('no creative direction: agree one with the user, write direction.md, and set "direction" in the project (drafts don\'t need it)');
@@ -61,7 +71,7 @@ export async function renderProject(file, out, { draft = false } = {}) {
   // A draft is drawn at full size (text is in absolute pixels) and only encoded small and fast.
   const small = draft ? ["-vf", width >= height ? "scale='min(640,iw)':-2" : "scale=-2:'min(640,ih)'", "-preset", "ultrafast"] : [];
   const fade = p.audioFadeOut ? ["-af", `afade=t=out:st=${Math.max(0, (to - from) / fps - p.audioFadeOut)}:d=${p.audioFadeOut}`] : [];
-  const direction = draft ? undefined : checkDirection(p, at);
+  const direction = draft ? undefined : checkDirection(p, at), script = draft ? undefined : await checkScript(p, at);
   const tmp = out.replace(/(\.mp4)?$/, ".unchecked.mp4");
   fs.rmSync(out, { force: true }); fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
   const ff = spawn("ffmpeg", ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${width}x${height}`, "-r", String(fps), "-i", "-", "-ss", String(from / fps), "-t", String((to - from) / fps), "-i", at(p.song), "-map", "0:v", "-map", "1:a:0", ...small, ...fade, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", draft ? "26" : "18", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", tmp], { stdio: ["pipe", "inherit", "inherit"] });
@@ -86,7 +96,7 @@ export async function renderProject(file, out, { draft = false } = {}) {
   ff.stdin.end();
   await encoded;
   const flash = await checkFlash(tmp);
-  const manifest = { output: path.basename(out), delivered: flash.pass, draft, width, height, fps, from, to, frames: to - from, seed: p.seed, creative: !!p.creative, directionSha256: direction, songSha256: sha256(at(p.song)), timingSha256: sha256(at(p.timing)), segments, flash, videoSha256: sha256(tmp) };
+  const manifest = { output: path.basename(out), delivered: flash.pass, draft, width, height, fps, from, to, frames: to - from, seed: p.seed, creative: !!p.creative, directionSha256: direction, ...(script ? { scriptSha256: script } : {}), songSha256: sha256(at(p.song)), timingSha256: sha256(at(p.timing)), segments, flash, videoSha256: sha256(tmp) };
   if (flash.frames !== to - from) throw new Error(`encoded ${flash.frames} frames, expected ${to - from}`);
   if (flash.pass) fs.renameSync(tmp, out);
   writeJson(`${out}.manifest.json`, manifest);

@@ -9,7 +9,9 @@ const root = new URL(`../skills/${name}/`, import.meta.url).pathname, md = fs.re
 test(`${name}: Agent Skills format`, () => {
   const fm = /^---\n([\s\S]*?)\n---\n/.exec(md)[1], get = (k) => (new RegExp(`^${k}: (.*)$`, "m").exec(fm)?.[1] ?? "").replace(/^"(.*)"$/, "$1");
   assert.equal(get("name"), path.basename(root)); assert.match(get("name"), /^[a-z0-9]+(-[a-z0-9]+)*$/);
-  for (const [k, n] of [["description", 1024], ["compatibility", 500]]) assert.ok(get(k).length > 0 && get(k).length <= n && !/: /.test(get(k)), `${k} ${get(k).length}`);
+  const raw = (k) => new RegExp(`^${k}: (.*)$`, "m").exec(fm)?.[1] ?? "";
+  // Unquoted YAML may not contain ": " or " #"; quoted values may.
+  for (const [k, n] of [["description", 1024], ["compatibility", 500]]) assert.ok(get(k).length > 0 && get(k).length <= n && (/^".*"$/.test(raw(k)) || !/: | #/.test(raw(k))), `${k} ${get(k).length}`);
   assert.ok(md.split("\n").length < 500);
 });
 test(`${name}: links and script names resolve`, () => {

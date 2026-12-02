@@ -7,6 +7,7 @@ kit they share.
 |---|---|
 | `packages/kit/src` | the shared kit: timing, signal tracks, rendering, flash screening, look stills, and 16-bit art (shading, palettes, lettering, tiling, stages) |
 | `skills/animspec-music-video` | long and short music videos |
+| `skills/animspec-documentary` | narrated documentaries with sourced claims |
 
 To add one, see [docs/adding-a-skill.md](docs/adding-a-skill.md).
 
