@@ -12,7 +12,9 @@ metadata:
 
 Sound for a video, in three layers (**voice, music, sound effects**) on one cue sheet, timed to the picture. The skill
 does not choose the sources: **the caller does**. It tells you what each cue needs, checks what comes back, and
-finishes it. Paths below are relative to this skill's folder; run scripts as `node $S/scripts/<name>.mjs`.
+finishes it. Set up a project like the other skills: `npm init -y`, `npm install animspec@0.13.0 @napi-rs/canvas@1.0.11`, then
+`cp -R "$S/scripts" ./scripts` (Node finds packages from the script's own folder, so the scripts must sit beside
+`node_modules`) and `node scripts/doctor.mjs`. Commands below run from the project folder.
 
 ## What this skill does not do
 
@@ -48,7 +50,7 @@ with their provider and voice, so a scene can switch voices per line. The format
 voice, placed pauses and the music as one designed track. Silence is a cue too: leave it on purpose.
 
 ```bash
-node $S/scripts/audio.mjs todo audio-plan.json     # what each cue still needs, grouped by provider
+node scripts/audio.mjs todo audio-plan.json     # what each cue still needs, grouped by provider
 ```
 
 Show the user the cue list and the provider per layer, and **stop for their answer** before generating anything
@@ -71,12 +73,12 @@ that costs them. Quote it in `direction.md` under `## The user's answer`.
 ### 3. Check, mix, finish, deliver
 
 ```bash
-node $S/scripts/audio.mjs check  audio-plan.json                 # every cue has a file and its rights paperwork
-node $S/scripts/audio.mjs mix    audio-plan.json mix.wav         # placed, music ducked under voice, cut to the picture's length
-node $S/scripts/audio.mjs finish mix.wav final.wav --tp -1.5     # two-pass loudness to -14 LUFS; -1.5 dBTP leaves room for AAC
-node $S/scripts/audio.mjs mux    picture.mp4 final.wav out.mp4   # the delivered file is re-measured; exit 1 if off target
-node $S/scripts/audio.mjs credits audio-plan.json credits.md     # attribution lines for the description, every source listed
-node $S/scripts/audio.mjs words  audio-plan.json timing.json     # word timings for captions and visemes (lip sync)
+node scripts/audio.mjs check  audio-plan.json                 # every cue has a file and its rights paperwork
+node scripts/audio.mjs mix    audio-plan.json mix.wav         # placed, music ducked under voice, cut to the picture's length
+node scripts/audio.mjs finish mix.wav final.wav --tp -1.5     # two-pass loudness to -14 LUFS; -1.5 dBTP leaves room for AAC
+node scripts/audio.mjs mux    picture.mp4 final.wav out.mp4   # the delivered file is re-measured; exit 1 if off target
+node scripts/audio.mjs credits audio-plan.json credits.md     # attribution lines for the description, every source listed
+node scripts/audio.mjs words  audio-plan.json timing.json     # word timings for captions and visemes (lip sync)
 ```
 
 The animspec render scripts take the result directly: `scene.mjs --audio final.wav` (pixel scenes), and the

@@ -7,8 +7,8 @@
 | Broadcast (EBU R128) | -23 LUFS | -1 dBTP |
 
 ```bash
-node $S/scripts/audio.mjs finish mix.wav final.wav --lufs -14 --tp -1.5
-node $S/scripts/audio.mjs mux picture.mp4 final.wav out.mp4 --lufs -14 --tp -1
+node scripts/audio.mjs finish mix.wav final.wav --lufs -14 --tp -1.5
+node scripts/audio.mjs mux picture.mp4 final.wav out.mp4 --lufs -14 --tp -1
 ```
 
 `finish` measures, then normalises with ffmpeg's two-pass `loudnorm` (linear), then measures what it wrote. `mux` copies

@@ -13,7 +13,7 @@ metadata:
 
 Turn a song into a full 16:9 video and a recomposed 9:16 short. The aim is a
 video people choose to keep watching and remember, not one that tricks them
-into staying. Paths below are relative to this skill's folder.
+into staying. References (`references/…`) are in this skill's folder; commands run from your project.
 
 ## Workflow
 
@@ -27,11 +27,14 @@ project's dependencies, so create one first:
 mkdir ~/videos/my-project && cd ~/videos/my-project && npm init -y
 npm install animspec@0.13.0 @napi-rs/canvas@1.0.11
 node --version; ffmpeg -version | head -1; ffprobe -version | head -1
-S=/path/to/animspec-music-video          # this skill's folder; run its scripts as node $S/scripts/<name>.mjs
+S=/path/to/animspec-music-video          # this skill's folder
+cp -R "$S/scripts" ./scripts           # the scripts beside node_modules (copy again after updating the skill)
+node scripts/doctor.mjs               # all "ok", or it prints the fix
 ```
 
-The kit is ESM: `import { … } from "animspec"`, never `require`. Every command below runs from the project
-folder, with `scripts/…` meaning `$S/scripts/…`.
+The kit is ESM: `import { … } from "animspec"`, never `require`. Node finds a script's packages from the script's own folder, so the scripts must sit in the project beside
+`node_modules`; run from the skill folder they fail with `Cannot find package '@napi-rs/canvas'`. Every command
+below runs from the project folder, and `scripts/…` is your copy.
 
 Record whether you can view images. Ask whether the user has the right to use the song, if they haven't said.
 

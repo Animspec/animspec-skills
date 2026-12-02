@@ -5,12 +5,12 @@ a tutorial with a student's questions, a news desk, a trailer with two character
 talk to each other. The flow:
 
 ```bash
-node $S/scripts/dialogue.mjs plan script.txt audio-plan.json         # one voice cue per line, in order
+node scripts/dialogue.mjs plan script.txt audio-plan.json         # one voice cue per line, in order
 python providers/kokoro_say.py --plan audio-plan.json                 # or any provider: fill each cue's file
-node $S/scripts/dialogue.mjs layout audio-plan.json                   # time the turns from the real audio; match levels
-node $S/scripts/dialogue.mjs captions audio-plan.json captions.vtt     # speaker-labelled captions (or .srt)
-node $S/scripts/audio.mjs check audio-plan.json && node $S/scripts/audio.mjs mix audio-plan.json mix.wav
-node $S/scripts/audio.mjs finish mix.wav final.wav --lufs -16 --tp -1.5   # -16 for a podcast feed, -14 for video
+node scripts/dialogue.mjs layout audio-plan.json                   # time the turns from the real audio; match levels
+node scripts/dialogue.mjs captions audio-plan.json captions.vtt     # speaker-labelled captions (or .srt)
+node scripts/audio.mjs check audio-plan.json && node scripts/audio.mjs mix audio-plan.json mix.wav
+node scripts/audio.mjs finish mix.wav final.wav --lufs -16 --tp -1.5   # -16 for a podcast feed, -14 for video
 ```
 
 ## The script

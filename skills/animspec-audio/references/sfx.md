@@ -14,8 +14,8 @@ Save each downloaded effect's page or licence as its proof, the same as music (l
 ## The chip presets
 
 ```bash
-node $S/scripts/chip.mjs list
-node $S/scripts/chip.mjs sfx match sfx/match.wav [--pitch 4]
+node scripts/chip.mjs list
+node scripts/chip.mjs sfx match sfx/match.wav [--pitch 4]
 ```
 
 `blip select turn wrong match sparkle step hit land coin door whoosh`. `--pitch` shifts in semitones: vary repeated

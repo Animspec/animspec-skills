@@ -11,8 +11,10 @@ metadata:
 
 # animspec podcast
 
-A conversation, on screen. Paths below are relative to this skill's folder; run scripts as `node $S/scripts/<name>.mjs`.
-Set up a project folder like the other skills (`npm init -y`, `npm install animspec@0.13.0 @napi-rs/canvas@1.0.11`).
+A conversation, on screen. Set up a project like the other skills: `npm init -y`, `npm install animspec@0.13.0 @napi-rs/canvas@1.0.11`, then
+`cp -R "$S/scripts" ./scripts` (Node finds packages from the script's own folder, so the scripts must sit beside
+`node_modules`) and `node scripts/doctor.mjs`. Commands below run from the project folder.
+
 
 ## What this skill does not do
 
@@ -40,7 +42,7 @@ with their initials? Where will it be published (16:9 episode, 9:16 clips, both)
   node $A/scripts/dialogue.mjs layout audio-plan.json          # -> dialogue.json
   node $A/scripts/audio.mjs mix audio-plan.json mix.wav && node $A/scripts/audio.mjs finish mix.wav episode.wav --tp -1.5
   ```
-- **Recorded**: `node $S/scripts/podcast.mjs import transcript.vtt dialogue.json --audio episode.wav`. VTT voice tags
+- **Recorded**: `node scripts/podcast.mjs import transcript.vtt dialogue.json --audio episode.wav`. VTT voice tags
   (`<v Dana>`) or `Dana: ...` cues name the speakers; consecutive cues by one speaker merge into one line. Finish the
   audio's loudness with animspec-audio `finish` if it isn't already.
 
@@ -52,9 +54,9 @@ Show the speakers, their portraits or badges, the title and show name, and the f
 ### 3. Build and render
 
 ```bash
-node $S/scripts/podcast.mjs build dialogue.json episode.wav ep --title "Episode title" --show "Show name" \
+node scripts/podcast.mjs build dialogue.json episode.wav ep --title "Episode title" --show "Show name" \
      --portrait dana=dana.png --rig lee=packs/lee            # optional: a portrait, a rig, or (neither) a badge with initials
-node $S/scripts/render.mjs ep/project.json ep/episode.mp4 --draft   # look, then render without --draft
+node scripts/render.mjs ep/project.json ep/episode.mp4 --draft   # look, then render without --draft
 ```
 
 **Speakers don't have to be pictures.** `--rig zib=packs/zib` makes a speaker a cartoon rig from animspec-character
@@ -72,15 +74,15 @@ captions follow the words (`--names` prefixes the speaker's name). Long episodes
 ### Skits: characters acting the scene
 
 For a sketch rather than a conversation (objects coming alive, a cartoon scene), stage the cast with a timeline:
-`node $S/scripts/skit.mjs build timeline.json` then `render.mjs project.json skit.mp4`. Beats enter, exit, act, flip,
+`node scripts/skit.mjs build timeline.json` then `render.mjs project.json skit.mp4`. Beats enter, exit, act, flip,
 swap sets and show props; talking is automatic. See [references/skits.md](references/skits.md) and
 `examples/kitchen-timeline.json`.
 
 ### 4. Clips
 
 ```bash
-node $S/scripts/podcast.mjs moments dialogue.json --min 20 --max 45     # whole exchanges, ranked; never starts on an "mm-hm"
-node $S/scripts/podcast.mjs build dialogue.json episode.wav clip1 --format 9:16 --from 312.4 --to 351.0 --title "..."
+node scripts/podcast.mjs moments dialogue.json --min 20 --max 45     # whole exchanges, ranked; never starts on an "mm-hm"
+node scripts/podcast.mjs build dialogue.json episode.wav clip1 --format 9:16 --from 312.4 --to 351.0 --title "..."
 ```
 
 A clip cuts the audio, shifts the lines and lays the screen out vertically: speakers on top, big captions in the lower

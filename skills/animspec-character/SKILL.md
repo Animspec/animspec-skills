@@ -12,7 +12,7 @@ metadata:
 # animspec character
 
 Design a character with the user, then build it as an **asset pack**: a folder of PNGs plus `pack.json`, which the
-music-video, documentary and other skills place, pose and animate. Paths are relative to this folder.
+music-video, documentary and other skills place, pose and animate. References (`references/…`, `examples/…`) are in this skill's folder; commands run from your project.
 
 ## Workflow
 
@@ -26,11 +26,14 @@ project's dependencies, so create one first:
 mkdir ~/videos/my-project && cd ~/videos/my-project && npm init -y
 npm install animspec@0.13.0 @napi-rs/canvas@1.0.11
 node --version; ffmpeg -version | head -1; ffprobe -version | head -1
-S=/path/to/animspec-character          # this skill's folder; run its scripts as node $S/scripts/<name>.mjs
+S=/path/to/animspec-character          # this skill's folder
+cp -R "$S/scripts" ./scripts           # the scripts beside node_modules (copy again after updating the skill)
+node scripts/doctor.mjs               # all "ok", or it prints the fix
 ```
 
-The kit is ESM: `import { … } from "animspec"`, never `require`. Every command below runs from the project
-folder, with `scripts/…` meaning `$S/scripts/…`.
+The kit is ESM: `import { … } from "animspec"`, never `require`. Node finds a script's packages from the script's own folder, so the scripts must sit in the project beside
+`node_modules`; run from the skill folder they fail with `Cannot find package '@napi-rs/canvas'`. Every command
+below runs from the project folder, and `scripts/…` is your copy. Examples are in `$S/examples/`: copy the one you start from into `drawings/`.
 
 ### 1. Brief
 
