@@ -3,7 +3,7 @@
 // animspec-pixel-sprite: build, sheet and check. Run `node sprite.mjs` for usage.
 import fs from "node:fs"; import path from "node:path";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
-import { buildSprite, loadModule, SIZES, ERAS, isRgb555, dimsOf, renderHi, quantizeCanvas, cleanup, autoPalette } from "./sprite-lib.mjs";
+import { buildSprite, loadModule, SIZES, ERAS, isRgb555, dimsOf, renderHi, quantizeCanvas, cleanup, autoPalette, exactScale } from "./sprite-lib.mjs";
 import { readPack } from "./pack.mjs";
 import { die } from "./lib.mjs";
 
@@ -36,7 +36,7 @@ if (cmd === "build") {
   const pack = readPack(args[0]), ids = Object.entries(pack.parts).filter(([, p]) => p.role === "loop").map(([id]) => id), SW = pack.design.width ?? pack.design.size, SH = pack.design.height ?? pack.design.size;
   const par = String(flag("par", "1:1")).split(":").map(Number), maxN = Math.max(...ids.map((i) => pack.parts[i].cols));
   let K = Number(flag("scale", 0)) || Math.max(2, Math.min(8, Math.floor(1500 / (maxN * (SW + 2)))));
-  if (par[0] !== par[1]) K = Math.max(par[1], Math.round(K / par[1]) * par[1]);         // 8:7 needs a whole number of screen pixels: 7 tall, 8 wide
+  if (par[0] !== par[1]) K = exactScale(K, par.join(":"));         // 8:7 needs a whole number of screen pixels: 7 tall, 8 wide
   const kx = (K * par[0]) / par[1], ky = K, cw = SW * kx, ch = SH * ky, cell = cw + 8;
   const W = Math.max(maxN * cell + 20, 760), rowH = ch + 34, H = 40 + ids.length * rowH + (SH + 50) + 70, c = createCanvas(W, H), g = c.getContext("2d"); g.imageSmoothingEnabled = false;
   g.fillStyle = "#2b2838"; g.fillRect(0, 0, W, H); g.font = "bold 15px sans-serif"; g.fillStyle = "#fff"; g.fillText(`${pack.name}  ${SW}x${SH}  ${pack.design.bpm} BPM  shown at ${kx}x${ky} screen px per pixel${par[0] !== par[1] ? ` (pixel aspect ${par.join(":")})` : ""}`, 10, 24);
@@ -105,7 +105,7 @@ if (cmd === "build") {
     if (fr.length > 1 && seamD > Math.max(big * 1.5, 12)) warns.push(`${id}: loop seam jumps ${seamD} pixels (the biggest step inside the loop is ${big}); the last drawing should lead into the first`);
     if (dup > fr.length / 2) warns.push(`${id}: ${dup} of ${fr.length - 1} drawings repeat the one before; fewer drawings per beat would do`);
     if (strays) warns.push(`${id}: ${strays} stray pixel${strays > 1 ? "s" : ""} with no neighbour (unless it is a spark on purpose, remove it)`);
-    if (edges) warns.push(`${id}: ${edges} drawn pixels touch the canvas edge; art may be clipped`);
+    if (edges) (pack.design.fit === "box" ? info : warns).push(`${id}: ${edges} drawn pixels touch the canvas edge; ${pack.design.fit === "box" ? "meta.fit is \"box\", so that is meant" : "art may be clipped (set meta.fit: \"box\" if the art is meant to fill its box)"}`);
     const lo = Math.min(...bottoms), hi = Math.max(...bottoms);
     if (!/jump|hop|fall|fly|float|dodge/.test(loopName) && hi - lo > 1 && p.role === "loop") warns.push(`${id}: feet move ${hi - lo} rows (${lo}..${hi}); a grounded loop should keep its lowest pixel within 1 row`);
     if (lt) { const sec = fr.length / p.fps; if (Math.abs(sec - lt.beats * 60 / pack.design.bpm) > 0.002) errors.push(`${id}: ${fr.length} drawings at ${p.fps} fps last ${sec.toFixed(3)}s, not ${lt.beats} beats at ${pack.design.bpm} BPM`); if (lt.hitFrame !== undefined && lt.hitFrame >= fr.length) errors.push(`${id}: hit drawing ${lt.hitFrame} is outside the loop`); info.push(`${id}: ${fr.length} drawings, ${lt.beats} beat${lt.beats > 1 ? "s" : ""} (${(fr.length / p.fps).toFixed(3)}s), feet rows ${lo}..${hi}, seam ${seamD}px${lt.hitFrame !== undefined ? `, hit ${lt.hitFrame}` : ""}`); }

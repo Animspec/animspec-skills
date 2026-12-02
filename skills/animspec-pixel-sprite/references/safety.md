@@ -31,6 +31,12 @@ The limit is more than three flashes in any one second over a quarter of the fra
 luminance. At 100 BPM a beat is 0.6 s, so **a flash on every beat is 1.7 per second**: fine alone, not when two
 effects or a camera cut also land on the beat. Budget them.
 
+## The effect helpers
+
+`scripts/fx.mjs` makes the safe choice the easy one: `hitSwap` refuses a near-white flash, `ring` draws an aura as an outline,
+`sparks` and `dust` stay within 24 px, and `flashBudget([hit times in seconds])` tells you how many flashes a second your timeline
+makes before you render (at most 3). They make passing likely, not certain: run `check-flash` on the render.
+
 ## Patterns are not checked
 
 The tool does not check patterns. Pixel art is made of regular blocks, so do not fill the frame with a close

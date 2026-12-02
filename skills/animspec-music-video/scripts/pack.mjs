@@ -7,15 +7,16 @@ import { sha256 } from "./lib.mjs";
 
 export const ID = /^[a-z][a-z0-9-]{0,15}$/;
 /** Write a pack. parts: { id: { canvas, cols?, rows?, count?, fps?, frames?: [names], anchor?: [x, y] in 0..1, role, note } }.
- *  A sheet is a grid of cols x rows cells read row by row; count is how many cells are used (default all). */
-export function writePack(dir, { kind, name, style, design, parts, notes = "" }) {
+ *  A sheet is a grid of cols x rows cells read row by row; count is how many cells are used (default all).
+ *  pixelArt: true marks true-pixel art, so partLayer scales it with smoothing "nearest". */
+export function writePack(dir, { kind, name, style, design, parts, notes = "", pixelArt = false }) {
   fs.mkdirSync(dir, { recursive: true }); const out = {};
   for (const [id, p] of Object.entries(parts)) {
     if (!ID.test(id)) throw new Error(`part id "${id}": lowercase letters, digits and -, starting with a letter, at most 16`);
     const file = `${id}.png`, cols = p.cols ?? 1, rows = p.rows ?? 1; fs.writeFileSync(path.join(dir, file), p.canvas.toBuffer("image/png"));
     out[id] = { file, sha256: sha256(path.join(dir, file)), width: p.canvas.width, height: p.canvas.height, cols, ...(rows > 1 ? { rows } : {}), ...(p.count && p.count !== cols * rows ? { count: p.count } : {}), cellWidth: p.canvas.width / cols, cellHeight: p.canvas.height / rows, ...(p.frames ? { frames: p.frames } : {}), ...(p.fps !== undefined ? { fps: p.fps } : {}), anchor: p.anchor ?? [0.5, 1], role: p.role, ...(p.note ? { note: p.note } : {}) };
   }
-  const pack = { format: "animspec-pack/1", kind, name, style, design, notes, parts: out };
+  const pack = { format: "animspec-pack/1", kind, name, ...(pixelArt ? { pixelArt: true } : {}), style, design, notes, parts: out };
   fs.writeFileSync(path.join(dir, "pack.json"), JSON.stringify(pack, null, 1) + "\n"); return pack;
 }
 /** Read and check a pack: every file present, unchanged and the size it says. */

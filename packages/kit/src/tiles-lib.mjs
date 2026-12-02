@@ -2,7 +2,7 @@
 // quantized cell by cell to a 15-colour RGB555 background palette: the same idea as drawHi sprites, for backgrounds.
 import { createCanvas, ImageData } from "@napi-rs/canvas";
 import { GLYPHS } from "./font.mjs";
-import { DIGITS, quantizeCanvas, isRgb555 } from "./sprite-lib.mjs";
+import { DIGITS, quantizeCanvas, isRgb555, scaleCanvas } from "./sprite-lib.mjs";
 
 /** A seeded random number generator (mulberry32): the same seed always gives the same tile texture. */
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -24,8 +24,17 @@ export class Stage {
     const P = { ".": [[0, 6]], ",": [[0, 6], [0, 7]], "!": [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4], [0, 6]], ":": [[0, 2], [0, 4]] }, draw = (ox, oy, col) => { let cx = x + ox; for (const ch of str.toUpperCase()) { if (ch === " ") { cx += 4; continue; } if (P[ch]) { for (const [i, j] of P[ch]) this.set(cx + i, y + oy + j, col); cx += 3; continue; } const g = GLYPHS[ch]; if (!g) throw new Error(`no pixel letter for "${ch}"`); for (let c = 0; c < 5; c++) { const bits = parseInt(g.slice(c * 2, c * 2 + 2), 16); for (let r = 0; r < 7; r++) if ((bits >> r) & 1) this.set(cx + c, y + oy + r, col); } cx += 6; } return cx - x; };
     if (shadow) draw(1, 1, shadow); return draw(0, 0, hx);
   }
-  /** A canvas at kx x ky screen pixels per stage pixel (nearest neighbour: no smoothing, no blending). */
-  toCanvas(kx = 1, ky = kx) { const n = createCanvas(this.w, this.h); n.getContext("2d").putImageData(new ImageData(this.d, this.w, this.h), 0, 0); const c = createCanvas(Math.round(this.w * kx), Math.round(this.h * ky)), g = c.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(n, 0, 0, c.width, c.height); return c; }
+  /** A canvas at kx x ky screen pixels per stage pixel: nearest neighbour for whole numbers, sharp bilinear for a fraction
+   *  (an 8:7 stage whose height is not a multiple of 7; see scaleCanvas and parScale). */
+  toCanvas(kx = 1, ky = kx) { const n = createCanvas(this.w, this.h); n.getContext("2d").putImageData(new ImageData(this.d, this.w, this.h), 0, 0); return scaleCanvas(n, kx, ky); }
+  /** The camera: a w x h window of this stage with its top-left at (x, y), clamped inside, at whole pixels (a scroll register
+   *  holds whole pixels). Draw the map once, then view() it every frame; sprites are blitted onto the view, in screen coordinates. */
+  view(x, y, w = 256, h = 224) {
+    if (w > this.w || h > this.h) throw new Error(`view ${w}x${h} is larger than the ${this.w}x${this.h} map`);
+    const ox = Math.max(0, Math.min(this.w - w, Math.round(x))), oy = Math.max(0, Math.min(this.h - h, Math.round(y))), s = new Stage(w, h);
+    for (let j = 0; j < h; j++) s.d.set(this.d.subarray(((oy + j) * this.w + ox) * 4, ((oy + j) * this.w + ox + w) * 4), j * w * 4);
+    s.x = ox; s.y = oy; return s;
+  }
 }
 
 /** Build a tile map.
@@ -52,7 +61,9 @@ export function buildMap(spec, { phase = 0 } = {}) {
   } }
   // hardware-ish counts: 8 x 8 tiles of a 4bpp layer (VRAM holds 1024 of them per layer)
   const u8 = new Set(); for (let y = 0; y < stage.h; y += 8) for (let x = 0; x < stage.w; x += 8) { let k = ""; for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) k += stage.get(x + i, y + j) + ";"; u8.add(k); }
-  const stats = { cells: cols * rows, unique16: uniq.size, unique8: u8.size, palettes: Object.fromEntries(Object.entries(palettes).map(([n, p]) => [n, { defined: p.colors.length, used: used[n]?.size ?? 0, rgb555: p.colors.every(isRgb555) }])) };
+  // A map larger than one screen is scrolled with Stage.view(); every tile it can reach must be in VRAM at once (no streaming is
+  // modelled), so these counts are for the WHOLE map, not the window on screen. A room transition is a second map module.
+  const stats = { cells: cols * rows, screens: +((cols * T * rows * T) / (256 * 224)).toFixed(2), unique16: uniq.size, unique8: u8.size, palettes: Object.fromEntries(Object.entries(palettes).map(([n, p]) => [n, { defined: p.colors.length, used: used[n]?.size ?? 0, rgb555: p.colors.every(isRgb555) }])) };
   return { stage, ids, tiles: [...uniq.values()], stats, cols, rows, T };
 }
 

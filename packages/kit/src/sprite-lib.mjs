@@ -5,7 +5,7 @@ import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { Pixels, LIMIT } from "./pixels.mjs";
 import { PAL, RAMPS } from "./art.mjs";
 import { writePack, partLayer } from "./pack.mjs";
-import { readJson, writeJson } from "./lib.mjs";
+import { writeJson } from "./lib.mjs";
 
 export { Pixels };
 export const SIZES = [16, 32, 64];
@@ -250,15 +250,13 @@ export function buildSprite(mod, dir, { bpm = 100, grid = false } = {}) {
   }
   const first = Object.values(drawn)[0].frames[0];
   parts[`${id}-still`.slice(0, 16)] = { canvas: sheetCanvas([first], meta.palette.colors), anchor, role: "cutout", note: "first drawing of the first loop, one cell" };
-  const design = { size: W === H ? W : Math.max(W, H), width: W, height: H, bpm, ...(meta.era ? { era: meta.era } : {}), palette: meta.palette.colors, ramps: meta.palette.ramps ?? {}, loops: Object.fromEntries(Object.entries(drawn).map(([n, d]) => [n, d.timing])), ground, ...(meta.design ?? {}) };
-  const pack = writePack(dir, { kind: "sprite", name: meta.name, style: meta.style ?? `pixel-${W}x${H}`, design, parts, notes: meta.notes ?? "" });
-  // writePack does not write pixelArt, and partLayer reads it to choose smoothing "nearest". Add it, then re-read.
-  const file = path.join(dir, "pack.json"), j = readJson(file); j.pixelArt = true; writeJson(file, { format: j.format, kind: j.kind, name: j.name, pixelArt: true, style: j.style, design: j.design, notes: j.notes, parts: j.parts });
+  const design = { size: W === H ? W : Math.max(W, H), width: W, height: H, bpm, ...(meta.era ? { era: meta.era } : {}), palette: meta.palette.colors, ramps: meta.palette.ramps ?? {}, loops: Object.fromEntries(Object.entries(drawn).map(([n, d]) => [n, d.timing])), ground, ...(meta.fit ? { fit: meta.fit } : {}), ...(meta.design ?? {}) };
+  const pack = writePack(dir, { kind: "sprite", name: meta.name, pixelArt: true, style: meta.style ?? `pixel-${W}x${H}`, design, parts, notes: meta.notes ?? "" });
   if (grid) {
     const roles = Object.fromEntries(meta.palette.colors.map((h, i) => [`p${i + 1}`, h])), colors = meta.palette.colors.map((_, i) => `p${i + 1}`).join(",");
     for (const [name, d] of Object.entries(drawn)) writeJson(path.join(dir, `${id}-${name}.grid.json`), { size: meta.size, width: W, height: H, fps: d.timing.fps, roles, colors, patterns: d.frames.map(String) });
   }
-  return { pack: { ...pack, pixelArt: true }, drawn, id };
+  return { pack, drawn, id };
 }
 
 // ---------- video helpers ----------
@@ -285,6 +283,24 @@ export async function feetFraction(pack, id) {
 export async function placeOnGround(pack, id, { x = 0.5, ground = 0.88, height = 0.4, dims = { width: 1920, height: 1080 }, play = true, ...rest } = {}) {
   const p = pack.parts[id], feet = await feetFraction(pack, id), ay = p.anchor[1], hCell = height;   // partLayer puts the anchor at y
   return partLayer(pack, id, { x, y: ground - (feet - ay) * hCell, height, play, dims, ...rest });
+}
+/** Screen pixels per art pixel for a pixel aspect ("8:7": each pixel 8 wide for 7 tall, the SNES picture). k is the height in
+ *  screen pixels; kx = k x 8 / 7. exact is true when both are whole numbers, so every column has the same width. */
+export function parScale(k, par = "1:1") {
+  const [a, b] = String(par).split(":").map(Number); if (!(a > 0 && b > 0)) throw new Error(`pixel aspect "${par}": use W:H such as 1:1 or 8:7`);
+  const kx = (k * a) / b; return { kx, ky: k, exact: Number.isInteger(k) && Math.abs(kx - Math.round(kx)) < 1e-9, a, b };
+}
+/** The scale nearest k (at least one step) that keeps a pixel aspect exact: for 8:7 a multiple of 7 (7 tall, 8 wide). */
+export function exactScale(k, par = "1:1") { const { a, b } = parScale(1, par), g = (x, y) => (y ? g(y, x % y) : x), step = b / g(a, b); return Math.max(step, Math.round(k / step) * step); }
+/** Scale a true-pixel canvas by kx x ky. Whole numbers: nearest neighbour, crisp. A fraction (8:7 at a height that is not a
+ *  multiple of 7): nearest up to the next whole scale, then one smooth step down ("sharp bilinear"), so columns stay an even
+ *  width with at most one blended screen pixel at an edge, instead of nearest's mix of 3- and 4-pixel columns. */
+export function scaleCanvas(src, kx, ky = kx) {
+  const W = Math.round(src.width * kx), H = Math.round(src.height * ky), out = createCanvas(W, H), g = out.getContext("2d");
+  const whole = Number.isInteger(kx) && Number.isInteger(ky);
+  if (whole) { g.imageSmoothingEnabled = false; g.drawImage(src, 0, 0, W, H); return out; }
+  const up = createCanvas(src.width * Math.ceil(kx), src.height * Math.ceil(ky)), ug = up.getContext("2d"); ug.imageSmoothingEnabled = false; ug.drawImage(src, 0, 0, up.width, up.height);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "low"; g.drawImage(up, 0, 0, W, H); return out;   // "low" is plain bilinear: a blend reaches only the pixel at an edge
 }
 /** The largest whole pixelsPerPixel that keeps a sprite under a fraction of the frame height. */
 export const crispScale = (size, frac, height = 1080) => Math.max(1, Math.floor((frac * height) / size));

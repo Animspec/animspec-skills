@@ -10,7 +10,8 @@
 
 The grid-layer route (below) caps a canvas at **64 x 64**, so nothing here goes bigger. Make the canvas
 roomy: leave **1 px margin** around the art and **2 rows under the feet** at 32 px for the shadow. Art that
-touches the edge is clipped by a swing, and `sprite.mjs check` warns about it.
+touches the edge is clipped by a swing, and `sprite.mjs check` warns about it. A small sprite that is meant to fill its box (a 16 x 24
+overworld character) sets `meta.fit: "box"`; `check` then reports edge pixels as information instead of a warning.
 
 On screen a 32 px sprite at 6 screen pixels per pixel is 192 px tall: a good height beside a vector character
 at 1080p. 16 px at 8x is 128 px; 64 px at 4x is 256 px. See [mixing-styles.md](mixing-styles.md).

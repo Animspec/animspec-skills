@@ -47,3 +47,54 @@ test("buildMap quantizes opaque tiles onto a 15-colour RGB555 palette and reuses
   assert.ok(m.stage instanceof Stage && m.stage.w === 32);
   const a = rng(7), b = rng(7); assert.equal(a(), b());
 });
+
+// ---- issues #15, #17, #18, #19, #20 ----
+import fs from "node:fs"; import os from "node:os"; import path from "node:path"; import { execFileSync } from "node:child_process";
+import { parScale, exactScale, scaleCanvas, buildSprite, loadModule } from "../packages/kit/src/sprite-lib.mjs";
+import { writePack, readPack } from "../packages/kit/src/pack.mjs";
+import { hitSwap, flashPixels, sparks, ring, twinkle, dust, flashBudget, FX_MAX_RADIUS } from "../packages/kit/src/fx.mjs";
+const tmpdir = () => fs.mkdtempSync(path.join(os.tmpdir(), "sprtest-"));
+const SKILL = path.resolve("skills/animspec-pixel-sprite");
+
+test("writePack writes pixelArt when asked, and a sprite build has it without patching (#15)", () => {
+  const d = tmpdir(), cv = createCanvas(8, 8);
+  assert.equal(writePack(d, { kind: "x", name: "a", style: "s", design: {}, parts: { a: { canvas: cv, role: "cutout" } }, pixelArt: true }).pixelArt, true);
+  assert.equal(readPack(d).pixelArt, true);
+  const e = tmpdir(); writePack(e, { kind: "x", name: "a", style: "s", design: {}, parts: { a: { canvas: cv, role: "cutout" } } });
+  assert.equal("pixelArt" in JSON.parse(fs.readFileSync(path.join(e, "pack.json"), "utf8")), false);
+});
+
+test("8:7 scales: exact only at multiples of 7; a fraction is drawn with even columns (#18)", () => {
+  assert.deepEqual([parScale(7, "8:7").kx, parScale(7, "8:7").exact, parScale(3, "8:7").exact, parScale(3, "1:1").exact], [8, true, false, true]);
+  assert.deepEqual([exactScale(3, "8:7"), exactScale(10, "8:7"), exactScale(4, "1:1")], [7, 7, 4]);
+  // 1-pixel white/black stripes at 3.43 x 3: every white column is 2-3 solid screen pixels with at most one blended pixel at each edge
+  const src = createCanvas(14, 1), g = src.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, 14, 1); for (let x = 0; x < 14; x += 2) { g.fillStyle = "#fff"; g.fillRect(x, 0, 1, 1); }
+  const out = scaleCanvas(src, 24 / 7, 3), d = out.getContext("2d").getImageData(0, 1, out.width, 1).data, row = [...Array(out.width)].map((_, x) => (d[x * 4] > 220 ? "#" : d[x * 4] > 35 ? "+" : ".")).join("");
+  assert.equal(out.width, 48); assert.ok(!/\+\+/.test(row), row); assert.ok(row.match(/#+/g).every((r) => r.length >= 2 && r.length <= 4), row);
+});
+
+test("fx helpers stay in the given colours, refuse a white flash, and cap their size (#20)", () => {
+  const pal = palette({ ink: "#1a1024", body: ramp("#c25ab0", 3), cream: "#f4f0dc", white: "#ffffff" }, { era: "snes" });
+  assert.throws(() => hitSwap(pal, "white"), /near white/);
+  const sw = hitSwap(pal, "cream", { as: "digit" }); assert.equal(sw(pal.c.ink), undefined); assert.equal(sw(pal.c.body[1]), pal.c.cream);
+  const px = new Pixels(8, 8).rect(2, 2, 4, 4, pal.c.body[0]).set(1, 1, pal.c.ink); flashPixels(px, pal, "cream");
+  assert.equal(px.cells[3][3], pal.c.cream); assert.equal(px.cells[1][1], pal.c.ink);
+  const big = new Pixels(64, 64), seen = new Set(); sparks(big, { cx: 32, cy: 32, t: 1, r0: 3, r1: 99, colours: ["1", "2"], core: "3" }); ring(big, 32, 32, 99, "4"); twinkle(big, 10, 10, 9, "5"); dust(big, { x: 32, y: 60, beat: 1, colours: ["6", "7", "8"] });
+  big.cells.forEach((r, y) => r.forEach((c, x) => { if (c !== ".") { seen.add(c); if (["1", "2", "4"].includes(c)) assert.ok(Math.hypot(x - 32, y - 32) <= FX_MAX_RADIUS + 2.5); } }));
+  assert.ok([...seen].every((c) => "1245678".includes(c)));
+  assert.deepEqual(flashBudget([0, 0.6, 1.2]), { perSecond: 2, ok: true }); assert.equal(flashBudget([0, 0.3, 0.6, 0.9]).ok, false);
+});
+
+test("Stage.view is a whole-pixel window clamped to the map, and the wide map counts tiles over the whole map (#19)", async () => {
+  const st = new Stage(40, 20); st.set(30, 5, "#ff0000"); const v = st.view(25.4, -3, 10, 10);
+  assert.deepEqual([v.x, v.y, v.w, v.h, v.get(5, 5)], [25, 0, 10, 10, "#ff0000"]); assert.equal(st.view(99, 0, 10, 10).x, 30); assert.throws(() => st.view(0, 0, 50, 10));
+  const { spec } = await import(path.join(SKILL, "examples/rpg-wide.mjs")), m = buildMap(spec);
+  assert.deepEqual([m.cols, m.rows, m.stats.screens], [32, 14, 2]); assert.ok(m.stats.unique8 <= 1024, `${m.stats.unique8} unique 8x8`);
+});
+
+test("the 16x24 overworld Mote is its own drawing and passes check, with edge pixels as info under fit box (#17)", async () => {
+  const d = tmpdir(), mod = await loadModule(path.join(SKILL, "examples/mote-rpg.mjs"));
+  assert.equal(mod.drawHi, undefined); const { pack } = buildSprite(mod, d, { bpm: 100 }); assert.equal(pack.design.fit, "box");
+  const outp = execFileSync("node", [path.resolve("packages/kit/src/sprite.mjs"), "check", d], { encoding: "utf8" });
+  assert.match(outp, /meta\.fit is "box"/); assert.doesNotMatch(outp, /WARN .*canvas edge/); assert.match(outp.trim().split("\n").at(-1), /^ok/);
+});

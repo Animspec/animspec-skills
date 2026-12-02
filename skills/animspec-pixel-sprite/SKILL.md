@@ -90,7 +90,9 @@ Without `era`, only the general rules apply.
 
 **Maps.** For a field screen or level, [references/tiles-and-maps.md](references/tiles-and-maps.md): `tiles-lib.mjs` draws 16 x 16 tiles at high resolution
 and quantizes them to background palettes, `tilemap.mjs` checks a map module, and `examples/mote-rpg-level.mjs` puts sprites, a text box and a
-beat timeline on `examples/rpg-level.mjs`. A sprite at overworld size is the same `drawHi` drawing at half size.
+beat timeline on `examples/rpg-level.mjs`; `examples/mote-rpg-scroll.mjs` scrolls a camera (`stage.view`) over a map two screens wide.
+A sprite at overworld size (16 x 24) is **its own pixel drawing**, not the big one shrunk (`examples/mote-rpg.mjs`). Hits and effects come
+from `scripts/fx.mjs` (palette colours, small, flash-aware).
 
 ### 3. Preview and flash check
 
@@ -128,5 +130,5 @@ Keep the sheets and `pack.json` together: the digests in `pack.json` fail if a P
 ## Scripts
 
 All scripts are copies of the kit (see [references/vendored-scripts.md](references/vendored-scripts.md)). This skill adds
-`sprite-lib.mjs`, `sprite.mjs`, `sprite-preview.mjs`, `doctor.mjs`, `tiles-lib.mjs` and `tilemap.mjs`, and uses
+`sprite-lib.mjs`, `sprite.mjs`, `sprite-preview.mjs`, `doctor.mjs`, `tiles-lib.mjs`, `tilemap.mjs` and `fx.mjs`, and uses
 `pixels.mjs`, `art.mjs`, `stage.mjs`, `font.mjs`, `pack.mjs`, `check-flash.mjs` and the rest of the kit.
