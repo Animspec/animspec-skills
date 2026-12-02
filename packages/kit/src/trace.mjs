@@ -19,13 +19,22 @@ const luma = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 /** Colours: k-means on a sample of pixels, seeded deterministically from evenly spaced picks sorted by brightness. */
 function palette(px, n, k) {
   const step = Math.max(1, Math.floor(n / 6000)), pts = []; for (let i = 0; i < n; i += step) pts.push([px[i * 3], px[i * 3 + 1], px[i * 3 + 2]]);
-  const sorted = [...pts].sort((a, b) => luma(a) - luma(b)); let cent = Array.from({ length: k }, (_, i) => [...sorted[Math.floor(((i + 0.5) / k) * sorted.length)]]);
+  // farthest-point start: the most common colour first, then each next centre is the sample most unlike every centre so
+  // far, so a small but distinct accent (an outline, eyes, a blue ocean) gets a colour of its own instead of being averaged away
+  const dist2 = (p, c) => (p[0] - c[0]) ** 2 * 0.3 + (p[1] - c[1]) ** 2 * 0.59 + (p[2] - c[2]) ** 2 * 0.11, bins = new Map();
+  for (const p of pts) { const key = (p[0] >> 4) * 256 + (p[1] >> 4) * 16 + (p[2] >> 4); bins.set(key, (bins.get(key) ?? 0) + 1); }
+  const top = [...bins.entries()].sort((x, y) => y[1] - x[1])[0][0]; let cent = [[((top >> 8) << 4) + 8, (((top >> 4) & 15) << 4) + 8, ((top & 15) << 4) + 8]];
+  const near = pts.map((p) => dist2(p, cent[0]));
+  while (cent.length < k) { let bi = 0; for (let i = 1; i < pts.length; i++) if (near[i] > near[bi]) bi = i; if (near[bi] < 40) break; const c = [...pts[bi]]; cent.push(c); for (let i = 0; i < pts.length; i++) near[i] = Math.min(near[i], dist2(pts[i], c)); }
   for (let it = 0; it < 10; it++) {
     const sum = cent.map(() => [0, 0, 0, 0]);
     for (const p of pts) { let b = 0, bd = Infinity; cent.forEach((c, j) => { const d = (p[0] - c[0]) ** 2 * 0.3 + (p[1] - c[1]) ** 2 * 0.59 + (p[2] - c[2]) ** 2 * 0.11; if (d < bd) { bd = d; b = j; } }); const s = sum[b]; s[0] += p[0]; s[1] += p[1]; s[2] += p[2]; s[3]++; }
     cent = cent.map((c, j) => (sum[j][3] ? [sum[j][0] / sum[j][3], sum[j][1] / sum[j][3], sum[j][2] / sum[j][3]] : c));
   }
-  return cent;
+  // drop edge tones: a small cluster lying between two bigger ones is the anti-aliased rim of a shape, not a colour of its own
+  const size = cent.map(() => 0); for (const p of pts) { let bi = 0, bd = Infinity; cent.forEach((c, j) => { const d = dist2(p, c); if (d < bd) { bd = d; bi = j; } }); size[bi]++; }
+  const segD = (p, a, b) => { let t = 0, L = 0; for (let k2 = 0; k2 < 3; k2++) { t += (p[k2] - a[k2]) * (b[k2] - a[k2]); L += (b[k2] - a[k2]) ** 2; } t = Math.max(0, Math.min(1, t / (L || 1))); return Math.hypot(...[0, 1, 2].map((k2) => p[k2] - a[k2] - t * (b[k2] - a[k2]))); };
+  return cent.filter((c, i) => !(size[i] < pts.length * 0.03 && cent.some((a, x) => x !== i && size[x] > size[i] * 2 && cent.some((b2, y) => y !== x && y !== i && size[y] > size[i] * 2 && segD(c, a, b2) < 22))));
 }
 /** Image -> { w, h, cols (palette), lab (Int16Array: colour per pixel), comp (component id per pixel) }. */
 /** Otsu's threshold on a brightness histogram: the cut that best separates ink from paper. */
@@ -89,6 +98,40 @@ const smooth = (pts, s, W, H) => { const n = pts.length, P = (i) => pts[(i + n) 
   let d = `M ${f(mid(0)[0])} ${f(mid(0)[1])}`; for (let i = 1; i <= n; i++) { const c = P(i), m = mid(i); d += edge(c) ? ` L ${f(c[0] * s)} ${f(c[1] * s)} L ${f(m[0])} ${f(m[1])}` : ` Q ${f(c[0] * s)} ${f(c[1] * s)} ${f(m[0])} ${f(m[1])}`; } return d + " Z"; };
 const area = (pts) => { let a = 0; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
 
+/** Centre lines of ink: Zhang-Suen thinning to a one-pixel skeleton, a chamfer distance transform for the line's
+ *  half-width, then the skeleton walked into polylines between ends and junctions. Returns [{ pts, w }] in work pixels. */
+/** A one-pixel skeleton (Zhang-Suen thinning) of a mask, with a chamfer distance transform (each inside pixel's distance
+ *  to the outside: the shape's half-thickness there). Shared by centre-line tracing and auto-rigging. */
+export function skeletonize(mask, w, h) {
+  const n = w * h, dist = new Float32Array(n); for (let i = 0; i < n; i++) dist[i] = mask[i] ? 1e9 : 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (!dist[i]) continue; if (x) dist[i] = Math.min(dist[i], dist[i - 1] + 1); if (y) dist[i] = Math.min(dist[i], dist[i - w] + 1); if (x && y) dist[i] = Math.min(dist[i], dist[i - w - 1] + 1.414); if (y && x < w - 1) dist[i] = Math.min(dist[i], dist[i - w + 1] + 1.414); }
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) { const i = y * w + x; if (!dist[i]) continue; if (x < w - 1) dist[i] = Math.min(dist[i], dist[i + 1] + 1); if (y < h - 1) dist[i] = Math.min(dist[i], dist[i + w] + 1); if (x < w - 1 && y < h - 1) dist[i] = Math.min(dist[i], dist[i + w + 1] + 1.414); if (y < h - 1 && x) dist[i] = Math.min(dist[i], dist[i + w - 1] + 1.414); }
+  const sk = Uint8Array.from(mask, (v) => (v ? 1 : 0)), P = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : sk[y * w + x]);
+  for (let changed = true; changed;) { changed = false;
+    for (const step of [0, 1]) { const del = [];
+      for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { if (!sk[y * w + x]) continue;
+        const p = [P(x, y - 1), P(x + 1, y - 1), P(x + 1, y), P(x + 1, y + 1), P(x, y + 1), P(x - 1, y + 1), P(x - 1, y), P(x - 1, y - 1)], B = p.reduce((a, v) => a + v, 0); if (B < 2 || B > 6) continue;
+        let A = 0; for (let k = 0; k < 8; k++) if (!p[k] && p[(k + 1) % 8]) A++; if (A !== 1) continue;
+        if (step === 0 ? p[0] * p[2] * p[4] || p[2] * p[4] * p[6] : p[0] * p[2] * p[6] || p[0] * p[4] * p[6]) continue; del.push(y * w + x); }
+      for (const i of del) sk[i] = 0; if (del.length) changed = true; } }
+  return { sk, dist };
+}
+function centerlines({ w, h, lab }, inkLabel = 0, minLen = 5) {
+  const n = w * h, { sk, dist } = skeletonize(Uint8Array.from(lab, (v) => (v === inkLabel ? 1 : 0)), w, h), P = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : sk[y * w + x]);
+  const N8 = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]], nb = (x, y) => N8.map(([dx, dy]) => [x + dx, y + dy]).filter(([a, b]) => P(a, b)), seen = new Uint8Array(n), lines = [];
+  const walk = (x, y, px, py) => { const pts = [[x, y]]; let cx = x, cy = y, lx = px, ly = py;
+    for (;;) { seen[cy * w + cx] = 1; const next = nb(cx, cy).filter(([a, b]) => !(a === lx && b === ly) && !(pts.length > 1 && a === pts.at(-2)[0] && b === pts.at(-2)[1]));
+      const fresh = next.filter(([a, b]) => !seen[b * w + a]); if (nb(cx, cy).length > 2 && pts.length > 1) break; if (!fresh.length) break; lx = cx; ly = cy; [cx, cy] = fresh[0]; pts.push([cx, cy]); }
+    return pts; };
+  const deg = (x, y) => nb(x, y).length, starts = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (sk[y * w + x] && deg(x, y) !== 2) starts.push([x, y]);
+  for (const [x, y] of starts) for (const [a, b] of nb(x, y)) { if (seen[b * w + a] && deg(a, b) <= 2) continue; const pts = [[x, y], ...walk(a, b, x, y)]; seen[y * w + x] = 1; if (pts.length >= minLen) lines.push(pts); }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (sk[y * w + x] && !seen[y * w + x]) { const pts = walk(x, y, -1, -1); if (pts.length >= minLen) lines.push([...pts, pts[0]]); }   // closed loops
+  return lines.map((pts) => ({ pts, w: Math.max(0.6, pts.reduce((a, [x, y]) => a + dist[y * w + x], 0) / pts.length) }));
+}
+const openPath = (pts, s) => { const f = (v) => +(v * s).toFixed(1); if (pts.length < 3) return `M ${f(pts[0][0])} ${f(pts[0][1])} L ${f(pts.at(-1)[0])} ${f(pts.at(-1)[1])}`;
+  let d = `M ${f(pts[0][0])} ${f(pts[0][1])}`; for (let i = 1; i < pts.length - 1; i++) { const m = [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2]; d += ` Q ${f(pts[i][0])} ${f(pts[i][1])} ${f(m[0])} ${f(m[1])}`; } return d + ` L ${f(pts.at(-1)[0])} ${f(pts.at(-1)[1])}`; };
+
 /** Trace an image into drawing data: { width, height, regions: [{ d, fill, ink, area }] } sorted big to small. */
 export async function traceImage(file, { colours = 8, detail = 3, width = 1920, ink = "tone", contrast = 22, lineart = false, darkLuma = 90 } = {}) {
   const LINE = { 1: { work: 800, min: 24, eps: 1 }, 2: { work: 1000, min: 16, eps: 0.9 }, 3: { work: 1200, min: 12, eps: 0.8 }, 4: { work: 1400, min: 8, eps: 0.7 }, 5: { work: 1600, min: 6, eps: 0.6 } };
@@ -108,19 +151,25 @@ export async function traceImage(file, { colours = 8, detail = 3, width = 1920, 
   regions.sort((a, b) => (lineart && a.inkFill && b.inkFill ? a.top - b.top : b.area - a.area));   // line art inks top to bottom, like drawing down the page
   const avg = [0, 0, 0]; for (let q = 0; q < R.w * R.h; q++) { const c = R.cols[R.lab[q]]; avg[0] += c[0]; avg[1] += c[1]; avg[2] += c[2]; }
   const lightest = R.cols.reduce((a, c) => (luma(c) > luma(a) ? c : a));
-  return { width, height: Math.round(R.h * s), colours: R.cols.map(hex), base: lineart ? hex(lightest) : hex(avg.map((v) => v / (R.w * R.h))), lineart, regions };
+  // line art: real pen strokes along the centre of every ink line, drawn top to bottom, longest first within a band
+  const strokes = lineart ? centerlines(R).map((l) => { const sim = rdp(l.pts, D.eps * 0.8); return { d: openPath(sim, s), w: +(l.w * 2 * s).toFixed(2), y: Math.min(...l.pts.map((p) => p[1])) * s, len: l.pts.length }; })
+    .sort((a, b) => Math.floor(a.y / (R.h * s / 12)) - Math.floor(b.y / (R.h * s / 12)) || b.len - a.len) : [];
+  return { width, height: Math.round(R.h * s), colours: R.cols.map(hex), base: lineart ? hex(lightest) : hex(avg.map((v) => v / (R.w * R.h))), lineart, strokes, ink: hex(R.cols.reduce((a, c) => (luma(c) < luma(a) ? c : a))), regions };
 }
 /** The drawing module's source: the data, and a draw(p) that fills every region, pencils the big shapes, inks the outlines. */
 export function moduleSource(data, { name = "Traced picture", source = "" } = {}) {
   return `// A traced picture: an ordinary pen drawing module, made by trace.mjs from ${source || "an image"}. Edit it like any drawing.
 // Fills come first (so the line art hides nothing), then ink strokes big shapes first: the pen draws it like an artist.
-export const meta = { name: ${JSON.stringify(name)}, kind: "trace", width: ${data.width}, height: ${data.height} };
-export const data = ${JSON.stringify({ colours: data.colours, base: data.base, lineart: !!data.lineart, regions: data.regions.map(({ d, outline, fill, ink, inkFill, area, box }) => ({ d, outline, fill, ink, ...(inkFill ? { inkFill, box } : {}), area })) })};
+export const meta = { name: ${JSON.stringify(name)}, kind: "trace", width: ${data.width}, height: ${data.height}${data.lineart ? ", inkEnd: 0.85" : ""} };
+export const data = ${JSON.stringify({ colours: data.colours, base: data.base, lineart: !!data.lineart, ink: data.ink, strokes: (data.strokes ?? []).map(({ d, w }) => ({ d, w })), regions: data.regions.map(({ d, outline, fill, ink, inkFill, area, box }) => ({ d, outline, fill, ink, ...(inkFill ? { inkFill, box } : {}), area })) })};
 export function draw(p, { inkWidth = ${Math.max(1.6, data.width / 900).toFixed(2)}, pencil = 0.004, band = ${Math.round(data.height / 40)} } = {}) {
   const big = data.regions[0]?.area ?? 1;
   for (const r of data.regions) if (r.area > big * pencil) p.pencil(r.outline);
   if (data.base) p.fill("M 0 0 L " + meta.width + " 0 L " + meta.width + " " + meta.height + " L 0 " + meta.height + " Z", data.base);   // under everything: hairline seams show this, not paper
   for (const r of data.regions) if (!r.inkFill) p.fill(r.d, r.fill);
+  // line art with centre lines: the pen draws every line along its length (the animation), and the exact traced ink
+  // shapes arrive with the final pass (inkEnd 0.85), so the last frame matches the picture
+  if (data.strokes?.length) { for (const r of data.regions) if (r.inkFill) p.fill(r.d, r.fill); for (const t of data.strokes) p.stroke(t.d, Math.max(1.2, t.w), { taper: [0.06, 0.1], wobble: 0.3, color: data.ink }); return; }
   // line art: the dark shapes draw in down the page. A big connected shape (a whole figure's linework) is cut into bands,
   // so it appears gradually instead of all at once; every piece is sorted top to bottom.
   const pieces = [];
@@ -136,7 +185,7 @@ export async function animate(file, out, { seconds = 6, hold = 2, fps = 30, pape
   const mod = await import(pathToFileURL(path.resolve(file)).href), W = mod.meta.width, H = mod.meta.height, p = new Pen(W - (W % 2), H - (H % 2), { seed: 7 }); mod.draw(p);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trace-")), total = Math.round((seconds + hold) * fps), ease = (t) => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2), recipe = { grain: true, wobble: 0.6, vignette: 0 };
   try {
-    let last; for (let f = 0; f < total; f++) { const t = Math.min(1, f / (seconds * fps)); if (t < 1 || !last) last = p.render({ paper, progress: ease(t), pencilAlpha: 0.35, recipe }); fs.writeFileSync(path.join(tmp, `f${String(f).padStart(5, "0")}.png`), last.toBuffer("image/png")); }
+    let last; for (let f = 0; f < total; f++) { const t = Math.min(1, f / (seconds * fps)); if (t < 1 || !last) last = p.render({ paper, progress: ease(t), pencilAlpha: 0.35, recipe, inkEnd: mod.meta.inkEnd ?? 0.6 }); fs.writeFileSync(path.join(tmp, `f${String(f).padStart(5, "0")}.png`), last.toBuffer("image/png")); }
     if (still) fs.writeFileSync(still, last.toBuffer("image/png"));
     const unchecked = out.replace(/\.mp4$/, "") + ".unchecked.mp4"; execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-framerate", String(fps), "-i", path.join(tmp, "f%05d.png"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "16", unchecked]);
     const { checkFlash } = await import("./check-flash.mjs"), r = await checkFlash(unchecked); if (!r.pass) return { pass: false, video: unchecked, hits: r.hits };
