@@ -21,14 +21,14 @@ reads as an existing character, change two of its defining traits.
 | Colour | black, cream and one or two greys. No hue |
 | Shading | none. A grey ground shadow at most |
 | Page | sepia film: grain and a vignette (the recipe does it) |
-| Motion | bounce on every beat, limbs swing like rope, squash on landing. Loop in 8 frames |
+| Motion | bounce on every beat, limbs swing like rope, squash on landing. A flipbook loop in 8 frames; a rig follows the song's tempo |
 | Avoid | mice with round ears, black cats with big grins, cups and mugs with straws: each is someone's character |
 
 ## `midcentury`: 1950s mid-century modern (example: `fenwick.mjs`)
 
 | | Rule |
 |---|---|
-| Line | thin, slightly shaky, hand-drawn (`w` about 3, the recipe's wobble does the shake) |
+| Line | thin, slightly shaky, hand-drawn (`w` about 3; the recipe's wobble 1.4 does the shake, so leave strokes' own `wobble` at its default or a little more, and use `taper: [0, 0]` or a slight taper) |
 | Shapes | geometry: trapezoids, triangles, rectangles. A long head, a triangle nose, a tapered coat |
 | Eyes | dots, with short straight brows |
 | Limbs | straight thin lines with one sharp bend; tiny round hands |
@@ -71,3 +71,7 @@ reads as an existing character, change two of its defining traits.
 
 Write its rulebook here first (every row above), then an example, then use it. An era without a rulebook falls back
 into the house style.
+
+**When a brief names a look that isn't an era** (a 2000s look, say) and you can't add one: pick the closest rulebook,
+say why in `design.md`, follow it, and change only what `meta.recipe` allows (page, ink, grain, wobble, shadows,
+highlights). Tell the user it is that era with a different page, not a new era.

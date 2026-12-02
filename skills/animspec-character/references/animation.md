@@ -23,7 +23,15 @@ export function draw(p, c, { oval, shift, mirror }) { /* draw the pose that the 
   and out. A move **loops**: after its last key it eases back to its first.
 - `overlap` makes a control lag the body by some beats, so arms, ears, lids and tails follow through.
 - Build with the song's tempo: `node scripts/character.mjs draw rig.mjs packs/x --bpm 71`. Each move becomes a grid
-  sheet that lasts exactly its beats (`fps` is set to fit), plus a `-s` copy with the mouth open for singing.
+  sheet that lasts exactly its beats (`fps` is set to fit), with the same whole number of drawings on every beat, so
+  each whole beat lands on a drawing; `draw` prints which (`beatFrames`). Keep moves to whole beats.
+- `linear: ["steam"]` on a move makes those controls change at a steady rate instead of easing (a spin, a scroll).
+- **Angles are plain numbers.** Keys from `-165` to `120` swing the long way, through 0 (an arm sweeping across the
+  face). Either key on one side (`195` to `120`), or list the angle controls in `export const angles = ["armL",
+  "armR"]`: those take the short way round. `character.mjs check` reports any jump over 180 degrees.
+- **A rig pack has moves, not a loop.** It gets `-still`, one sheet per move and its `-s` mouth layer, `-drawon` and
+  `-card`; a flipbook drawing (`meta.frames`) gets `-loop` instead. An era's "loop in N frames" is for flipbooks; a
+  rig's frame count follows the song.
 
 ## Drawing to controls
 
@@ -33,7 +41,10 @@ export function draw(p, c, { oval, shift, mirror }) { /* draw the pose that the 
 - **Limbs that attach to a moving body**: inside the group, `p.point(x, y)` gives where a shoulder or hip lands on the
   page; draw the limb outside the group from that point to the hand or foot.
 - **A part that moves on the body** (a lid, a hat, ears): a nested group with its own origin.
-- **The mouth** is a control from closed (a line) to wide open, so the singing copy is the same drawing at `mouth: 1`.
+- **The mouth** is a control from closed (a line) to wide open. Each move's `-s` part is its mouth layer: the move at
+  `mouth: 1`, or, when the move keys `mouth` itself (a talking move), that move's own mouth opened half again wider.
+  A rig with no `mouth` control gets no `-s` parts. Bound to the voice, the layer opens on the words
+  ([using-packs.md](using-packs.md)).
 
 ## Principles to key in
 
@@ -50,4 +61,5 @@ export function draw(p, c, { oval, shift, mirror }) { /* draw the pose that the 
 
 A large dark shape moving fast across the middle of the frame can fail the flash check, because it changes a lot of
 light to dark quickly. If it fails, shrink the move (a smaller hop), the character on screen, or the contrast of the
-largest dark area. Never turn the check off.
+largest dark area. Never turn the check off. `character.mjs preview` makes the video to check: the draw-on and a move
+over the set, with the character at a realistic size (`--size`, 0.6 of the frame height by default).

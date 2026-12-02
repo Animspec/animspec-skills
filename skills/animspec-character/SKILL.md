@@ -50,7 +50,7 @@ and studios' signature designs are not.
 
 ### 2. Design, with the user, before building
 
-write two or three short concepts (who, shape idea, palette, the one prop or trait people remember) in
+Write two or three short concepts (who, shape idea, palette, the one prop or trait people remember) in
 the era the user picked. After they choose, draw it as a **drawing module**: one `.mjs` file that draws the character
 with the pen, on a 1000 x 1000 page, following the era's rulebook. [references/drawing.md](references/drawing.md) is
 the format and the pen; `examples/` has one finished character per era (`whistle.mjs`, `fenwick.mjs`, `dot.mjs`,
@@ -60,19 +60,30 @@ the format and the pen; `examples/` has one finished character per era (`whistle
 for a two-host podcast).
 
 Show the user what you made (step 3) and **stop until they pick.** Quote their answer in `design.md` in the pack
-folder.
+folder. If the user has already told you to invent the character and build it without being asked (an unattended
+brief), write the concepts in `design.md`, pick one, say why, and write plainly that the user asked you to choose:
+never write an answer they didn't give.
 
 ### 3. Build and check
 
 ```bash
+node scripts/character.mjs check drawings/whistle.mjs --bpm 71                 # the era rules a machine can check
 node scripts/character.mjs draw drawings/whistle.mjs packs/whistle --bpm 71   # cartoon; a rig needs the tempo
 node scripts/character.mjs sheet packs/whistle packs/whistle/sheet.png
+node scripts/character.mjs preview drawings/whistle.mjs packs/whistle preview.mp4 --move hop --gif
 ```
 
-**Look at the sheet.** Check, for cartoons: nothing in the drawing breaks its era's rules, no stray line crosses the
-face (a closed path's closing line is a common culprit), the cutout's edges are clean, the loop's last frame flows
-into its first, and each move's hit lands on a beat. If something is off, change the
-drawing, never the pack's files: a pack is rebuilt from its drawing.
+`check` reports what it can test (the era's line, shading and colour rules, recipe fields, angle keys that swing the
+long way, and with `--bpm` the frame of every whole beat in each move) and lists the rulebook rows it can't (`look`).
+`draw` prints each move's beats, frame count and beat frames. `preview` plays the draw-on and then a move over the
+drawing's own set, with the character at `--size` of the frame height (0.6 by default), and keeps the MP4 only if it
+passes the flash check; if it fails, shrink the move, the character or its largest dark area (a character filling
+the whole frame height can fail where the same move at 0.6 passes).
+
+**Look at the sheet and the preview.** Check, for cartoons: the `look` rows of the rulebook, no stray line crosses
+the face (a closed path's closing line is a common culprit), the cutout's edges are clean against the checkerboard,
+a loop's last frame flows into its first, and each move's hit lands on a beat frame. If something is off, change
+the drawing, never the pack's files: a pack is rebuilt from its drawing.
 
 ### 4. Deliver
 
@@ -83,14 +94,16 @@ how to use it; see [references/using-packs.md](references/using-packs.md).
 
 1. Original characters only. No existing character, studio mascot, or real person's likeness.
 2. Never edit a pack's PNGs by hand: the digests in `pack.json` would no longer match, and renders refuse it.
-3. No pack before the user has picked a design.
+3. No pack before the user has picked a design, or has told you to pick (say so in `design.md`).
 
 ## Limits, said plainly
 
 - A cartoon rig moves only as its controls allow: a new kind of motion (turning around, walking off) means new
   controls in the drawing. Each move is built at one tempo; rebuild the pack for another song.
-- The singing mouth opens on sung words and closes between them (the track's viseme channel). It isn't per-phoneme
-  lip-sync.
+- Talking and singing: a move's `-s` part is its mouth layer. Bound to the voice (its loudness, or visemes from word
+  timings), it opens on the words and closes between them; it isn't per-phoneme lip-sync. The voice comes from
+  animspec-audio (Kokoro runs on Linux and macOS; `narrate.mjs` uses the macOS `say` voice and works on macOS only).
+  For a few exact words, key `mouth` in the move by hand instead.
 - The pen renders inside the kit and hands animspec finished images. animspec doesn't draw vector strokes itself yet,
   so a stroke can't grow inside a scene; the draw-on part is a sequence of images.
 - Anime isn't offered: tests showed it needs finer detail than drawn-by-code shapes give. Cartoon eras suit the pen.
@@ -100,4 +113,4 @@ how to use it; see [references/using-packs.md](references/using-packs.md).
 - [references/eras.md](references/eras.md): the rulebook for each cartoon era
 - [references/drawing.md](references/drawing.md): the drawing module format and the pen
 - [references/animation.md](references/animation.md): rigs: controls, moves on beats, overlap, singing
-- [references/using-packs.md](references/using-packs.md): the pack format and how a video skill uses a pack
+- [references/using-packs.md](references/using-packs.md): the pack format, talking mouths, previews, and how a video skill uses a pack
