@@ -1,0 +1,215 @@
+{
+ "kicker": "AN UNSOLVED MYSTERY",
+ "traces": "trace",
+ "licences": "licences.json",
+ "mood": "night",
+ "credits": [
+  "Narration: synthetic voice (Kokoro-82M); wind and sea: synthesised"
+ ],
+ "shots": [
+  {
+   "trace": "lighthouse",
+   "draw": 0.85,
+   "zoom": [
+    1,
+    1.05
+   ]
+  },
+  {
+   "trace": "lighthouse",
+   "zoom": [
+    1.05,
+    1.09
+   ],
+   "lamp": {
+    "at": [
+     0.5,
+     0.235
+    ]
+   }
+  },
+  {
+   "card": [
+    "JAMES DUCAT",
+    "THOMAS MARSHALL",
+    "DONALD McARTHUR"
+   ],
+   "gap": 1.1,
+   "behind": {
+    "trace": "lighthouse",
+    "zoom": 1.1
+   }
+  },
+  {
+   "trace": "chart",
+   "mood": "fog",
+   "draw": 0.6,
+   "zoom": [
+    1.15,
+    1.23
+   ],
+   "focus": [
+    0.5,
+    0.45
+   ],
+   "circle": {
+    "at": [
+     0.47,
+     0.44
+    ],
+    "r": 0.176,
+    "from": 0.55
+   },
+   "stamp": {
+    "text": "26 DEC 1900",
+    "from": 0.4
+   }
+  },
+  {
+   "trace": "landing",
+   "draw": 0.8,
+   "zoom": [
+    1,
+    1.06
+   ]
+  },
+  {
+   "trace": "railway",
+   "draw": 0.8,
+   "zoom": [
+    1.05,
+    1.15
+   ],
+   "focus": [
+    0.5,
+    0.2
+   ]
+  },
+  {
+   "card": [
+    "THE BEDS UNMADE.",
+    "THE CLOCK STOPPED."
+   ],
+   "size": 72,
+   "gap": 1.4
+  },
+  {
+   "card": [
+    "ONE SET OF OILSKINS",
+    {
+     "text": "STILL INSIDE.",
+     "accent": true
+    }
+   ],
+   "size": 72,
+   "gap": 1.2
+  },
+  {
+   "trace": "cliffs",
+   "zoom": [
+    1.2,
+    1.08
+   ]
+  },
+  {
+   "trace": "landing",
+   "mood": "blood",
+   "zoom": [
+    1.08,
+    1.16
+   ],
+   "focus": [
+    0.4,
+    0.6
+   ]
+  },
+  {
+   "quote": "an extra large sea",
+   "by": [
+    "NORTHERN LIGHTHOUSE BOARD",
+    "INQUIRY, DECEMBER 1900"
+   ]
+  },
+  {
+   "trace": "cliffs",
+   "mood": "fog",
+   "zoom": [
+    1.06,
+    1.1
+   ]
+  },
+  {
+   "card": [
+    "DUCAT: A WIFE, FOUR CHILDREN",
+    "McARTHUR: A WIFE, TWO CHILDREN"
+   ],
+   "size": 56,
+   "gap": 1.5
+  },
+  {
+   "card": [
+    "AN UNEATEN MEAL",
+    "AN OVERTURNED CHAIR",
+    "STRANGE LOGBOOK ENTRIES"
+   ],
+   "gap": 1.6
+  },
+  {
+   "card": [
+    {
+     "text": "AN UNEATEN MEAL",
+     "typed": false,
+     "strike": 0.8
+    },
+    {
+     "text": "AN OVERTURNED CHAIR",
+     "typed": false,
+     "strike": 2.0
+    },
+    {
+     "text": "STRANGE LOGBOOK ENTRIES",
+     "typed": false
+    }
+   ],
+   "note": {
+    "text": "FROM A BALLAD, 1912",
+    "at": 2.6
+   }
+  },
+  {
+   "card": [
+    {
+     "text": "AN UNEATEN MEAL",
+     "typed": false,
+     "struck": true
+    },
+    {
+     "text": "AN OVERTURNED CHAIR",
+     "typed": false,
+     "struck": true
+    },
+    {
+     "text": "STRANGE LOGBOOK ENTRIES",
+     "typed": false,
+     "strike": 0.6
+    }
+   ],
+   "note": {
+    "text": "LATER INVENTIONS",
+    "at": 1.4
+   }
+  },
+  {
+   "trace": "lighthouse",
+   "zoom": [
+    1,
+    1.03
+   ],
+   "darken": [
+    0.15,
+    0.5
+   ]
+  }
+ ],
+ "direction": "direction.md"
+}
