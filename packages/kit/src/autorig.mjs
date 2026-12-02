@@ -5,6 +5,7 @@
 //
 //   autorig.mjs analyze <image>      what the picture is, what could move, flash risks, a recommendation and a better prompt
 //   autorig.mjs rig     <image> <trace.mjs> <rig.json> [--level 1|2|3]   bones from the picture the trace was made from
+//   autorig.mjs rigid   <rig.json> <x,y>                                 point at the grip: what it holds stays rigid (curved blades)
 //   autorig.mjs show    <trace.mjs> <rig.json> <out.png>                 the trace with its bones and joints drawn over it
 //   autorig.mjs animate <trace.mjs> <rig.json> <out.mp4> [--draw 4] [--alive 6] [--bpm 100] [--swing 1]
 //       draws the trace on (pencil, ink, colour), then brings it alive: a wave runs down each limb on the beat, tips lag
@@ -65,7 +66,62 @@ export function bonesOf({ w, h, mask }, level = 2) {
       if (!end) stack.push({ p: q, joint: j, parent: par, depth: dep, run: r, chain });
     }
   }
-  return { root, rootThick: best, bones, w, h };
+  const stats = refine(bones, dist, w, best);
+  return { root, rootThick: best, bones, w, h, ...stats };
+}
+
+/** Clean up the bones: (1) a joint closer to the previous one than 0.8x the local thickness is noise from a busy edge
+ *  (fringe, hair, foliage): it is merged away and its children re-attached; (2) a long, very slender, straight run of evenly
+ *  thick bones at the end of a limb is a held prop (a blade, a staff): it becomes one bone marked rigid, so it never bends.
+ *  Short tip stubs join their parent, and branches that barely stick out of the body (bumps on the outline) are dropped. */
+function refine(bones, dist, w, rootThick) {
+  const th = (p) => Math.max(1, dist[Math.round(p[1]) * w + Math.round(p[0])] || 1), len = (b) => Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]);
+  const drop = (i) => { bones.splice(i, 1); for (const c of bones) if (c.parent > i) c.parent--; };   // parents always come before children
+  let merged = 0;
+  for (;;) { const i = bones.findIndex((b, k) => bones.some((c) => c.parent === k) && len(b) < 0.8 * th(b.b)); if (i < 0) break;
+    const b = bones[i]; for (const c of bones) if (c.parent === i) { c.parent = b.parent; c.a = b.a; } drop(i); merged++; }
+  // a stub at a tip (shorter than 1.5x the thickness, the only child of its parent) is the rounded end of a limb: extend the parent instead
+  for (;;) { const i = bones.findIndex((b, k) => b.parent >= 0 && !bones.some((c) => c.parent === k) && bones.filter((c) => c.parent === b.parent).length === 1 && len(b) < 1.5 * th(b.a)); if (i < 0) break;
+    bones[bones[i].parent].b = bones[i].b; drop(i); merged++; }
+  // a branch that barely sticks out past the body where it starts is a bump on the outline (fringe, a jagged edge), not a limb:
+  // the tip's distance from the branch point minus the body's radius there is under 0.35x that radius. Drop the whole branch.
+  for (;;) { let hit = -1;
+    for (let t = bones.length - 1; t >= 0 && hit < 0; t--) { if (bones.some((c) => c.parent === t)) continue;
+      let s0 = t; while (bones[s0].parent >= 0 && bones.filter((c) => c.parent === bones[s0].parent).length === 1) s0 = bones[s0].parent;
+      const J = bones[s0].a, rJ = th(J), tip = bones[t].b; if (Math.hypot(tip[0] - J[0], tip[1] - J[1]) - rJ < 0.35 * rJ && bones.length > 1) hit = t; }
+    if (hit < 0) break;
+    let i = hit; const run = [i]; while (bones[i].parent >= 0 && bones.filter((c) => c.parent === bones[i].parent).length === 1) { i = bones[i].parent; run.push(i); }
+    for (const j of run.sort((x, y) => y - x)) drop(j); merged += run.length; }
+  const kids = () => bones.map((_, i) => bones.filter((c) => c.parent === i).length), dir = (b) => Math.atan2(b.b[1] - b.a[1], b.b[0] - b.a[0]);
+  let rigid = 0, k = kids();
+  for (let t = bones.length - 1; t >= 0; t--) { if (k[t] !== 0 || bones[t].rigid) continue;
+    const run = [t]; let cur = t;
+    // walk back toward the body while the line stays straight AND as thin as the tip: the grip (a thicker hand or arm) ends the prop
+    const mid = (b) => th([(b.a[0] + b.b[0]) / 2, (b.a[1] + b.b[1]) / 2]), tipTh = mid(bones[t]);
+    while (bones[cur].parent >= 0) { const pi = bones[cur].parent, turn = Math.abs(((dir(bones[cur]) - dir(bones[pi]) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI); if (k[pi] !== 1 || turn > (12 * Math.PI) / 180 || mid(bones[pi]) > tipTh * 1.6 + 1) break; run.unshift(pi); cur = pi; }
+    const A = bones[run[0]].a, B = bones[t].b, L = Math.hypot(B[0] - A[0], B[1] - A[1]), sm = [];
+    for (let i = 2; i <= 10; i++) sm.push(th([A[0] + ((B[0] - A[0]) * i) / 12, A[1] + ((B[1] - A[1]) * i) / 12]));
+    const m = sm.reduce((x, y) => x + y, 0) / sm.length, cv = Math.sqrt(sm.reduce((x, y) => x + (y - m) ** 2, 0) / sm.length) / m;
+    if (!(L >= 2 * rootThick && L / m >= 16 && m <= 0.3 * rootThick && cv < 0.35)) continue;
+    const head = bones[run[0]]; head.b = B; head.rigid = true; head.chain = bones[t].chain; rigid++;
+    for (const i of run.slice(1).sort((x, y) => y - x)) drop(i);
+    k = kids(); t = bones.length;   // indices shifted: scan again from the end (rigid bones are skipped)
+  }
+  bones.forEach((b) => { b.depth = b.parent >= 0 ? bones[b.parent].depth + 1 : 0; });
+  return { merged, rigid };
+}
+
+/** Mark a held prop rigid by hand (a curved blade, a bow: shape alone can't tell them from a scarf or a tail, which should
+ *  flutter). Point at the GRIP: the joint nearest the point is found, and every bone that grows out of it (and everything
+ *  beyond them) is marked, so a wide blade whose skeleton split into two edges stays one piece. A tip point marks its bone. */
+export function markRigid(rig, pt) {
+  if (!rig.bones.length) throw new Error("this rig has no bones");
+  const joints = rig.bones.flatMap((b) => [b.a, b.b]), J = joints.reduce((p, q) => (Math.hypot(q[0] - pt[0], q[1] - pt[1]) < Math.hypot(p[0] - pt[0], p[1] - pt[1]) ? q : p));
+  const at = (q) => Math.hypot(q[0] - J[0], q[1] - J[1]) < 0.5, mark = new Set(rig.bones.map((b, i) => (at(b.a) ? i : -1)).filter((i) => i >= 0));
+  if (!mark.size) rig.bones.forEach((b, i) => { if (at(b.b)) mark.add(i); });   // a tip: its own bone
+  if (mark.size === rig.bones.filter((b) => b.parent < 0).length && rig.bones.every((b, i) => b.parent >= 0 || mark.has(i))) throw new Error("that is the root: point at the hand that holds the prop");
+  rig.bones.forEach((b, i) => { if (mark.has(b.parent)) mark.add(i); });   // parents come before children
+  for (const i of mark) rig.bones[i].rigid = true; rig.rigid = rig.bones.filter((b) => b.rigid).length; return { joint: J, marked: mark.size };
 }
 
 /** Rig data for a trace: bones scaled to the trace's coordinates. */
@@ -80,7 +136,7 @@ export async function rigImage(image, trace, { level = 2, work = 320 } = {}) {
   r.bones.forEach((b, i) => { const n = Math.ceil(Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1])); for (let k = 1; k <= n; k++) seed(b.a[0] + ((b.b[0] - b.a[0]) * k) / n, b.a[1] + ((b.b[1] - b.a[1]) * k) / n, i); });
   for (let k = 0; k < q.length; k++) { const i = q[k], x = i % w, y = (i / w) | 0; for (const [a2, b2] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { if (a2 < 0 || b2 < 0 || a2 >= w || b2 >= h) continue; const j = b2 * w + a2; if (mask[j] && own[j] === -2) { own[j] = own[i]; q.push(j); } } }
   let rle = "", run = 0, cur = own[0]; for (let i = 1; i <= own.length; i++) { if (i < own.length && own[i] === cur) { run++; continue; } rle += `${cur + 2}:${run + 1},`; cur = own[i]; run = 0; }
-  return { level, bg: sil.bg, root: S(r.root), thick: +(r.rootThick * s).toFixed(1), bones: r.bones.map((b) => ({ a: S(b.a), b: S(b.b), parent: b.parent, depth: b.depth, chain: b.chain })), map: { w, h, scale: s, rle } };
+  return { level, bg: sil.bg, root: S(r.root), thick: +(r.rootThick * s).toFixed(1), bones: r.bones.map((b) => ({ a: S(b.a), b: S(b.b), parent: b.parent, depth: b.depth, chain: b.chain, ...(b.rigid ? { rigid: true } : {}) })), merged: r.merged, rigid: r.rigid, map: { w, h, scale: s, rle } };
 }
 
 // ---------- hard limits ----------
@@ -166,7 +222,7 @@ export function weights(rig, p) {
   if (bi === undefined) { bi = -1; bd = Math.max(0.5, rd - rig.thick * 0.9); rig.bones.forEach((b, i) => { const d = segDist(p, b.a, b.b); if (d < bd) { bd = d; bi = i; } }); }
   if (bi < 0) return [[-1, 1]];
   const b = rig.bones[bi], vx = b.b[0] - b.a[0], vy = b.b[1] - b.a[1], t = Math.max(0, Math.min(1, ((p[0] - b.a[0]) * vx + (p[1] - b.a[1]) * vy) / (vx * vx + vy * vy || 1))), k = Math.max(0, 0.35 - t) / 0.35 * 0.5;
-  return k > 0 ? [[bi, 1 - k], [b.parent, k]] : [[bi, 1]];
+  return k > 0 && !b.rigid ? [[bi, 1 - k], [b.parent, k]] : [[bi, 1]];   // a rigid prop never blends: it would bend at the grip
 }
 const near = (hx, bg) => { const a = [1, 3, 5].map((i) => parseInt(hx.slice(i, i + 2), 16)), c = [1, 3, 5].map((i) => parseInt(bg.slice(i, i + 2), 16)); return Math.abs(a[0] - c[0]) + Math.abs(a[1] - c[1]) + Math.abs(a[2] - c[2]) < 45; };
 /** Move every coordinate pair of a path through the skinned pose. W caches weights per point. */
@@ -187,7 +243,8 @@ export function motion(rig, beat, { beats = 2, swing = 1 } = {}) {
     for (let i = rig.bones.length - 1; i >= 0; i--) { const pi = rig.bones[i].parent; if (pi >= 0) low[pi] = Math.max(low[pi], low[i]); }
     Object.defineProperty(rig, "_low", { value: low.map((y) => y > cut), enumerable: false }); }
   const plant = (b) => (rig._low[rig.bones.indexOf(b)] ? 0.05 : 1);
-  return { angles: rig.bones.map((b) => amp * plant(b) * Math.sin(ph - b.depth * 0.9 + (b.chain % 2 ? Math.PI : 0)) * (1 + 0.15 * b.depth)), root: [0, -Math.abs(Math.sin(ph)) * rig.thick * 0.12] };
+  // a rigid prop is carried by the bone that holds it (its own angle stays 0)
+  return { angles: rig.bones.map((b) => b.rigid ? 0 : amp * plant(b) * Math.sin(ph - b.depth * 0.9 + (b.chain % 2 ? Math.PI : 0)) * (1 + 0.15 * b.depth)), root: [0, -Math.abs(Math.sin(ph)) * rig.thick * 0.12] };
 }
 
 /** A Pen of the trace with every path deformed by the pose (data from the trace module; same order as its draw()). */
@@ -214,11 +271,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const load = async (f) => import(pathToFileURL(path.resolve(f)).href);
   try {
     if (cmd === "analyze" && pos.length === 1) { const r = await analyze(pos[0]); console.log(JSON.stringify(r, null, 1)); }
-    else if (cmd === "rig" && pos.length === 3) { const mod = await load(pos[1]), rig = await rigImage(pos[0], mod, { level: Number(flag("level", 2)) }); fs.writeFileSync(pos[2], JSON.stringify(rig, null, 1)); console.log(JSON.stringify({ rig: pos[2], level: rig.level, bones: rig.bones.length, limbs: new Set(rig.bones.map((b) => b.chain)).size, root: rig.root })); }
+    else if (cmd === "rig" && pos.length === 3) { const mod = await load(pos[1]), rig = await rigImage(pos[0], mod, { level: Number(flag("level", 2)) }); fs.writeFileSync(pos[2], JSON.stringify(rig, null, 1)); console.log(JSON.stringify({ rig: pos[2], level: rig.level, bones: rig.bones.length, limbs: new Set(rig.bones.map((b) => b.chain)).size, merged: rig.merged, rigid: rig.rigid, root: rig.root })); }
+    else if (cmd === "rigid" && pos.length === 2) { const rig = JSON.parse(fs.readFileSync(pos[0], "utf8")), m = markRigid(rig, pos[1].split(",").map(Number)); fs.writeFileSync(pos[0], JSON.stringify(rig, null, 1)); console.log(JSON.stringify({ rig: pos[0], grip: m.joint, marked: m.marked, rigid: rig.rigid })); }
     else if (cmd === "show" && pos.length === 3) {
       const mod = await load(pos[0]), rig = JSON.parse(fs.readFileSync(pos[1], "utf8")), p = new Pen(mod.meta.width, mod.meta.height); mod.draw(p); const c = p.render({ progress: 1 }), g = c.getContext("2d"), k = mod.meta.width / 900;
       g.globalAlpha = 0.45; g.fillStyle = "#ffffff"; g.fillRect(0, 0, c.width, c.height); g.globalAlpha = 1; const hue = (i) => `hsl(${(i * 67) % 360} 80% 45%)`;
-      for (const b of rig.bones) { g.strokeStyle = hue(b.chain); g.lineWidth = 7 * k; g.lineCap = "round"; g.beginPath(); g.moveTo(...b.a); g.lineTo(...b.b); g.stroke(); }
+      for (const b of rig.bones) { g.strokeStyle = b.rigid ? "#111111" : hue(b.chain); g.lineWidth = (b.rigid ? 11 : 7) * k; g.lineCap = "round"; g.beginPath(); g.moveTo(...b.a); g.lineTo(...b.b); g.stroke(); }
       for (const b of rig.bones) for (const q of [b.a, b.b]) { g.fillStyle = "#ffffff"; g.beginPath(); g.arc(...q, 9 * k, 0, 7); g.fill(); g.lineWidth = 4 * k; g.strokeStyle = "#1c1424"; g.stroke(); }
       g.fillStyle = "#e0303a"; g.beginPath(); g.arc(...rig.root, 16 * k, 0, 7); g.fill(); g.font = `bold ${Math.round(30 * k)}px sans-serif`; g.fillStyle = "#1c1424"; g.fillText(`level ${rig.level}: ${rig.bones.length} bones, ${new Set(rig.bones.map((b) => b.chain)).size} limbs`, 20 * k, 44 * k);
       fs.writeFileSync(pos[2], c.toBuffer("image/png")); console.log(`wrote ${pos[2]}`); }
@@ -230,6 +288,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       for (let i = 0; i < alive * fps; i++) { const beat = (i / fps) * (bpm / 60), m = motion(rig, beat, { swing: Math.min(1, i / fps) * swing }), P = pose(rig, m.angles, m.root); save(posedPen(mod, rig, P, cache).render({ progress: 1, recipe: { grain: false } })); }
       const out = pos[2], unchecked = out.replace(/\.mp4$/, "") + ".unchecked.mp4"; execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-framerate", String(fps), "-i", path.join(tmp, "f%05d.png"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "16", unchecked]); fs.rmSync(tmp, { recursive: true, force: true });
       const { checkFlash } = await import("./check-flash.mjs"), r = await checkFlash(unchecked); if (!r.pass) die(`flash check failed; kept ${unchecked}`, 3); fs.renameSync(unchecked, out); console.log(JSON.stringify({ video: out, seconds: f / fps, pass: true })); }
-    else die("usage:\n  autorig.mjs analyze <image>\n  autorig.mjs rig <image> <trace.mjs> <rig.json> [--level 1|2|3]\n  autorig.mjs show <trace.mjs> <rig.json> <out.png>\n  autorig.mjs animate <trace.mjs> <rig.json> <out.mp4> [--draw 4] [--alive 6] [--bpm 100] [--swing 1]", 2);
+    else die("usage:\n  autorig.mjs analyze <image>\n  autorig.mjs rig <image> <trace.mjs> <rig.json> [--level 1|2|3]\n  autorig.mjs rigid <rig.json> <x,y>\n  autorig.mjs show <trace.mjs> <rig.json> <out.png>\n  autorig.mjs animate <trace.mjs> <rig.json> <out.mp4> [--draw 4] [--alive 6] [--bpm 100] [--swing 1]", 2);
   } catch (e) { die(e.stack ?? e.message); }
 }

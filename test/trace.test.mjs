@@ -30,7 +30,7 @@ test("trace --lineart: ink splits from paper at Otsu's cut, keeps thin lines, an
   const a = dark(0.15), b = dark(0.45), z = dark(1); assert.ok(a > 0 && a < b && b < z, `${a} < ${b} < ${z}`);
 });
 
-import { rigImage, pose, motion, deformPath, weights, analyze } from "../packages/kit/src/autorig.mjs";
+import { rigImage, pose, motion, deformPath, weights, analyze, markRigid } from "../packages/kit/src/autorig.mjs";
 test("autorig: bones come from the shape itself; more levels mean more joints; points bend with their own limb", async () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), "rig-")), src = path.join(d, "x.png"), c = createCanvas(600, 600), g = c.getContext("2d");
   g.fillStyle = "#f7f3e8"; g.fillRect(0, 0, 600, 600); g.strokeStyle = "#c8783c"; g.lineCap = "round"; g.lineWidth = 70;   // a plus sign: four limbs from a centre
@@ -88,3 +88,37 @@ test("trace --silhouette: brightness in 2-3 tones on a mood palette, refused whe
   c = createCanvas(400, 300); g = c.getContext("2d"); for (let x = 0; x < 400; x++) { g.fillStyle = `rgb(${100 + (x % 7)},${100 + (x % 5)},${100 + (x % 3)})`; g.fillRect(x, 0, 1, 300); } fs.writeFileSync(flat, c.toBuffer("image/png"));
   await assert.rejects(traceImage(flat, { detail: 2, width: 400, silhouette: "night" }), /tones separate only/);
 });
+
+test("autorig: a held straight bar becomes one rigid bone that never bends; a fringed edge merges its joint clusters", async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "rigid-")), src = path.join(d, "x.png"), c = createCanvas(600, 600), g = c.getContext("2d");
+  g.fillStyle = "#f7f3e8"; g.fillRect(0, 0, 600, 600); g.fillStyle = g.strokeStyle = "#3c5a8a"; g.lineCap = "round";
+  g.beginPath(); g.ellipse(200, 330, 80, 130, 0, 0, 7); g.fill();                                   // a body
+  g.lineWidth = 40; g.beginPath(); g.moveTo(250, 280); g.lineTo(330, 230); g.stroke();             // an arm
+  g.lineWidth = 12; g.beginPath(); g.moveTo(330, 230); g.lineTo(560, 70); g.stroke();              // the blade it holds
+  fs.writeFileSync(src, c.toBuffer("image/png"));
+  const data = await traceImage(src, { colours: 2, detail: 2, width: 600 }), f = path.join(d, "x.mjs"); fs.writeFileSync(f, moduleSource(data)); const mod = await import(pathToFileURL(f).href);
+  const r = await rigImage(src, mod, { level: 3, work: 300 }), bar = r.bones.filter((b) => b.rigid);
+  assert.equal(r.rigid, 1, JSON.stringify(r.bones.map((b) => [b.a, b.b, b.rigid ?? false]))); assert.equal(bar.length, 1);
+  assert.ok(Math.hypot(bar[0].b[0] - 550, bar[0].b[1] - 77) < 40, `the bar's tip: ${bar[0].b}`);
+  const bi = r.bones.indexOf(bar[0]); assert.equal(motion(r, 0.7).angles[bi], 0);
+  const P = pose(r, motion(r, 0.7, { swing: 1 }).angles), pts = [0.3, 0.55, 0.8].map((t) => [330 + 230 * t, 230 - 160 * t]);
+  const moved = deformPath(`M ${pts.map((p) => p.join(" ")).join(" L ")}`, r, P).split(" ").filter((t) => !/[A-Z]/.test(t)).map(Number);
+  const [a, b2, c2] = [0, 2, 4].map((i) => [moved[i], moved[i + 1]]), cross = (b2[0] - a[0]) * (c2[1] - a[1]) - (b2[1] - a[1]) * (c2[0] - a[0]);
+  assert.ok(Math.abs(cross) / Math.hypot(c2[0] - a[0], c2[1] - a[1]) < 1.5, "points along the bar stay on a straight line when posed");
+  // a fringed blob: many little spikes on its edge; the bones keep no cluster of joints closer than the limb is thick
+  const c3 = createCanvas(600, 600), g3 = c3.getContext("2d"), src3 = path.join(d, "fringe.png"); g3.fillStyle = "#f7f3e8"; g3.fillRect(0, 0, 600, 600); g3.fillStyle = "#6a4a2a";
+  g3.beginPath(); for (let i = 0; i <= 96; i++) { const an = (i / 96) * Math.PI * 2, rr = 170 + (i % 2 ? 16 : 0); g3.lineTo(300 + Math.cos(an) * rr, 300 + Math.sin(an) * rr); } g3.fill(); fs.writeFileSync(src3, c3.toBuffer("image/png"));
+  const d3 = await traceImage(src3, { colours: 2, detail: 2, width: 600 }), f3 = path.join(d, "f.mjs"); fs.writeFileSync(f3, moduleSource(d3)); const m3 = await import(pathToFileURL(f3).href);
+  const r3 = await rigImage(src3, m3, { level: 3, work: 300 }); assert.ok(r3.bones.length <= 6, `${r3.bones.length} bones on a round blob`); assert.equal(r3.rigid, 0);
+});
+
+test("autorig rigid: pointing at the grip marks every bone growing out of it, so a forked prop stays one piece", () => {
+  // root -> arm -> hand joint at (100, 0); from the hand two edges of a wide blade fork out; the other arm is left alone
+  const B = (a, b, parent) => ({ a, b, parent, depth: 0, chain: 0 }), rig = { root: [0, 0], thick: 10, bones: [
+    B([0, 0], [100, 0], -1), B([100, 0], [160, -10], 0), B([160, -10], [220, -30], 1), B([100, 0], [160, 10], 0), B([160, 10], [220, -10], 3), B([0, 0], [-90, 0], -1)] };
+  const m = markRigid(rig, [102, 3]);
+  assert.deepEqual(m.joint, [100, 0]); assert.equal(m.marked, 4); assert.deepEqual(rig.bones.map((b) => !!b.rigid), [false, true, true, true, true, false]);
+  assert.ok(motion(rig, 0.6).angles.slice(1, 5).every((a) => a === 0));
+  assert.throws(() => markRigid({ root: [0, 0], bones: [B([0, 0], [10, 0], -1)] }, [0, 0]), /root/);
+});
+
