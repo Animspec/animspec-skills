@@ -6,7 +6,7 @@ compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux.
 metadata:
   author: tosin2013
   version: "0.2"
-  animspec: "0.14.0"
+  animspec: "0.15.0"
 ---
 
 # animspec character
@@ -24,7 +24,7 @@ project's dependencies, so create one first:
 
 ```bash
 mkdir ~/videos/my-project && cd ~/videos/my-project && npm init -y
-npm install animspec@0.14.0 @napi-rs/canvas@1.0.11
+npm install animspec@0.15.0 @napi-rs/canvas@1.0.11
 node --version; ffmpeg -version | head -1; ffprobe -version | head -1
 S=/path/to/animspec-character          # this skill's folder
 cp -R "$S/scripts" ./scripts           # the scripts beside node_modules (copy again after updating the skill)
