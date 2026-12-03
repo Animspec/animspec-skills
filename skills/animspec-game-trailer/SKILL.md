@@ -17,6 +17,14 @@ on the beat to a chip-synth track with stings on the cuts. Pick a console and ev
 resolution, its pixel shape and its palette. You write `trailer.json` and the gameplay scenes; the script does the
 rest. References (`references/…`, `examples/…`) are in this skill's folder; commands run from your project.
 
+## Sound: the house rules
+
+These are opinions, not options. Follow them unless the user says otherwise.
+
+- **Music: ask, every time.** Before you build, ask the user about music and wait for the answer: their own track, a
+  generated one (Suno, only with their yes to spend credits), a licensed library track, the chip-synth bed (retro
+  pieces), or none. Never add music, or leave it out, without asking. Quote the answer in `direction.md`.
+
 ## Workflow
 
 ### 0. Set up

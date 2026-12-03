@@ -9,6 +9,9 @@ Speech is the one layer with no library substitute. Pick the provider by what th
 | A temp track to time a cut | Kokoro: draft it now, replace it later with the same cue ids |
 | Singing, rap, a sung hook | Suno (music.md): TTS cannot sing |
 | A real person's performance | a recording the user supplies (`provider: "recording"`) |
+| Anything in a final | **not** a system voice (macOS `say`, espeak, SAPI): they sound robotic; a timing draft only |
+
+Kokoro is the default. Use another TTS only when it sounds at least as natural as Kokoro, and say which and why.
 
 ## Kokoro (Kokoro-82M, local)
 

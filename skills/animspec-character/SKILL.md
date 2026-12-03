@@ -14,6 +14,16 @@ metadata:
 Design a character with the user, then build it as an **asset pack**: a folder of PNGs plus `pack.json`, which the
 music-video, documentary and other skills place, pose and animate. References (`references/…`, `examples/…`) are in this skill's folder; commands run from your project.
 
+## Sound: the house rules
+
+These are opinions, not options. Follow them unless the user says otherwise.
+
+- **Voice: Kokoro.** Narration and dialogue are voiced with Kokoro (animspec-audio: `providers/kokoro_say.py`), unless
+  the user records it, or you have a voice provider that sounds at least as natural as Kokoro (name it and say why).
+  A system voice (macOS `say`, espeak, Windows SAPI, a browser's speech synthesis) **never goes into a final**: it
+  is for a timing draft only, and the draft is labelled as one. If Kokoro isn't installed, offer to set it up
+  (animspec-audio `references/voice.md`, about five minutes, free and local) before anything else, and ask.
+
 ## Workflow
 
 ### 0. Inventory
@@ -102,7 +112,7 @@ how to use it; see [references/using-packs.md](references/using-packs.md).
   controls in the drawing. Each move is built at one tempo; rebuild the pack for another song.
 - Talking and singing: a move's `-s` part is its mouth layer. Bound to the voice (its loudness, or visemes from word
   timings), it opens on the words and closes between them; it isn't per-phoneme lip-sync. The voice comes from
-  animspec-audio (Kokoro runs on Linux and macOS; `narrate.mjs` uses the macOS `say` voice and works on macOS only).
+  animspec-audio: Kokoro by default (Linux and macOS). `narrate.mjs` (the macOS `say` voice) is for timing drafts only.
   For a few exact words, key `mouth` in the move by hand instead.
 - The pen renders inside the kit and hands animspec finished images. animspec doesn't draw vector strokes itself yet,
   so a stroke can't grow inside a scene; the draw-on part is a sequence of images.

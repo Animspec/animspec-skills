@@ -32,6 +32,19 @@ node scripts/doctor.mjs                # all "ok", or it prints the fix
 
 Commands run from the project folder.
 
+## Sound: the house rules
+
+These are opinions, not options. Follow them unless the user says otherwise.
+
+- **Voice: Kokoro.** Narration and dialogue are voiced with Kokoro (animspec-audio: `providers/kokoro_say.py`), unless
+  the user records it, or you have a voice provider that sounds at least as natural as Kokoro (name it and say why).
+  A system voice (macOS `say`, espeak, Windows SAPI, a browser's speech synthesis) **never goes into a final**: it
+  is for a timing draft only, and the draft is labelled as one. If Kokoro isn't installed, offer to set it up
+  (animspec-audio `references/voice.md`, about five minutes, free and local) before anything else, and ask.
+- **Music: ask, every time.** Before you build, ask the user about music and wait for the answer: their own track, a
+  generated one (Suno, only with their yes to spend credits), a licensed library track, the chip-synth bed (retro
+  pieces), or none. Never add music, or leave it out, without asking. Quote the answer in `direction.md`.
+
 ### 1. The outline, with the user
 
 Write `outline.md` together: who the deck is for, the one thing they should leave with, then one idea per slide.

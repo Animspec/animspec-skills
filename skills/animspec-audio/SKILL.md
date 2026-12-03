@@ -10,15 +10,30 @@ metadata:
 
 # animspec audio
 
-Sound for a video, in three layers (**voice, music, sound effects**) on one cue sheet, timed to the picture. The skill
-does not choose the sources: **the caller does**. It tells you what each cue needs, checks what comes back, and
-finishes it. Set up a project like the other skills: `npm init -y`, `npm install animspec@0.16.0 @napi-rs/canvas@1.0.11`, then
+Sound for a video, in three layers (**voice, music, sound effects**) on one cue sheet, timed to the picture. It has
+**defaults it holds to**: speech is Kokoro unless the user records it or a provider at least as natural is available,
+and music is always the user's decision, asked for and never assumed. It tells you what each cue needs, checks what
+comes back, and finishes it. Set up a project like the other skills: `npm init -y`, `npm install animspec@0.16.0 @napi-rs/canvas@1.0.11`, then
 `cp -R "$S/scripts" ./scripts` (Node finds packages from the script's own folder, so the scripts must sit beside
 `node_modules`) and `node scripts/doctor.mjs`. Commands below run from the project folder.
 
+## Sound: the house rules
+
+These are opinions, not options. Follow them unless the user says otherwise.
+
+- **Voice: Kokoro.** Narration and dialogue are voiced with Kokoro (animspec-audio: `providers/kokoro_say.py`), unless
+  the user records it, or you have a voice provider that sounds at least as natural as Kokoro (name it and say why).
+  A system voice (macOS `say`, espeak, Windows SAPI, a browser's speech synthesis) **never goes into a final**: it
+  is for a timing draft only, and the draft is labelled as one. If Kokoro isn't installed, offer to set it up
+  (animspec-audio `references/voice.md`, about five minutes, free and local) before anything else, and ask.
+- **Music: ask, every time.** Before you build, ask the user about music and wait for the answer: their own track, a
+  generated one (Suno, only with their yes to spend credits), a licensed library track, the chip-synth bed (retro
+  pieces), or none. Never add music, or leave it out, without asking. Quote the answer in `direction.md`.
+
 ## What this skill does not do
 
-- It does not install or pick a provider for you. Kokoro, Suno, a TTS service or a library account are the caller's.
+- It does not install a provider behind the user's back. It recommends Kokoro for speech and offers to set it up; Suno, a
+  TTS service or a library account are the caller's.
 - It never spends credits or money on its own: **any generation that costs the user (Suno song creation, stems, paid
   TTS, a library purchase) needs the user's explicit yes in this conversation**, every time.
 - No cloned or imitated real voices, and no songs "in the style of" a named living artist's voice. Original voices only.
@@ -38,9 +53,10 @@ route with the fallback order:
 |---|---|---|---|
 | Suno + Kokoro (normal) | Kokoro for speech; Suno when it must sing | Suno for songs, sung hooks, custom beds | library or chip synth |
 | No Suno | Kokoro for all speech, multi-voice if needed | a licensed library bed, or the chip synth for 8/16-bit pieces | library or chip synth |
-| Nothing generative | a human recording, or no narration | library | library or chip synth |
+| Nothing generative | set up Kokoro first (free, local); else a human recording, or no narration | library | library or chip synth |
 
-Only the voice has no library substitute. The chip synth (`chip.mjs`) is always there for retro pieces.
+Only the voice has no library substitute. A system voice (macOS `say`, espeak) is not on this table: it
+times a draft, never a final. Whatever the row, **ask the user about music** before you plan it. The chip synth (`chip.mjs`) is always there for retro pieces.
 
 ### 1. Plan: write `audio-plan.json`
 
