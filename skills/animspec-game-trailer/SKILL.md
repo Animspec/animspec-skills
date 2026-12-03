@@ -6,7 +6,7 @@ compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux.
 metadata:
   author: tosin2013
   version: "0.1"
-  animspec: "0.16.0"
+  animspec: "0.17.0"
 ---
 
 # animspec game trailer
@@ -31,7 +31,7 @@ These are opinions, not options. Follow them unless the user says otherwise.
 
 ```bash
 mkdir ~/videos/my-trailer && cd ~/videos/my-trailer && npm init -y
-npm install animspec@0.16.0 @napi-rs/canvas@1.0.11
+npm install animspec@0.17.0 @napi-rs/canvas@1.0.11
 S=/path/to/animspec-game-trailer       # this skill's folder
 cp -R "$S/scripts" ./scripts           # the scripts beside node_modules (copy again after updating the skill)
 cp -R "$S/examples" ./examples         # the example trailer and its scene
