@@ -2,7 +2,7 @@
 name: animspec-documentary
 description: "Plan and render documentaries, explainers and video essays with animspec, timed to narration: a script with chapters and sourced claims, a recorded or synthesised voice, chapter cards, quotes, captions, charts and archive images, as a 16:9 film and a 9:16 cut. Use when someone wants a documentary, explainer, history or science video, a profile of a person or company, a data story, or a time-travel documentary drawn in a period camera style. Every factual claim needs a source before the final render."
 license: Apache-2.0
-compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux. A synthetic voice needs macOS say; otherwise record the narration."
+compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux. The synthetic voice is Kokoro (animspec-audio, the caller's Python); otherwise record the narration."
 metadata:
   author: tosin2013
   version: "0.1"
@@ -14,6 +14,19 @@ metadata:
 Turn a script into a narrated film: a 16:9 documentary and a 9:16 cut, drawn with animspec and timed to the
 voice. The rule that sets this skill apart: **every factual claim carries a source, or there is no final
 render.** References (`references/…`, `examples/…`) are in this skill's folder; commands run from your project.
+
+## Sound: the house rules
+
+These are opinions, not options. Follow them unless the user says otherwise.
+
+- **Voice: Kokoro.** Narration and dialogue are voiced with Kokoro (animspec-audio: `providers/kokoro_say.py`), unless
+  the user records it, or you have a voice provider that sounds at least as natural as Kokoro (name it and say why).
+  A system voice (macOS `say`, espeak, Windows SAPI, a browser's speech synthesis) **never goes into a final**: it
+  is for a timing draft only, and the draft is labelled as one. If Kokoro isn't installed, offer to set it up
+  (animspec-audio `references/voice.md`, about five minutes, free and local) before anything else, and ask.
+- **Music: ask, every time.** Before you build, ask the user about music and wait for the answer: their own track, a
+  generated one (Suno, only with their yes to spend credits), a licensed library track, the chip-synth bed (retro
+  pieces), or none. Never add music, or leave it out, without asking. Quote the answer in `direction.md`.
 
 ## Workflow
 
@@ -36,7 +49,7 @@ The kit is ESM: `import { … } from "animspec"`, never `require`. Node finds a 
 `node_modules`; run from the skill folder they fail with `Cannot find package '@napi-rs/canvas'`. Every command
 below runs from the project folder, and `scripts/…` is your copy.
 
-`command -v say` tells you whether a synthetic voice is available (macOS).
+Check for Kokoro (animspec-audio `references/voice.md`). If it isn't installed, offer to set it up.
 
 Ask what the film is about, who it is for, how long, and whose voice. Agree what is in and out of scope.
 
@@ -69,10 +82,16 @@ you can't verify it, cut it or say plainly that it is unverified. Show the user 
 - **Recorded** (best): the user reads `script.md` as written, with a clear pause between sentences.
   `node scripts/align.mjs script.md voice.wav timing.json` matches sentences to the pauses. Show every warning,
   and check the edges by ear.
-- **Synthetic**: `node scripts/narrate.mjs script.md voice.wav timing.json --voice Samantha` (macOS). Timing is
-  exact. Say in the credits that the voice is synthetic. A cloned voice of a real person needs their consent.
+- **Kokoro** (the synthetic default): give the script a `speaker` line (`speaker narrator: kokoro af_heart 0.95`), then
+  `node scripts/script.mjs voices script.md dialogue.txt` (it takes `--lead`, `--chapter-gap` and `--tail`, as below),
+  `node scripts/dialogue.mjs plan dialogue.txt audio-plan.json`, voice the cues with animspec-audio's
+  `providers/kokoro_say.py`, then `dialogue.mjs layout`, `audio.mjs mix` and `audio.mjs finish` to `voice.wav`, and
+  `node scripts/script.mjs timing script.md audio-plan.json voice.wav timing.json`. Timing is exact. Say in the
+  credits that the voice is synthetic. A cloned voice of a real person needs their consent.
+- **Timing draft only**: `node scripts/narrate.mjs script.md voice.wav timing.json` uses the macOS `say` voice. It
+  sounds robotic: use it to block out a cut, never in a final, and replace it with Kokoro or a recording.
 
-Narrate leaves room for cards: `--lead 2.5` (opening title), `--chapter-gap 2.5` (a chapter card in the pause; a
+Both leave room for cards: `--lead 2.5` (opening title), `--chapter-gap 2.5` (a chapter card in the pause; a
 chapter's section starts as that pause begins) and `--tail 5` (the sources card). A quote is spoken without its
 attribution, which goes on the quote card instead.
 
@@ -131,7 +150,7 @@ node scripts/contact-sheet.mjs film-draft.mp4 sheet.png
 node scripts/render.mjs film.json film.mp4
 ```
 
-The closing sources card: `node scripts/sources.mjs card script.md <from> <to> --voice "Samantha (synthetic)"` prints
+The closing sources card: `node scripts/sources.mjs card script.md <from> <to> --voice "Kokoro af_heart (synthetic)"` prints
 clips for the tail; paste them as the last clips of the last spec.
 
 The 9:16 cut is a window of the film (one or two chapters, starting on a sentence), with its own specs and project

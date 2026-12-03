@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // narrate.mjs <script.md> <narration.wav> <timing.json> [--voice Samantha] [--rate 170]
 // Options: --chapter-gap s (room for a chapter card), --lead s (an opening title), --tail s (the sources card).
-// A draft or final voice from the macOS `say` engine, one sentence at a time, so every sentence's timing is
-// exact. Tell viewers the voice is synthetic.
+// A TIMING DRAFT from the macOS `say` engine, one sentence at a time, so every sentence's timing is exact. It sounds
+// robotic: never deliver it. The final voice is Kokoro (animspec-audio) or a recording.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -13,7 +13,8 @@ import { wavFile } from "./wav.mjs";
 export const GAP = { sentence: 0.45, chapter: 2.5, lead: 2.5, tail: 5 };
 
 export function narrate(text, out, { voice = "Samantha", rate = 170, chapterGap = GAP.chapter, lead = GAP.lead, tail = GAP.tail } = {}) {
-  if (process.platform !== "darwin") throw new Error("narrate needs macOS `say`; elsewhere record the voice and use align.mjs");
+  if (process.platform !== "darwin") throw new Error("narrate needs macOS `say`; voice the final with Kokoro (animspec-audio) or record it and use align.mjs");
+  process.stderr.write("narrate: a timing draft with the macOS `say` voice. Don't deliver it: voice the final with Kokoro (animspec-audio) or a recording.\n");
   const s = parseScript(text), all = sentencesOf(s), tmp = fs.mkdtempSync(path.join(os.tmpdir(), "narrate-"));
   const parts = [], words = [], sections = []; let t = lead, last = -1;
   try {
