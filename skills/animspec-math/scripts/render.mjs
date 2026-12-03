@@ -13,7 +13,7 @@ import { readSignalTrackHeader, validateAnimSpec } from "animspec";
 import { checkFlash } from "./check-flash.mjs";
 import { checkTiming, die, readJson, sha256, writeJson } from "./lib.mjs";
 
-function cliPath() {
+export function cliPath() {
   const main = createRequire(import.meta.url).resolve.paths("animspec").map((d) => path.join(d, "animspec")).find((d) => fs.existsSync(path.join(d, "package.json")));
   if (!main) throw new Error("animspec is not installed: npm install");
   return path.join(main, readJson(path.join(main, "package.json")).bin.animspec);
