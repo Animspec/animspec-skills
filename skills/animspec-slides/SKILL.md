@@ -1,6 +1,6 @@
 ---
 name: animspec-slides
-description: "Turn an outline into a video that looks like a presented slide deck: a title slide, bullets that build one by one, bar charts, big stats, tables, timelines and quotes, with fades between slides and slide numbers, optionally narrated from speaker notes. Use when someone wants a presentation video, slides to video, a deck recording, a pitch or a quarterly review as an MP4, or a talk turned into a video."
+description: "Make a presentation (PowerPoint or Google Slides style) as a video: an outline becomes an MP4 that looks like a presented slide deck, plus an optional PDF of still pages. A title slide, bullets that build one by one, bar, line and pie charts, code with highlighted lines, big stats, tables, timelines, diagrams, pictures and quotes, with fades, wipes or irises between slides and slide numbers, in 16:9 or 9:16, optionally narrated from speaker notes with burned-in captions. Use when someone wants a presentation, a slide deck, a PowerPoint or Google Slides look, a presentation video, slides to video, a deck recording, a pitch or a quarterly review as an MP4, or a talk turned into a video."
 license: Apache-2.0
 compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux."
 metadata:
