@@ -71,9 +71,13 @@ heading and their words as a `>` quote), add `direction: direction.md` to the ou
 render the final: `render.mjs` refuses a final without it.
 
 ```bash
-node scripts/render.mjs build/project.json deck.mp4
-node scripts/slides.mjs stills build deck.mp4 handout   # a PNG of each finished slide
+node scripts/render.mjs build/project.json deck.mp4        # the animated deck
+node scripts/slides.mjs pdf build deck.pdf                  # and/or the same slides as a PDF, without animation
+node scripts/slides.mjs stills build deck.mp4 handout       # a PNG of each finished slide
 ```
+
+Either output, or both: the PDF renders each slide's final frame straight from the specs (no video needed), one
+page per slide.
 
 ### 4. Deliver
 

@@ -67,6 +67,8 @@ test("slides: pictures become declared assets; line charts say their axis; diagr
   const r = await buildDeck(path.join(d, "o.md"), path.join(d, "b")); const p = JSON.parse(fs.readFileSync(path.join(d, "b", "project.json"), "utf8")), spec = JSON.parse(fs.readFileSync(path.join(d, "b", "specs", "slides-1.json"), "utf8"));
   assert.equal(r.slides, 3); assert.deepEqual([p.width, p.height], [1080, 1920]); assert.equal(p.assets, "assets"); assert.ok(spec.assets.img1.sha256 && fs.existsSync(path.join(d, "b", "assets", "img1.png")));
   const m = await renderProject(path.join(d, "b", "project.json"), path.join(d, "deck.mp4"), { draft: true }); assert.equal(m.delivered, true);
+  const pdf = (await import("../packages/kit/src/slides.mjs")).slidesPdf(path.join(d, "b"), path.join(d, "deck.pdf")); assert.equal(pdf.pages, 3); assert.deepEqual(pdf.size, [540, 960]);
+  const head = fs.readFileSync(path.join(d, "deck.pdf")); assert.equal(head.toString("latin1", 0, 8), "%PDF-1.4"); assert.equal((head.toString("latin1").match(/\/Type \/Page\b/g) ?? []).length, 3); assert.ok(head.toString("latin1").trimEnd().endsWith("%%EOF"));
   const stills = (await import("../packages/kit/src/slides.mjs")).slideStills(path.join(d, "b"), path.join(d, "deck.mp4"), path.join(d, "h")); assert.equal(stills.length, 3); assert.ok(stills.every((f) => fs.existsSync(f)));
   assert.ok(parseOutline("transition: spin\n\n## X\ndiagram: tree\n- a\n").problems.some((x) => /transition must be/.test(x)));
 });

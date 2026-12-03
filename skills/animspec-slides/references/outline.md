@@ -24,8 +24,8 @@ can run on over the next lines) and `seconds: 8` sets that slide's length when u
 | title | `# Name`, then `kicker: SMALL LINE` and `> subtitle` | a centred title card |
 | bullets (default) | `- point` lines | the heading, then each bullet in turn, the newest in the accent colour |
 | chart | `chart: bar` (or `hbar`), `- Label: value` rows (`*` at the end highlights one), `unit:`, `source:` | labelled bars growing from zero, the source under them |
-| stat | `stat: 94% \| of deliveries arrived on time` | one big number counting up, with its caption |
-| table | `table:` then `\| a \| b \|` rows; the first row is the header | rows revealed one by one, the newest marked |
+| stat | `stat: 94% \| on time` | one big number counting up, with its caption; keep the caption to about 30 characters (it doesn't wrap) |
+| table | `table:` then `\| a \| b \|` rows; the first row is the header | rows revealed one by one, the newest marked; the heading sits under the table. Keep cells short (about 12 characters with 3 columns): longer cells are cut off |
 | timeline | `timeline:` then `- 2023: Founded` rows | events on an axis (years spaced as years) with a moving playhead |
 | quote | `quote: "Words" \| Who said them` | the quote typed out, with its attribution |
 | line chart | `chart: line`, then `- Label: value` rows, `unit:`, `source:` | a trend line; a line may zoom, so the slide states where its axis runs |

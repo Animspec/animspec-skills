@@ -7,7 +7,8 @@
 //   node slides.mjs check  outline.md                         read it back: the slides, their kinds, what's wrong
 //   node slides.mjs voices outline.md dialogue.txt            a narration script from the notes (then animspec-audio)
 //   node slides.mjs build  outline.md out/ [--audio final.wav --dialogue dialogue.json] [--music bed.mp3]
-//   then: node render.mjs out/project.json deck.mp4 [--draft]
+//   then: node render.mjs out/project.json deck.mp4 [--draft]      the animated deck, and/or
+//         node slides.mjs pdf out/ deck.pdf                      the same slides as a PDF, without animation
 //
 // The outline (Markdown):
 //   title: Q3 Product Update        deck settings first: title, background (black|white), accent (#hex), font
@@ -32,6 +33,8 @@ import fs from "node:fs"; import path from "node:path"; import { execFileSync } 
 import { encodeSignalTrack, validateAnimSpec } from "animspec";
 import { checkTiming, decodePcm, sha256, writeJson } from "./lib.mjs";
 import { buildFrames } from "./track.mjs";
+import { cliPath } from "./render.mjs";
+import os from "node:os";
 
 const KINDS = ["chart", "stat", "table", "timeline", "quote", "diagram"], FPS = 30, PER_SPEC = 60;
 const TRANSITIONS = ["fade", "wipe", "iris", "cut"], TOPOLOGIES = ["chain", "ring", "star", "mesh"];
@@ -115,9 +118,10 @@ export function slideClips({ deck, slides }, times, assetIds = {}) {
     const from = F(times[i][0]), to = F(times[i][1]), frames = to - from, L = [], data = {};
     if (s.kind === "title") L.push({ type: "chapter-card", kicker: s.kicker ?? "", title: s.title, subtitle: s.subtitle ?? "", fadeFrames: 18, holdFrames: Math.max(30, frames), kickerSize: 34, titleSize: 120, subtitleSize: 44 });
     else {
-      L.push({ type: "type-reveal", text: s.title, mode: "word", framesPerUnit: 3, fontSize: 54, x: 0.08 + 0.84 / 2, y: 0.15, align: "left", maxWidth: 0.84, emphasisStart: -1, emphasisEnd: -1 });
+      // table-reveal fills the top of the frame and has no position params yet, so a table slide's heading goes below it
+      L.push({ type: "type-reveal", text: s.title, mode: "word", framesPerUnit: 3, fontSize: 54, x: 0.08 + 0.84 / 2, y: s.kind === "table" ? 0.84 : 0.15, align: "left", maxWidth: 0.84, emphasisStart: -1, emphasisEnd: -1 });
       const side = !!s.image && s.kind === "bullets" && s.items.length > 0;   // bullets left, picture right
-      if (s.kind === "bullets" && s.items.length) L.push({ type: "bullet-list", items: s.items.join("|"), startFrame: 15, framesPerItem: Math.max(12, Math.min(90, Math.floor((frames * 0.7) / s.items.length))), x: 0.1, y: 0.3, w: side ? 0.42 : 0.8, fontSize: side ? 34 : 38, past: "keep" });
+      if (s.kind === "bullets" && s.items.length) L.push({ type: "bullet-list", items: s.items.join("|"), startFrame: 15, framesPerItem: Math.max(12, Math.min(90, Math.floor((frames * 0.7) / s.items.length))), x: 0.1, y: 0.3, w: side ? 0.42 : 0.8, fontSize: side ? 40 : 46, past: "keep" });
       if (s.image) L.push({ type: "image", asset: assetIds[s.image], fit: "contain", scale: side ? 0.42 : s.kind === "bullets" ? 0.7 : 0.4, x: side ? 0.76 : 0.5, y: side ? 0.55 : 0.56, anchor: "center", smoothing: "smooth", drive: "none" });
       if (s.kind === "diagram") { const n = s.items.length, ring = (k, m, o = 0) => ({ x: 0.5 + 0.3 * Math.cos((2 * Math.PI * (k - o)) / m - Math.PI / 2), y: 0.56 + 0.26 * Math.sin((2 * Math.PI * (k - o)) / m - Math.PI / 2) });
         const pos = s.diagram === "chain" ? s.items.map((_, k) => ({ x: 0.12 + (0.76 * k) / Math.max(1, n - 1), y: 0.56 })) : s.diagram === "star" ? s.items.map((_, k) => (k === 0 ? { x: 0.5, y: 0.56 } : ring(k, n - 1, 1))) : s.items.map((_, k) => ring(k, n));
@@ -179,13 +183,38 @@ export function slideStills(buildDir, video, outDir) {
     execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-ss", at.toFixed(3), "-i", video, "-frames:v", "1", f]); return f; });
 }
 
+/** A PDF of the deck without animation: each slide as it finally stands (half a second before it ends), rendered
+ *  straight from the specs with the animspec CLI (no video needed), one page per slide. No dependency: the pages are
+ *  JPEGs inside a minimal PDF. */
+export function slidesPdf(buildDir, outPdf) {
+  const dir = path.resolve(buildDir), p = JSON.parse(fs.readFileSync(path.join(dir, "project.json"), "utf8")), t = JSON.parse(fs.readFileSync(path.join(dir, p.timing), "utf8")), tmp = fs.mkdtempSync(path.join(os.tmpdir(), "slides-pdf-")), pages = [];
+  try {
+    t.sections.forEach((sec, i) => {
+      const f = Math.max(Math.round(sec.start * FPS), Math.round((sec.end - 0.5) * FPS)), seg = p.segments.find((s) => f >= s.from && f < s.to) ?? p.segments.at(-1), png = path.join(tmp, `p${i}`);
+      execFileSync(process.execPath, [cliPath(), "render", path.join(dir, seg.spec), "--signal", path.join(dir, p.track), "--seed", String(p.seed), "--start", String(f), "--end", String(f + 1), "--width", String(p.width), "--height", String(p.height), "--strict", ...(p.creative ? ["--creative"] : []), ...(p.assets ? ["--assets", path.join(dir, p.assets)] : []), "--png", png], { stdio: ["ignore", "ignore", "pipe"] });
+      const jpg = path.join(tmp, `p${i}.jpg`); execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-i", path.join(png, `${String(f).padStart(6, "0")}.png`), "-q:v", "2", jpg]); pages.push(fs.readFileSync(jpg));
+    });
+    const W = p.width * 0.5, H = p.height * 0.5, objs = [], add = (body) => { objs.push(body); return objs.length; };   // points: half the pixel size
+    const catalog = add(null), pagesObj = add(null), kids = [];
+    pages.forEach((jpg) => { const img = add(Buffer.concat([Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${p.width} /Height ${p.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`), jpg, Buffer.from("\nendstream")]));
+      const draw = `q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`, content = add(`<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`);
+      kids.push(add(`<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${img} 0 R >> >> /Contents ${content} 0 R >>`)); });
+    objs[catalog - 1] = `<< /Type /Catalog /Pages ${pagesObj} 0 R >>`; objs[pagesObj - 1] = `<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(" ")}] /Count ${kids.length} >>`;
+    const parts = [Buffer.from("%PDF-1.4\n%\xe2\xe3\xcf\xd3\n", "latin1")], offs = []; let pos = parts[0].length;
+    objs.forEach((o, i) => { const b = Buffer.concat([Buffer.from(`${i + 1} 0 obj\n`), Buffer.isBuffer(o) ? o : Buffer.from(o), Buffer.from("\nendobj\n")]); offs.push(pos); parts.push(b); pos += b.length; });
+    const xref = `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offs.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${objs.length + 1} /Root ${catalog} 0 R >>\nstartxref\n${pos}\n%%EOF\n`;
+    fs.writeFileSync(outPdf, Buffer.concat([...parts, Buffer.from(xref)])); return { pdf: outPdf, pages: pages.length, size: [W, H] };
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const [cmd, file, out] = process.argv.slice(2), flag = (n) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : undefined; };
   try {
     if (cmd === "check" && file) { const o = parseOutline(fs.readFileSync(file, "utf8")); console.log(JSON.stringify({ deck: o.deck, slides: o.slides.map((s) => `${s.kind}: ${s.title}${s.notes ? " (notes)" : ""}`), problems: o.problems }, null, 1)); if (o.problems.length) process.exitCode = 1; }
     else if (cmd === "voices" && file && out) { const o = parseOutline(fs.readFileSync(file, "utf8")); if (o.problems.length) throw new Error(o.problems.join("; ")); fs.writeFileSync(out, toDialogue(o)); console.log(`wrote ${out}: ${o.slides.filter((s) => s.notes).length} narrated slides; next: dialogue.mjs plan, voice it, dialogue.mjs layout, audio.mjs mix and finish`); }
+    else if (cmd === "pdf" && file && out) console.log(JSON.stringify(slidesPdf(file, out), null, 1));
     else if (cmd === "stills" && file && out && process.argv[5]) console.log(JSON.stringify(slideStills(file, out, process.argv[5]), null, 1));
     else if (cmd === "build" && file && out) console.log(JSON.stringify(await buildDeck(file, out, { audio: flag("audio"), dialogue: flag("dialogue"), music: flag("music") }), null, 1));
-    else { console.error("usage: slides.mjs check <outline.md> | voices <outline.md> <dialogue.txt> | build <outline.md> <out-dir> [--audio final.wav --dialogue dialogue.json] [--music bed.mp3] | stills <build-dir> <deck.mp4> <out-dir>"); process.exit(2); }
+    else { console.error("usage: slides.mjs check <outline.md> | voices <outline.md> <dialogue.txt> | build <outline.md> <out-dir> [--audio final.wav --dialogue dialogue.json] [--music bed.mp3] | stills <build-dir> <deck.mp4> <out-dir> | pdf <build-dir> <deck.pdf>"); process.exit(2); }
   } catch (e) { console.error(`error: ${e.message}`); process.exit(1); }
 }
