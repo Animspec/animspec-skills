@@ -35,7 +35,7 @@ test("slides: an outline reads into kinds, data and notes; problems are named", 
   assert.equal(o.slides[0].subtitle, "sub line"); assert.equal(o.slides[0].kicker, "SMALL"); assert.deepEqual(o.slides[1].items, ["one", "two"]); assert.equal(o.slides[1].notes, "Two points that run on.");
   assert.deepEqual(o.slides[2].rows.map((r) => [r.label, r.value, r.hi]), [["A", "10", false], ["B", "30", true]]); assert.equal(o.slides[3].stat, "94%"); assert.equal(o.slides[3].caption, "on time");
   const bad = parseOutline("accent: red\n\n## X\nchart: pie\n- A: -2\n\n## Y\n" + Array.from({ length: 9 }, (_, i) => `- p${i}`).join("\n"));
-  for (const m of [/accent must be/, /chart: bar or hbar/, /negative/, /needs a source/, /9 bullets/]) assert.ok(bad.problems.some((p) => m.test(p)), `${m}: ${bad.problems.join("; ")}`);
+  for (const m of [/accent must be/, /chart: bar, hbar or line/, /negative/, /needs a source/, /9 bullets/]) assert.ok(bad.problems.some((p) => m.test(p)), `${m}: ${bad.problems.join("; ")}`);
 });
 
 test("slides: narration lines map to slides; unnarrated decks use seconds; data rides in each slide's labels", () => {
@@ -56,3 +56,18 @@ test("slides build: a deck renders through render.mjs, flash-checked; bullets ne
   if (getPrimitive("bullet-list")) { const r2 = await buildDeck(path.join(d, "full.md"), path.join(d, "b2")); assert.equal(r2.slides, 4); }
   else await assert.rejects(buildDeck(path.join(d, "full.md"), path.join(d, "b2")), /bullet-list needs animspec 0.15.0/);
 });
+
+test("slides: pictures become declared assets; line charts say their axis; diagrams, transitions, 9:16 and stills", async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "slides2-")); execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x3366aa:s=320x200:d=1", "-frames:v", "1", path.join(d, "pic.jpg")]);
+  fs.writeFileSync(path.join(d, "o.md"), "title: N\nseconds: 3\ntransition: wipe\nformat: 9:16\n\n## Pic\nimage: pic.jpg\ntransition: iris\n\n## Line\nchart: line\n- A: 12\n- B: 30\nunit: t\nsource: S, 2026\n\n## Flow\ndiagram: star\n- Hub\n- A\n- B\n");
+  const o = parseOutline(fs.readFileSync(path.join(d, "o.md"), "utf8")); assert.deepEqual(o.problems, []); assert.deepEqual(o.slides.map((s) => s.kind), ["bullets", "chart", "diagram"]);
+  const c = slideClips(o, slideTimes(o), { "pic.jpg": "img1" }); assert.equal(c[0].clip.layers.find((l) => l.type === "image").asset, "img1");
+  assert.equal(c[1].clip.transition.type, "wipe"); assert.equal(c[1].clip.transition.direction, "left"); assert.ok(c[1].clip.layers.some((l) => l.type === "type-reveal" && /axis 12 to 30 t/.test(l.text)));
+  assert.deepEqual(c[2].data.labels, ["Hub", "A", "B"]); assert.deepEqual(c[2].data.coords[0], { x: 0.5, y: 0.56 });
+  const r = await buildDeck(path.join(d, "o.md"), path.join(d, "b")); const p = JSON.parse(fs.readFileSync(path.join(d, "b", "project.json"), "utf8")), spec = JSON.parse(fs.readFileSync(path.join(d, "b", "specs", "slides-1.json"), "utf8"));
+  assert.equal(r.slides, 3); assert.deepEqual([p.width, p.height], [1080, 1920]); assert.equal(p.assets, "assets"); assert.ok(spec.assets.img1.sha256 && fs.existsSync(path.join(d, "b", "assets", "img1.png")));
+  const m = await renderProject(path.join(d, "b", "project.json"), path.join(d, "deck.mp4"), { draft: true }); assert.equal(m.delivered, true);
+  const stills = (await import("../packages/kit/src/slides.mjs")).slideStills(path.join(d, "b"), path.join(d, "deck.mp4"), path.join(d, "h")); assert.equal(stills.length, 3); assert.ok(stills.every((f) => fs.existsSync(f)));
+  assert.ok(parseOutline("transition: spin\n\n## X\ndiagram: tree\n- a\n").problems.some((x) => /transition must be/.test(x)));
+});
+

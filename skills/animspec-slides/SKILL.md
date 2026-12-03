@@ -12,8 +12,9 @@ metadata:
 # animspec slides
 
 An outline becomes an MP4 that looks like a presented deck: a title slide, then slides whose bullets build one by
-one, bar charts that grow, a big stat, a table revealed row by row, a timeline with a moving playhead, a quote, with a
-fade between slides and the slide number in the corner. Give it speaker notes and a voice, and it narrates them, each
+one, bar and line charts, a big stat, a table revealed row by row, a timeline with a moving playhead, diagrams that
+build, pictures and quotes, with fades, wipes or irises between slides and the slide number in the corner, in 16:9
+or 9:16. Give it speaker notes and a voice, and it narrates them, each
 slide lasting as long as its notes. Every slide is an animspec clip, so it is deterministic and passes the same flash
 check as any render. References (`references/…`, `examples/…`) are in this skill's folder.
 
@@ -71,6 +72,7 @@ render the final: `render.mjs` refuses a final without it.
 
 ```bash
 node scripts/render.mjs build/project.json deck.mp4
+node scripts/slides.mjs stills build deck.mp4 handout   # a PNG of each finished slide
 ```
 
 ### 4. Deliver

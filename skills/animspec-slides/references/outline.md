@@ -11,6 +11,8 @@
 | `seconds: 6` | each unnarrated slide's length (a title slide gets 4) |
 | `voice: kokoro af_heart 0.95` | narrate the notes: provider, voice, optional speed |
 | `direction: direction.md` | the user's quoted answer; needed for a final render |
+| `transition: fade` | between slides: `fade`, `wipe`, `iris` or `cut` (a slide's own `transition:` overrides it) |
+| `format: 16:9` | `16:9` (1920 x 1080) or `9:16` (1080 x 1920, for phones and social) |
 
 ## Slides
 
@@ -26,6 +28,9 @@ can run on over the next lines) and `seconds: 8` sets that slide's length when u
 | table | `table:` then `\| a \| b \|` rows; the first row is the header | rows revealed one by one, the newest marked |
 | timeline | `timeline:` then `- 2023: Founded` rows | events on an axis (years spaced as years) with a moving playhead |
 | quote | `quote: "Words" \| Who said them` | the quote typed out, with its attribution |
+| line chart | `chart: line`, then `- Label: value` rows, `unit:`, `source:` | a trend line; a line may zoom, so the slide states where its axis runs |
+| diagram | `diagram: chain` (or `ring`, `star`, `mesh`), then 2-8 `- step` lines | boxes and arrows built step by step; `star` puts the first step at the centre |
+| picture | `image: logo.png` (png, jpg or webp, next to the outline) | the picture under the heading; with bullets, bullets on the left and the picture on the right |
 
 Every content slide shows its heading at the top left and the slide number at the bottom right; slides fade into
 each other.
@@ -42,3 +47,9 @@ Each slide is an animspec clip. Its heading and bullets are in the spec (`type-r
 stat, table or timeline data rides in the signal track's labels and coords for that slide's frames only, which is how
 those primitives read data. That's also why slides don't burn in captions: the labels carry the data. Captions for
 the narration come from animspec-audio (`dialogue.mjs captions`) as a sidecar file.
+
+## Handout stills
+
+`node scripts/slides.mjs stills build deck.mp4 handout/` writes `slide-01.png`, `slide-02.png`, … : each slide as
+it finally stands, half a second before it ends. Use them for a PDF handout, a review, or the deck's thumbnail.
+

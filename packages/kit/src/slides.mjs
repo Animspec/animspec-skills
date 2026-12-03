@@ -32,7 +32,8 @@ import { encodeSignalTrack, validateAnimSpec } from "animspec";
 import { checkTiming, decodePcm, sha256, writeJson } from "./lib.mjs";
 import { buildFrames } from "./track.mjs";
 
-const KINDS = ["chart", "stat", "table", "timeline", "quote"], FPS = 30, PER_SPEC = 60;
+const KINDS = ["chart", "stat", "table", "timeline", "quote", "diagram"], FPS = 30, PER_SPEC = 60;
+const TRANSITIONS = ["fade", "wipe", "iris", "cut"], TOPOLOGIES = ["chain", "ring", "star", "mesh"];
 const num = (s) => Number(String(s).replace(/[,\s$€£%]/g, ""));
 
 /** Parse an outline into { deck, slides, problems }. */
@@ -50,7 +51,9 @@ export function parseOutline(text) {
     const kv = /^([a-z]+):\s*(.*)$/i.exec(t);
     if (kv) { const [, k0, v] = kv, k = k0.toLowerCase(); inNotes = false;
       if (k === "notes") { s.notes = v; inNotes = true; }
-      else if (KINDS.includes(k)) { s.kind = k; list = k; if (k === "chart") s.chart = v || "bar"; if (k === "stat") { const [a, b] = v.split("|"); s.stat = (a ?? "").trim(); s.caption = (b ?? "").trim(); } if (k === "quote") { const [a, b] = v.split("|"); s.quote = (a ?? "").trim().replace(/^["“]|["”]$/g, ""); s.by = (b ?? "").trim(); } }
+      else if (k === "image") s.image = v;
+      else if (k === "transition") s.transition = v;
+      else if (KINDS.includes(k)) { s.kind = k; list = k; if (k === "chart") s.chart = v || "bar"; if (k === "diagram") s.diagram = v || "chain"; if (k === "stat") { const [a, b] = v.split("|"); s.stat = (a ?? "").trim(); s.caption = (b ?? "").trim(); } if (k === "quote") { const [a, b] = v.split("|"); s.quote = (a ?? "").trim().replace(/^["“]|["”]$/g, ""); s.by = (b ?? "").trim(); } }
       else if (["unit", "source", "kicker", "seconds"].includes(k)) s[k] = k === "seconds" ? Number(v) : v;
       else problems.push(`slide "${s.title}": unknown line "${k}:"`);
       continue; }
@@ -65,11 +68,17 @@ export function parseOutline(text) {
   if (!["black", "white"].includes(deck.background)) problems.push(`background must be black or white, not ${deck.background}`);
   if (!/^#[0-9a-f]{6}$/i.test(deck.accent)) problems.push(`accent must be a #rrggbb colour`);
   if (!["plex", "jetbrains", "dejavu"].includes(deck.font)) problems.push(`font must be plex, jetbrains or dejavu`);
+  deck.transition ??= "fade"; deck.format ??= "16:9";
+  if (!TRANSITIONS.includes(deck.transition)) problems.push(`transition must be ${TRANSITIONS.join(", ")}`);
+  if (!["16:9", "9:16"].includes(deck.format)) problems.push(`format must be 16:9 or 9:16`);
   deck.seconds = Number(deck.seconds);
   slides.forEach((x, i) => { const tag = `slide ${i + 1} "${x.title}"`;
     if (x.kind === "bullets" && x.items.length > 8) problems.push(`${tag}: ${x.items.length} bullets; at most 8 (split the slide)`);
     if (x.kind === "bullets" && x.items.join("|").length > 600) problems.push(`${tag}: the bullets are longer than 600 characters together; shorten them`);
-    if (x.kind === "chart") { if (!["bar", "hbar"].includes(x.chart)) problems.push(`${tag}: chart: bar or hbar`); if (!x.rows.length || x.rows.length > 12) problems.push(`${tag}: a chart needs 1 to 12 "- Label: value" rows`); if (x.rows.some((r) => !Number.isFinite(num(r.value)))) problems.push(`${tag}: every chart value must be a number`); if (x.rows.some((r) => num(r.value) < 0)) problems.push(`${tag}: bars can't show negative values`); if (!x.source) problems.push(`${tag}: a chart needs a source: line`); }
+    if (x.transition && !TRANSITIONS.includes(x.transition)) problems.push(`${tag}: transition must be ${TRANSITIONS.join(", ")}`);
+    if (x.image && !/\.(png|jpe?g|webp)$/i.test(x.image)) problems.push(`${tag}: image must be a .png, .jpg or .webp file`);
+    if (x.kind === "diagram") { if (!TOPOLOGIES.includes(x.diagram)) problems.push(`${tag}: diagram: ${TOPOLOGIES.join(", ")}`); if (x.items.length < 2 || x.items.length > 8) problems.push(`${tag}: a diagram needs 2 to 8 "- step" lines`); }
+    if (x.kind === "chart") { if (!["bar", "hbar", "line"].includes(x.chart)) problems.push(`${tag}: chart: bar, hbar or line`); if (!x.rows.length || x.rows.length > 12) problems.push(`${tag}: a chart needs 1 to 12 "- Label: value" rows`); if (x.rows.some((r) => !Number.isFinite(num(r.value)))) problems.push(`${tag}: every chart value must be a number`); if (x.chart !== "line" && x.rows.some((r) => num(r.value) < 0)) problems.push(`${tag}: bars can't show negative values`); if (!x.source) problems.push(`${tag}: a chart needs a source: line`); }
     if (x.kind === "stat" && !/\d/.test(x.stat ?? "")) problems.push(`${tag}: stat needs a number (stat: 73% | caption)`);
     if (x.kind === "table" && (x.rows.length < 2 || x.rows.length > 8 || x.rows.some((r) => r.length !== x.rows[0].length) || x.rows[0].length > 6)) problems.push(`${tag}: a table needs a header and 1-7 rows, every row the same 1-6 columns`);
     if (x.kind === "timeline" && (x.rows.length < 2 || x.rows.length > 12)) problems.push(`${tag}: a timeline needs 2 to 12 "- When: what" rows`);
@@ -99,15 +108,25 @@ export function slideTimes({ deck, slides }, dialogue) {
 }
 
 /** One clip per slide, plus the labels and coords each slide's data primitive reads. */
-export function slideClips({ deck, slides }, times) {
+export function slideClips({ deck, slides }, times, assetIds = {}) {
   const F = (t) => Math.round(t * FPS), n = slides.length;
   return slides.map((s, i) => {
     const from = F(times[i][0]), to = F(times[i][1]), frames = to - from, L = [], data = {};
     if (s.kind === "title") L.push({ type: "chapter-card", kicker: s.kicker ?? "", title: s.title, subtitle: s.subtitle ?? "", fadeFrames: 18, holdFrames: Math.max(30, frames), kickerSize: 34, titleSize: 120, subtitleSize: 44 });
     else {
       L.push({ type: "type-reveal", text: s.title, mode: "word", framesPerUnit: 3, fontSize: 54, x: 0.08 + 0.84 / 2, y: 0.15, align: "left", maxWidth: 0.84, emphasisStart: -1, emphasisEnd: -1 });
-      if (s.kind === "bullets" && s.items.length) L.push({ type: "bullet-list", items: s.items.join("|"), startFrame: 15, framesPerItem: Math.max(12, Math.min(90, Math.floor((frames * 0.7) / s.items.length))), x: 0.1, y: 0.3, w: 0.8, fontSize: 38, past: "keep" });
-      if (s.kind === "chart") { const vals = s.rows.map((r) => num(r.value)), max = Math.max(...vals, 0) || 1, hi = s.rows.findIndex((r) => r.hi);
+      const side = !!s.image && s.kind === "bullets" && s.items.length > 0;   // bullets left, picture right
+      if (s.kind === "bullets" && s.items.length) L.push({ type: "bullet-list", items: s.items.join("|"), startFrame: 15, framesPerItem: Math.max(12, Math.min(90, Math.floor((frames * 0.7) / s.items.length))), x: 0.1, y: 0.3, w: side ? 0.42 : 0.8, fontSize: side ? 34 : 38, past: "keep" });
+      if (s.image) L.push({ type: "image", asset: assetIds[s.image], fit: "contain", scale: side ? 0.42 : s.kind === "bullets" ? 0.7 : 0.4, x: side ? 0.76 : 0.5, y: side ? 0.55 : 0.56, anchor: "center", smoothing: "smooth", drive: "none" });
+      if (s.kind === "diagram") { const n = s.items.length, ring = (k, m, o = 0) => ({ x: 0.5 + 0.3 * Math.cos((2 * Math.PI * (k - o)) / m - Math.PI / 2), y: 0.56 + 0.26 * Math.sin((2 * Math.PI * (k - o)) / m - Math.PI / 2) });
+        const pos = s.diagram === "chain" ? s.items.map((_, k) => ({ x: 0.12 + (0.76 * k) / Math.max(1, n - 1), y: 0.56 })) : s.diagram === "star" ? s.items.map((_, k) => (k === 0 ? { x: 0.5, y: 0.56 } : ring(k, n - 1, 1))) : s.items.map((_, k) => ring(k, n));
+        data.labels = [...s.items]; data.coords = pos; L.push({ type: "diagram-build", topology: s.diagram, startFrame: 12, framesPerStep: Math.max(6, Math.min(40, Math.floor((frames * 0.6) / (n * 2)))), order: "interleaved", nodeShape: "box", labelSize: 34 }); }
+      if (s.kind === "chart" && s.chart === "line") { const vals = s.rows.map((r) => num(r.value)), lo = Math.min(...vals), top = Math.max(...vals), span = top - lo || 1, a = s.rows[0], z = s.rows.at(-1), un = s.unit ? " " + s.unit : "";
+        data.coords = vals.map((v, k) => ({ x: k / Math.max(1, vals.length - 1), y: 0.08 + (0.84 * (v - lo)) / span })); data.labels = s.rows.map((r) => r.label);
+        L.push({ type: "line-chart", points: Math.min(64, Math.max(2, vals.length)), reveal: 1, axes: true, fill: false, thickness: 4 });
+        // a line chart may zoom, so it says where its axis runs
+        L.push({ type: "type-reveal", text: `${a.label} ${a.value}${un}  →  ${z.label} ${z.value}${un}   (axis ${lo} to ${top}${un})`, mode: "line", framesPerUnit: 1, fontSize: 26, x: 0.5, y: 0.86, align: "center", maxWidth: 0.84 }); }
+      if (s.kind === "chart" && s.chart !== "line") { const vals = s.rows.map((r) => num(r.value)), max = Math.max(...vals, 0) || 1, hi = s.rows.findIndex((r) => r.hi);
         data.labels = s.rows.map((r) => `${r.label}  ${r.value}${s.unit ? " " + s.unit : ""}`); data.coords = vals.map((v, k) => ({ x: (k + 0.5) / vals.length, y: v / max }));
         L.push({ type: "data-bars", orientation: s.chart === "hbar" ? "horizontal" : "vertical", count: vals.length, startFrame: 12, framesPerBar: 6, growFrames: 18, highlight: hi, labels: true, values: false, x: 0.5, y: 0.58, w: 0.84, h: 0.56 }); }
       if (s.kind === "stat") { data.labels = [s.stat, s.caption ?? ""]; L.push({ type: "stat-callout", duration: 1.5, size: 0.28, position: "center", decimals: (/\.(\d+)/.exec(s.stat)?.[1].length) ?? 0 }); }
@@ -119,7 +138,8 @@ export function slideClips({ deck, slides }, times) {
       if (s.source) L.push({ type: "type-reveal", text: `Source: ${s.source}`, mode: "line", framesPerUnit: 1, fontSize: 18, x: 0.08 + 0.7 / 2, y: 0.93, align: "left", maxWidth: 0.7 });
     }
     L.push({ type: "type-reveal", text: `${i + 1} / ${n}`, mode: "line", framesPerUnit: 1, fontSize: 18, x: 0.94 - 0.2 / 2, y: 0.93, align: "right", maxWidth: 0.2 });   // the box is centred on x: its right edge at 0.94
-    return { clip: { from, to, ...(i ? { transition: { type: "fade", frames: 10 } } : {}), layers: L }, data, from, to };
+    const tr = s.transition ?? deck.transition, transition = !i || tr === "cut" ? null : { type: tr, frames: tr === "fade" ? 10 : 14, ...(tr === "wipe" ? { direction: "left" } : {}) };
+    return { clip: { from, to, ...(transition ? { transition } : {}), layers: L }, data, from, to };
   });
 }
 
@@ -130,20 +150,32 @@ export async function buildDeck(file, out, { audio, dialogue: dlgFile, music } =
   let song = audio ? path.resolve(audio) : path.join(path.resolve(out), "deck.wav");
   if (!audio) { const args = ["-nostdin", "-v", "error", "-y"]; if (music) args.push("-stream_loop", "-1", "-i", path.resolve(music), "-af", `afade=t=in:d=1,afade=t=out:st=${Math.max(0, duration - 2)}:d=2,volume=0.6`); else args.push("-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo");
     execFileSync("ffmpeg", [...args, "-t", duration.toFixed(3), "-ar", "48000", "-ac", "2", song]); }
-  const cl = slideClips(o, times), words = dlg ? dlg.segments.map((g) => ({ t0: g.t0, t1: g.t1, text: g.text, line: true })) : [];
+  // pictures: each becomes a PNG asset (<id>.png in assets/, as the CLI expects), declared with its sha256 and size
+  const assets = {}, ids = {}, adir = path.join(out, "assets"); let n = 0;
+  for (const sl of o.slides) if (sl.image && !ids[sl.image]) { const id = `img${++n}`, src = path.resolve(path.dirname(file), sl.image); if (!fs.existsSync(src)) throw new Error(`slide "${sl.title}": no image ${sl.image}`);
+    fs.mkdirSync(adir, { recursive: true }); const dst = path.join(adir, `${id}.png`); execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-i", src, "-vf", "scale='min(1600,iw)':-2", "-frames:v", "1", dst]);
+    const b = fs.readFileSync(dst); assets[id] = { sha256: sha256(dst), width: b.readUInt32BE(16), height: b.readUInt32BE(20) }; ids[sl.image] = id; }
+  const cl = slideClips(o, times, ids), words = dlg ? dlg.segments.map((g) => ({ t0: g.t0, t1: g.t1, text: g.text, line: true })) : [];
   const timing = checkTiming({ source: dlg ? "dialogue" : "slides", audioSha256: sha256(song), duration, beats: [], sections: o.slides.map((s, i) => ({ start: times[i][0], end: times[i][1], label: s.title, energy: 1 })), words, warnings: [] });
   writeJson(path.join(out, "timing.json"), timing);
   const frames = buildFrames(decodePcm(song), timing, FPS).map((f) => { const sl = cl.find((c) => f.index >= c.from && f.index < c.to) ?? cl.at(-1); delete f.labels; if (sl.data.labels) f.labels = sl.data.labels; if (sl.data.coords) f.coords = sl.data.coords; return f; });   // the slide's data, not caption text
   const { data, sidecar } = encodeSignalTrack({ fps: FPS, frames }); fs.writeFileSync(path.join(out, "track.asft"), data); if (sidecar) fs.writeFileSync(path.join(out, "track.asft.ndjson"), sidecar);
   fs.mkdirSync(path.join(out, "specs"), { recursive: true }); const segments = [];
-  for (let i = 0; i < cl.length; i += PER_SPEC) { const part = cl.slice(i, i + PER_SPEC), spec = { background: o.deck.background, accent: o.deck.accent, font: o.deck.font, sequence: part.map((c) => c.clip) };
+  for (let i = 0; i < cl.length; i += PER_SPEC) { const part = cl.slice(i, i + PER_SPEC), spec = { background: o.deck.background, accent: o.deck.accent, font: o.deck.font, ...(n ? { assets } : {}), sequence: part.map((c) => c.clip) };
     const v = validateAnimSpec(spec), bad = [...v.errors, ...v.dropped.map((d) => (typeof d === "string" ? d : JSON.stringify(d)))];
     if (!v.valid || bad.length) throw new Error(`slides spec is not valid${bad.some((b) => /bullet-list/.test(b)) ? " (bullet-list needs animspec 0.15.0 or later: npm install animspec@latest)" : ""}:\n- ${bad.slice(0, 6).join("\n- ")}`);
     const f = `specs/slides-${segments.length + 1}.json`; writeJson(path.join(out, f), spec); segments.push({ spec: f, from: part[0].from, to: part.at(-1).to }); }
   // creative: true renders the deck's accent colour (without it animspec draws in monochrome)
   const dir = path.resolve(out), rel = (p) => path.relative(dir, p);
-  writeJson(path.join(out, "project.json"), { song: rel(song), timing: "timing.json", track: "track.asft", width: 1920, height: 1080, seed: 7, creative: true, ...(o.deck.direction ? { direction: rel(path.resolve(path.dirname(file), o.deck.direction)) } : {}), segments });
+  writeJson(path.join(out, "project.json"), { song: rel(song), timing: "timing.json", track: "track.asft", width: o.deck.format === "9:16" ? 1080 : 1920, height: o.deck.format === "9:16" ? 1920 : 1080, seed: 7, creative: true, ...(n ? { assets: "assets" } : {}), ...(o.deck.direction ? { direction: rel(path.resolve(path.dirname(file), o.deck.direction)) } : {}), segments });
   return { slides: o.slides.length, seconds: +duration.toFixed(2), specs: segments.length, narrated: !!dlg, kinds: o.slides.map((s) => s.kind) };
+}
+
+/** A PNG of each slide as it finally stands (half a second before it ends), for a handout or a review. */
+export function slideStills(buildDir, video, outDir) {
+  const t = JSON.parse(fs.readFileSync(path.join(buildDir, "timing.json"), "utf8")); fs.mkdirSync(outDir, { recursive: true });
+  return t.sections.map((sec, i) => { const f = path.join(outDir, `slide-${String(i + 1).padStart(2, "0")}.png`), at = Math.max(sec.start, sec.end - 0.5);
+    execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-ss", at.toFixed(3), "-i", video, "-frames:v", "1", f]); return f; });
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
@@ -151,7 +183,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   try {
     if (cmd === "check" && file) { const o = parseOutline(fs.readFileSync(file, "utf8")); console.log(JSON.stringify({ deck: o.deck, slides: o.slides.map((s) => `${s.kind}: ${s.title}${s.notes ? " (notes)" : ""}`), problems: o.problems }, null, 1)); if (o.problems.length) process.exitCode = 1; }
     else if (cmd === "voices" && file && out) { const o = parseOutline(fs.readFileSync(file, "utf8")); if (o.problems.length) throw new Error(o.problems.join("; ")); fs.writeFileSync(out, toDialogue(o)); console.log(`wrote ${out}: ${o.slides.filter((s) => s.notes).length} narrated slides; next: dialogue.mjs plan, voice it, dialogue.mjs layout, audio.mjs mix and finish`); }
+    else if (cmd === "stills" && file && out && process.argv[5]) console.log(JSON.stringify(slideStills(file, out, process.argv[5]), null, 1));
     else if (cmd === "build" && file && out) console.log(JSON.stringify(await buildDeck(file, out, { audio: flag("audio"), dialogue: flag("dialogue"), music: flag("music") }), null, 1));
-    else { console.error("usage: slides.mjs check <outline.md> | voices <outline.md> <dialogue.txt> | build <outline.md> <out-dir> [--audio final.wav --dialogue dialogue.json] [--music bed.mp3]"); process.exit(2); }
+    else { console.error("usage: slides.mjs check <outline.md> | voices <outline.md> <dialogue.txt> | build <outline.md> <out-dir> [--audio final.wav --dialogue dialogue.json] [--music bed.mp3] | stills <build-dir> <deck.mp4> <out-dir>"); process.exit(2); }
   } catch (e) { console.error(`error: ${e.message}`); process.exit(1); }
 }
