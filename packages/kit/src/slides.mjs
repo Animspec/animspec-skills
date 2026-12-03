@@ -41,10 +41,12 @@ const num = (s) => Number(String(s).replace(/[,\s$€£%]/g, ""));
 
 /** Parse an outline into { deck, slides, problems }. */
 export function parseOutline(text) {
-  const deck = { background: "black", accent: "#3b82f6", font: "plex", seconds: 6 }, slides = [], problems = []; let s = null, inNotes = false, list = null;
+  const deck = { background: "black", accent: "#3b82f6", font: "plex", seconds: 6 }, slides = [], problems = []; let s = null, inNotes = false, list = null, inCode = false;
   const push = (o) => { s = { kind: "bullets", items: [], rows: [], notes: "", ...o }; slides.push(s); inNotes = false; list = null; };
   for (const raw of text.split("\n")) {
     const line = raw.replace(/\s+$/, ""), t = line.trim();
+    if (s && /^```/.test(t)) { inCode = !inCode; if (inCode) { s.kind = "code"; s.code = []; inNotes = false; } continue; }   // a fenced block: a code slide
+    if (inCode) { s.code.push(line.replace(/\t/g, "    ")); continue; }
     if (!s) { const m = /^([a-z]+):\s*(.+)$/i.exec(t); if (m && !t.startsWith("#")) { deck[m[1].toLowerCase()] = m[2].trim(); continue; } }
     if (/^#\s/.test(t)) { push({ kind: "title", title: t.slice(2).trim(), subtitle: "", kicker: "" }); continue; }
     if (/^##\s/.test(t)) { push({ title: t.replace(/^##\s+/, "").trim() }); continue; }
@@ -55,6 +57,7 @@ export function parseOutline(text) {
     if (kv) { const [, k0, v] = kv, k = k0.toLowerCase(); inNotes = false;
       if (k === "notes") { s.notes = v; inNotes = true; }
       else if (k === "image") s.image = v;
+      else if (k === "highlight") { const m = /^(\d+)(?:\s*-\s*(\d+))?$/.exec(v); if (m) { s.highlight = Number(m[1]); s.highlightTo = m[2] ? Number(m[2]) : undefined; } else problems.push(`slide "${s.title}": highlight: a line number or a range like 3-5`); }
       else if (k === "transition") s.transition = v;
       else if (KINDS.includes(k)) { s.kind = k; list = k; if (k === "chart") s.chart = v || "bar"; if (k === "diagram") s.diagram = v || "chain"; if (k === "stat") { const [a, b] = v.split("|"); s.stat = (a ?? "").trim(); s.caption = (b ?? "").trim(); } if (k === "quote") { const [a, b] = v.split("|"); s.quote = (a ?? "").trim().replace(/^["“]|["”]$/g, ""); s.by = (b ?? "").trim(); } }
       else if (["unit", "source", "kicker", "seconds"].includes(k)) s[k] = k === "seconds" ? Number(v) : v;
@@ -71,7 +74,8 @@ export function parseOutline(text) {
   if (!["black", "white"].includes(deck.background)) problems.push(`background must be black or white, not ${deck.background}`);
   if (!/^#[0-9a-f]{6}$/i.test(deck.accent)) problems.push(`accent must be a #rrggbb colour`);
   if (!["plex", "jetbrains", "dejavu"].includes(deck.font)) problems.push(`font must be plex, jetbrains or dejavu`);
-  deck.transition ??= "fade"; deck.format ??= "16:9";
+  deck.transition ??= "fade"; deck.format ??= "16:9"; deck.captions = String(deck.captions ?? "false") === "true";
+  if (inCode) problems.push("a code block is never closed with ```");
   if (!TRANSITIONS.includes(deck.transition)) problems.push(`transition must be ${TRANSITIONS.join(", ")}`);
   if (!["16:9", "9:16"].includes(deck.format)) problems.push(`format must be 16:9 or 9:16`);
   deck.seconds = Number(deck.seconds);
@@ -81,7 +85,8 @@ export function parseOutline(text) {
     if (x.transition && !TRANSITIONS.includes(x.transition)) problems.push(`${tag}: transition must be ${TRANSITIONS.join(", ")}`);
     if (x.image && !/\.(png|jpe?g|webp)$/i.test(x.image)) problems.push(`${tag}: image must be a .png, .jpg or .webp file`);
     if (x.kind === "diagram") { if (!TOPOLOGIES.includes(x.diagram)) problems.push(`${tag}: diagram: ${TOPOLOGIES.join(", ")}`); if (x.items.length < 2 || x.items.length > 8) problems.push(`${tag}: a diagram needs 2 to 8 "- step" lines`); }
-    if (x.kind === "chart") { if (!["bar", "hbar", "line"].includes(x.chart)) problems.push(`${tag}: chart: bar, hbar or line`); if (!x.rows.length || x.rows.length > 12) problems.push(`${tag}: a chart needs 1 to 12 "- Label: value" rows`); if (x.rows.some((r) => !Number.isFinite(num(r.value)))) problems.push(`${tag}: every chart value must be a number`); if (x.chart !== "line" && x.rows.some((r) => num(r.value) < 0)) problems.push(`${tag}: bars can't show negative values`); if (!x.source) problems.push(`${tag}: a chart needs a source: line`); }
+    if (x.kind === "code") { if (!x.code.length || x.code.length > 24) problems.push(`${tag}: a code slide holds 1 to 24 lines`); if (x.code.join("\\n").length > 1200) problems.push(`${tag}: the code is longer than 1200 characters; shorten it`); if (x.highlight && (x.highlightTo ?? x.highlight) > x.code.length) problems.push(`${tag}: highlight is past the last line`); }
+    if (x.kind === "chart") { if (!["bar", "hbar", "line", "pie"].includes(x.chart)) problems.push(`${tag}: chart: bar, hbar, line or pie`); if (!x.rows.length || x.rows.length > 12) problems.push(`${tag}: a chart needs 1 to 12 "- Label: value" rows`); if (x.rows.some((r) => !Number.isFinite(num(r.value)))) problems.push(`${tag}: every chart value must be a number`); if (x.chart !== "line" && x.rows.some((r) => num(r.value) < 0)) problems.push(`${tag}: bars and pies can't show negative values`); if (!x.source) problems.push(`${tag}: a chart needs a source: line`); }
     if (x.kind === "stat" && !/\d/.test(x.stat ?? "")) problems.push(`${tag}: stat needs a number (stat: 73% | caption)`);
     if (x.kind === "table" && (x.rows.length < 2 || x.rows.length > 8 || x.rows.some((r) => r.length !== x.rows[0].length) || x.rows[0].length > 6)) problems.push(`${tag}: a table needs a header and 1-7 rows, every row the same 1-6 columns`);
     if (x.kind === "timeline" && (x.rows.length < 2 || x.rows.length > 12)) problems.push(`${tag}: a timeline needs 2 to 12 "- When: what" rows`);
@@ -130,7 +135,10 @@ export function slideClips({ deck, slides }, times, assetIds = {}) {
         L.push({ type: "line-chart", points: Math.min(64, Math.max(2, vals.length)), reveal: 1, axes: true, fill: false, thickness: 4 });
         // a line chart may zoom, so it says where its axis runs
         L.push({ type: "type-reveal", text: `${a.label} ${a.value}${un}  →  ${z.label} ${z.value}${un}   (axis ${lo} to ${top}${un})`, mode: "line", framesPerUnit: 1, fontSize: 26, x: 0.5, y: 0.86, align: "center", maxWidth: 0.84 }); }
-      if (s.kind === "chart" && s.chart !== "line") { const vals = s.rows.map((r) => num(r.value)), max = Math.max(...vals, 0) || 1, hi = s.rows.findIndex((r) => r.hi);
+      if (s.kind === "code") L.push({ type: "code-block", code: s.code.join("\\n"), startFrame: 12, framesPerLine: Math.max(0, Math.min(12, Math.floor((frames * 0.5) / s.code.length))), highlight: s.highlight ? s.highlight - 1 : -1, highlightTo: s.highlightTo ? s.highlightTo - 1 : -1, gutter: true, fontSize: s.code.length > 14 ? 24 : 30, x: 0.08, y: 0.27, w: 0.84 });   // the validator turns real newlines into spaces: the two characters \n break the lines
+      if (s.kind === "chart" && s.chart === "pie") { const hi = s.rows.findIndex((r) => r.hi); data.labels = s.rows.map((r) => r.label); data.coords = s.rows.map((r, k) => ({ x: (k + 0.5) / s.rows.length, y: num(r.value) }));
+        L.push({ type: "pie", count: s.rows.length, hole: 0, startFrame: 12, sweepFrames: 36, highlight: hi, pull: 0.04, labels: true, x: 0.5, y: 0.57, size: 0.56 }); }
+      if (s.kind === "chart" && s.chart !== "line" && s.chart !== "pie") { const vals = s.rows.map((r) => num(r.value)), max = Math.max(...vals, 0) || 1, hi = s.rows.findIndex((r) => r.hi);
         data.labels = s.rows.map((r) => `${r.label}  ${r.value}${s.unit ? " " + s.unit : ""}`); data.coords = vals.map((v, k) => ({ x: (k + 0.5) / vals.length, y: v / max }));
         L.push({ type: "data-bars", orientation: s.chart === "hbar" ? "horizontal" : "vertical", count: vals.length, startFrame: 12, framesPerBar: 6, growFrames: 18, highlight: hi, labels: true, values: false, x: 0.5, y: 0.58, w: 0.84, h: 0.56 }); }
       if (s.kind === "stat") { data.labels = [s.stat, s.caption ?? ""]; L.push({ type: "stat-callout", duration: 1.5, size: 0.28, position: "center", decimals: (/\.(\d+)/.exec(s.stat)?.[1].length) ?? 0 }); }
@@ -141,6 +149,7 @@ export function slideClips({ deck, slides }, times, assetIds = {}) {
       if (s.kind === "quote") L.push({ type: "quote-card", quote: s.quote, attribution: s.by ?? "", reveal: true, framesPerUnit: 10, maxWidth: 0.75 });
       if (s.source) L.push({ type: "type-reveal", text: `Source: ${s.source}`, mode: "line", framesPerUnit: 1, fontSize: 18, x: 0.08 + 0.7 / 2, y: 0.93, align: "left", maxWidth: 0.7 });
     }
+    if (deck.captions) L.push({ type: "caption", labelIndex: (data.labels ?? []).length, position: "bottom", case: "asis", box: "solid", maxLines: 2, margin: 2 });   // the spoken line rides after the slide's data labels
     L.push({ type: "type-reveal", text: `${i + 1} / ${n}`, mode: "line", framesPerUnit: 1, fontSize: 18, x: 0.94 - 0.2 / 2, y: 0.93, align: "right", maxWidth: 0.2 });   // the box is centred on x: its right edge at 0.94
     const tr = s.transition ?? deck.transition, transition = !i || tr === "cut" ? null : { type: tr, frames: tr === "fade" ? 10 : 14, ...(tr === "wipe" ? { direction: "left" } : {}) };
     return { clip: { from, to, ...(transition ? { transition } : {}), layers: L }, data, from, to };
@@ -162,12 +171,15 @@ export async function buildDeck(file, out, { audio, dialogue: dlgFile, music } =
   const cl = slideClips(o, times, ids), words = dlg ? dlg.segments.map((g) => ({ t0: g.t0, t1: g.t1, text: g.text, line: true })) : [];
   const timing = checkTiming({ source: dlg ? "dialogue" : "slides", audioSha256: sha256(song), duration, beats: [], sections: o.slides.map((s, i) => ({ start: times[i][0], end: times[i][1], label: s.title, energy: 1 })), words, warnings: [] });
   writeJson(path.join(out, "timing.json"), timing);
-  const frames = buildFrames(decodePcm(song), timing, FPS).map((f) => { const sl = cl.find((c) => f.index >= c.from && f.index < c.to) ?? cl.at(-1); delete f.labels; if (sl.data.labels) f.labels = sl.data.labels; if (sl.data.coords) f.coords = sl.data.coords; return f; });   // the slide's data, not caption text
+  const spoken = (t) => (dlg ? dlg.segments.find((g) => t >= g.t0 && t <= g.t1 + 0.4)?.text : undefined);
+  const frames = buildFrames(decodePcm(song), timing, FPS).map((f) => { const sl = cl.find((c) => f.index >= c.from && f.index < c.to) ?? cl.at(-1); delete f.labels;
+    const lab = [...(sl.data.labels ?? [])], line = o.deck.captions ? spoken(f.index / FPS) : undefined; if (line) lab.push(line);   // data first, then the spoken line (caption labelIndex points past the data)
+    if (lab.length) f.labels = lab; if (sl.data.coords) f.coords = sl.data.coords; return f; });   // the slide's data, not caption text
   const { data, sidecar } = encodeSignalTrack({ fps: FPS, frames }); fs.writeFileSync(path.join(out, "track.asft"), data); if (sidecar) fs.writeFileSync(path.join(out, "track.asft.ndjson"), sidecar);
   fs.mkdirSync(path.join(out, "specs"), { recursive: true }); const segments = [];
   for (let i = 0; i < cl.length; i += PER_SPEC) { const part = cl.slice(i, i + PER_SPEC), spec = { background: o.deck.background, accent: o.deck.accent, font: o.deck.font, ...(n ? { assets } : {}), sequence: part.map((c) => c.clip) };
-    const v = validateAnimSpec(spec), bad = [...v.errors, ...v.dropped.map((d) => (typeof d === "string" ? d : JSON.stringify(d)))];
-    if (!v.valid || bad.length) throw new Error(`slides spec is not valid${bad.some((b) => /bullet-list/.test(b)) ? " (bullet-list needs animspec 0.15.0 or later: npm install animspec@latest)" : ""}:\n- ${bad.slice(0, 6).join("\n- ")}`);
+    const v = validateAnimSpec(spec), bad = [...v.errors, ...v.dropped.map((d) => (typeof d === "string" ? d : JSON.stringify(d)))], needs = [["bullet-list", "0.15.0"], ["code-block", "0.16.0"], ["pie", "0.16.0"], ["labelIndex", "0.16.0"]].find(([k]) => bad.some((b) => b.includes(k)));
+    if (!v.valid || bad.length) throw new Error(`slides spec is not valid${needs ? ` (${needs[0]} needs animspec ${needs[1]} or later: npm install animspec@latest)` : ""}:\n- ${bad.slice(0, 6).join("\n- ")}`);
     const f = `specs/slides-${segments.length + 1}.json`; writeJson(path.join(out, f), spec); segments.push({ spec: f, from: part[0].from, to: part.at(-1).to }); }
   // creative: true renders the deck's accent colour (without it animspec draws in monochrome)
   const dir = path.resolve(out), rel = (p) => path.relative(dir, p);

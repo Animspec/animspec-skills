@@ -34,8 +34,8 @@ test("slides: an outline reads into kinds, data and notes; problems are named", 
   const o = parseOutline(OUT); assert.deepEqual(o.problems, []); assert.deepEqual(o.slides.map((s) => s.kind), ["title", "bullets", "chart", "stat"]);
   assert.equal(o.slides[0].subtitle, "sub line"); assert.equal(o.slides[0].kicker, "SMALL"); assert.deepEqual(o.slides[1].items, ["one", "two"]); assert.equal(o.slides[1].notes, "Two points that run on.");
   assert.deepEqual(o.slides[2].rows.map((r) => [r.label, r.value, r.hi]), [["A", "10", false], ["B", "30", true]]); assert.equal(o.slides[3].stat, "94%"); assert.equal(o.slides[3].caption, "on time");
-  const bad = parseOutline("accent: red\n\n## X\nchart: pie\n- A: -2\n\n## Y\n" + Array.from({ length: 9 }, (_, i) => `- p${i}`).join("\n"));
-  for (const m of [/accent must be/, /chart: bar, hbar or line/, /negative/, /needs a source/, /9 bullets/]) assert.ok(bad.problems.some((p) => m.test(p)), `${m}: ${bad.problems.join("; ")}`);
+  const bad = parseOutline("accent: red\n\n## X\nchart: donut\n- A: -2\n\n## Y\n" + Array.from({ length: 9 }, (_, i) => `- p${i}`).join("\n"));
+  for (const m of [/accent must be/, /chart: bar, hbar, line or pie/, /negative/, /needs a source/, /9 bullets/]) assert.ok(bad.problems.some((p) => m.test(p)), `${m}: ${bad.problems.join("; ")}`);
 });
 
 test("slides: narration lines map to slides; unnarrated decks use seconds; data rides in each slide's labels", () => {
@@ -71,5 +71,21 @@ test("slides: pictures become declared assets; line charts say their axis; diagr
   const head = fs.readFileSync(path.join(d, "deck.pdf")); assert.equal(head.toString("latin1", 0, 8), "%PDF-1.4"); assert.equal((head.toString("latin1").match(/\/Type \/Page\b/g) ?? []).length, 3); assert.ok(head.toString("latin1").trimEnd().endsWith("%%EOF"));
   const stills = (await import("../packages/kit/src/slides.mjs")).slideStills(path.join(d, "b"), path.join(d, "deck.mp4"), path.join(d, "h")); assert.equal(stills.length, 3); assert.ok(stills.every((f) => fs.existsSync(f)));
   assert.ok(parseOutline("transition: spin\n\n## X\ndiagram: tree\n- a\n").problems.some((x) => /transition must be/.test(x)));
+});
+
+test("slides: code slides (gutter, highlight), pie slides and burned-in captions beside the data", async () => {
+  const o = parseOutline("title: C\ncaptions: true\n\n## Code\n```\nfunction f() {\n\treturn 1;\n}\n```\nhighlight: 2\nnotes: It returns one.\n\n## Pie\nchart: pie\n- A: 60 *\n- B: 40\nsource: S, 2026\nnotes: A is most.\n");
+  assert.deepEqual(o.problems, []); assert.deepEqual(o.slides.map((s) => s.kind), ["code", "chart"]); assert.deepEqual(o.slides[0].code, ["function f() {", "    return 1;", "}"]); assert.equal(o.slides[0].highlight, 2);
+  const c = slideClips(o, slideTimes(o)), cb = c[0].clip.layers.find((l) => l.type === "code-block"), pie = c[1].clip.layers.find((l) => l.type === "pie"), cap = c[1].clip.layers.find((l) => l.type === "caption");
+  assert.equal(cb.code, "function f() {\\n    return 1;\\n}"); assert.equal(cb.highlight, 1); assert.equal(pie.highlight, 0); assert.deepEqual(c[1].data.coords.map((p) => p.y), [60, 40]);
+  assert.equal(cap.labelIndex, 2, "the caption reads past the pie's two labels"); assert.equal(c[0].clip.layers.find((l) => l.type === "caption").labelIndex, 0);
+  assert.ok(parseOutline("## X\n```\nopen").problems.some((p) => /never closed/.test(p)));
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "slides3-")); fs.writeFileSync(path.join(d, "o.md"), "title: C\ncaptions: true\n\n## Code\n```\nlet x = 1;\n```\nnotes: One line.\n\n## Pie\nchart: pie\n- A: 60 *\n- B: 40\nsource: S, 2026\nnotes: A is most.\n");
+  fs.writeFileSync(path.join(d, "dialogue.json"), JSON.stringify({ duration: 8, segments: [{ t0: 0.5, t1: 2.5, text: "One line." }, { t0: 4.5, t1: 6.5, text: "A is most." }] }));
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=200:duration=8", "-ar", "48000", "-ac", "2", path.join(d, "v.wav")]);
+  if (getPrimitive("code-block") && getPrimitive("pie") && "labelIndex" in getPrimitive("caption").params) {
+    await buildDeck(path.join(d, "o.md"), path.join(d, "b"), { audio: path.join(d, "v.wav"), dialogue: path.join(d, "dialogue.json") });
+    const m = await renderProject(path.join(d, "b", "project.json"), path.join(d, "deck.mp4"), { draft: true }); assert.equal(m.delivered, true);
+  } else await assert.rejects(buildDeck(path.join(d, "o.md"), path.join(d, "b"), { audio: path.join(d, "v.wav"), dialogue: path.join(d, "dialogue.json") }), /needs animspec 0.16.0/);
 });
 

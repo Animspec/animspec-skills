@@ -6,14 +6,14 @@ compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux.
 metadata:
   author: tosin2013
   version: "0.1"
-  animspec: "0.15.0"
+  animspec: "0.16.0"
 ---
 
 # animspec slides
 
 An outline becomes an MP4 that looks like a presented deck: a title slide, then slides whose bullets build one by
-one, bar and line charts, a big stat, a table revealed row by row, a timeline with a moving playhead, diagrams that
-build, pictures and quotes, with fades, wipes or irises between slides and the slide number in the corner, in 16:9
+one, bar, line and pie charts, code with highlighted lines, a big stat, a table revealed row by row, a timeline with a
+moving playhead, diagrams that build, pictures and quotes, burned-in captions on narrated decks, with fades, wipes or irises between slides and the slide number in the corner, in 16:9
 or 9:16. Give it speaker notes and a voice, and it narrates them, each
 slide lasting as long as its notes. Every slide is an animspec clip, so it is deterministic and passes the same flash
 check as any render. References (`references/…`, `examples/…`) are in this skill's folder.
@@ -24,7 +24,7 @@ check as any render. References (`references/…`, `examples/…`) are in this s
 
 ```bash
 mkdir ~/videos/my-deck && cd ~/videos/my-deck && npm init -y
-npm install animspec@0.15.0 @napi-rs/canvas@1.0.11   # bullet slides need 0.15.0 or later
+npm install animspec@0.16.0 @napi-rs/canvas@1.0.11   # bullets need 0.15.0; code, pie and captions 0.16.0
 cp -R "$S/scripts" ./scripts           # S = this skill's folder; the scripts must sit beside node_modules
 cp -R "$S/examples" ./examples
 node scripts/doctor.mjs                # all "ok", or it prints the fix
