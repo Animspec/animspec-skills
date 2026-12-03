@@ -6,7 +6,7 @@ compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux.
 metadata:
   author: tosin2013
   version: "0.1"
-  animspec: "0.16.0"
+  animspec: "0.17.0"
 ---
 
 # animspec data story
@@ -35,7 +35,7 @@ These are opinions, not options. Follow them unless the user says otherwise.
 
 ```bash
 mkdir ~/videos/my-video && cd ~/videos/my-video && npm init -y
-npm install animspec@0.16.0 @napi-rs/canvas@1.0.11
+npm install animspec@0.17.0 @napi-rs/canvas@1.0.11
 cp -R "$S/scripts" ./scripts           # S = this skill's folder; the scripts must sit beside node_modules
 cp -R "$S/examples" ./examples         # a finished example to start from
 node scripts/doctor.mjs                # all "ok", or it prints the fix

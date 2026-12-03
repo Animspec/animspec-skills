@@ -122,8 +122,7 @@ export function slideClips({ deck, slides }, times, assetIds = {}) {
     const from = F(times[i][0]), to = F(times[i][1]), frames = to - from, L = [], data = {};
     if (s.kind === "title") L.push({ type: "chapter-card", kicker: s.kicker ?? "", title: s.title, subtitle: s.subtitle ?? "", fadeFrames: 18, holdFrames: Math.max(30, frames), kickerSize: 34, titleSize: 120, subtitleSize: 44 });
     else {
-      // table-reveal fills the top of the frame and has no position params yet, so a table slide's heading goes below it
-      L.push({ type: "type-reveal", text: s.title, mode: "word", framesPerUnit: 3, fontSize: 54, x: 0.08 + 0.84 / 2, y: s.kind === "table" ? 0.84 : 0.15, align: "left", maxWidth: 0.84, emphasisStart: -1, emphasisEnd: -1 });
+      L.push({ type: "type-reveal", text: s.title, mode: "word", framesPerUnit: 3, fontSize: 54, x: 0.08 + 0.84 / 2, y: 0.15, align: "left", maxWidth: 0.84, emphasisStart: -1, emphasisEnd: -1 });
       const side = !!s.image && s.kind === "bullets" && s.items.length > 0;   // bullets left, picture right
       if (s.kind === "bullets" && s.items.length) L.push({ type: "bullet-list", items: s.items.join("|"), startFrame: 15, framesPerItem: Math.max(12, Math.min(90, Math.floor((frames * 0.7) / s.items.length))), x: 0.1, y: 0.3, w: side ? 0.42 : 0.8, fontSize: side ? 40 : 46, past: "keep", drive: "none" });   // steady markers: "level" would shrink the newest one on a silent deck
       if (s.image) L.push({ type: "image", asset: assetIds[s.image], fit: "contain", scale: side ? 0.42 : s.kind === "bullets" ? 0.7 : 0.4, x: side ? 0.76 : 0.5, y: side ? 0.55 : 0.56, anchor: "center", smoothing: "smooth", drive: "none" });
@@ -141,8 +140,8 @@ export function slideClips({ deck, slides }, times, assetIds = {}) {
       if (s.kind === "chart" && s.chart !== "line" && s.chart !== "pie") { const vals = s.rows.map((r) => num(r.value)), max = Math.max(...vals, 0) || 1, hi = s.rows.findIndex((r) => r.hi);
         data.labels = s.rows.map((r) => `${r.label}  ${r.value}${s.unit ? " " + s.unit : ""}`); data.coords = vals.map((v, k) => ({ x: (k + 0.5) / vals.length, y: v / max }));
         L.push({ type: "data-bars", orientation: s.chart === "hbar" ? "horizontal" : "vertical", count: vals.length, startFrame: 12, framesPerBar: 6, growFrames: 18, highlight: hi, labels: true, values: false, x: 0.5, y: 0.58, w: 0.84, h: 0.56 }); }
-      if (s.kind === "stat") { data.labels = [s.stat, s.caption ?? ""]; L.push({ type: "stat-callout", duration: 1.5, size: 0.28, position: "center", decimals: (/\.(\d+)/.exec(s.stat)?.[1].length) ?? 0 }); }
-      if (s.kind === "table") { data.labels = s.rows.map((r) => r.join("|")); L.push({ type: "table-reveal", cols: s.rows[0].length, rows: s.rows.length, interval: Math.max(0.2, Math.min(1.5, (frames / FPS) * 0.6 / s.rows.length)), rules: true }); }
+      if (s.kind === "stat") { data.labels = [s.stat, s.caption ?? ""]; L.push({ type: "stat-callout", duration: 1.5, size: 0.28, position: "center", captionWidth: 0.9, decimals: (/\.(\d+)/.exec(s.stat)?.[1].length) ?? 0 }); }
+      if (s.kind === "table") { data.labels = s.rows.map((r) => r.join("|")); L.push({ type: "table-reveal", cols: s.rows[0].length, rows: s.rows.length, interval: Math.max(0.2, Math.min(1.5, (frames / FPS) * 0.6 / s.rows.length)), rules: true, x: 0.08, w: 0.84, y: 0.58, h: 0.62, fontSize: s.rows[0].length <= 2 ? 36 : s.rows[0].length === 3 ? 30 : 24 }); }   // under the heading (animspec 0.17.0)
       if (s.kind === "timeline") { const xs = s.rows.map((r) => Number.parseFloat(r.label)), dated = xs.every(Number.isFinite), lo = Math.min(...xs), hiX = Math.max(...xs);
         data.labels = s.rows.map((r) => `${r.label} ${r.value}`); data.coords = s.rows.map((r, k) => ({ x: dated && hiX > lo ? 0.1 + 0.8 * ((xs[k] - lo) / (hiX - lo)) : 0.1 + (0.8 * (k + 0.5)) / s.rows.length, y: 0.5 }));   // 10-90%: end labels stay on the slide
         L.push({ type: "timeline", events: s.rows.length, progress: 0, period: Math.max(2, frames / FPS), y: 0.58, labels: true }); }
@@ -178,7 +177,7 @@ export async function buildDeck(file, out, { audio, dialogue: dlgFile, music } =
   const { data, sidecar } = encodeSignalTrack({ fps: FPS, frames }); fs.writeFileSync(path.join(out, "track.asft"), data); if (sidecar) fs.writeFileSync(path.join(out, "track.asft.ndjson"), sidecar);
   fs.mkdirSync(path.join(out, "specs"), { recursive: true }); const segments = [];
   for (let i = 0; i < cl.length; i += PER_SPEC) { const part = cl.slice(i, i + PER_SPEC), spec = { background: o.deck.background, accent: o.deck.accent, font: o.deck.font, ...(n ? { assets } : {}), sequence: part.map((c) => c.clip) };
-    const v = validateAnimSpec(spec), bad = [...v.errors, ...v.dropped.map((d) => (typeof d === "string" ? d : JSON.stringify(d)))], needs = [["bullet-list", "0.15.0"], ["code-block", "0.16.0"], ["pie", "0.16.0"], ["labelIndex", "0.16.0"]].find(([k]) => bad.some((b) => b.includes(k)));
+    const v = validateAnimSpec(spec), bad = [...v.errors, ...v.dropped.map((d) => (typeof d === "string" ? d : JSON.stringify(d)))], needs = [["bullet-list", "0.15.0"], ["code-block", "0.16.0"], ["pie", "0.16.0"], ["labelIndex", "0.16.0"], ["captionWidth", "0.17.0"], ["fontSize", "0.17.0"]].find(([k]) => bad.some((b) => b.includes(k)));
     if (!v.valid || bad.length) throw new Error(`slides spec is not valid${needs ? ` (${needs[0]} needs animspec ${needs[1]} or later: npm install animspec@latest)` : ""}:\n- ${bad.slice(0, 6).join("\n- ")}`);
     const f = `specs/slides-${segments.length + 1}.json`; writeJson(path.join(out, f), spec); segments.push({ spec: f, from: part[0].from, to: part.at(-1).to }); }
   // creative: true renders the deck's accent colour (without it animspec draws in monochrome)
