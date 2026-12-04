@@ -32,3 +32,28 @@ test(`${name}: spec snippets validate unchanged and stay in their selection`, ()
   if (name === "animspec-music-video") assert.equal(n, 2);
 });
 }
+test("character and trace skills match the pen and trace limits", () => {
+  const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
+  const character = read("../skills/animspec-character/SKILL.md");
+  const drawing = read("../skills/animspec-character/references/drawing.md");
+  const head = read("../skills/animspec-character/references/head-model.md");
+  const trace = read("../skills/animspec-trace/SKILL.md");
+  const traceRef = read("../skills/animspec-trace/references/trace.md");
+  const music = read("../skills/animspec-music-video/references/creative-direction.md");
+  assert.doesNotMatch(character, /Anime isn't offered/);
+  assert.doesNotMatch(music, /Anime isn't offered/);
+  assert.match(character, /Turnaround check/);
+  assert.match(character, /40–60%/);
+  assert.match(character, /p\.stroke/);
+  assert.match(character, /no pressure input/);
+  assert.match(character, /character\.mjs check`\ndoes not read path strings|does not read path strings/);
+  assert.match(drawing, /5\.5/);
+  assert.match(drawing, /closed path ignores taper|A closed path ignores/);
+  assert.match(drawing, /H`, `V`, `S`, `T` and `A`/);
+  assert.match(head, /elliptical/);
+  assert.match(trace, /including anatomy mistakes/);
+  assert.match(trace, /taper: \[0\.06, 0\.1\]/);
+  assert.match(trace, /A traced picture is not a character/);
+  assert.match(traceRef, /taper: \[0\.06, 0\.1\]/);
+  assert.match(traceRef, /1\.2 px/);
+});
