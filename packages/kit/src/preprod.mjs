@@ -9,6 +9,7 @@
 //   preprod.mjs board sheet <storyboard.md> <draft.mp4> <sheet.png>       one labelled still per shot, for approval
 //   preprod.mjs board from-outline <outline.md> <storyboard.md>           a slides outline as a storyboard
 //   preprod.mjs board from-shots <script.md> <shots.json> <storyboard.md> a collage/explainer as a storyboard
+//   preprod.mjs board from-comic <comic.md> <storyboard.md>               a comic, one row per panel
 //
 // bible.md: one "## Name" block per character, each with the lines
 //   who: (personality and role)   silhouette: (the shape you'd know in black)   colour: (signature colour)
@@ -137,6 +138,12 @@ export async function boardFromShots(scriptFile, shotsFile) {
   return `# Storyboard\n\nFrom ${path.basename(shotsFile)}: one row per sentence (lengths are estimates; the voice sets the real timing).\n\n${table(rows)}\n## The user's answer\n\n`;
 }
 
+export async function boardFromComic(comicFile) {
+  const { loadComic, storyboardRows } = await import("./comic.mjs");
+  const c = loadComic(comicFile), rows = storyboardRows(c), total = rows.reduce((a, r) => a + parseFloat(r.length), 0);
+  return `# Storyboard\n\nFrom ${path.basename(comicFile)}: one row per panel (lengths from reading time; voices set the real timing).\n\nruntime: ${+total.toFixed(1)}\n\n${table(rows)}\n## The user's answer\n\n`;
+}
+
 /** One labelled still per shot, at each shot's middle, from a draft render. */
 export async function boardSheet(boardFile, video, out) {
   const { createCanvas, loadImage } = await import("@napi-rs/canvas");
@@ -173,7 +180,8 @@ async function main(argv) {
   if (what === "board" && cmd === "check" && pos[0]) { const bible = flags.bible ? parseBible(fs.readFileSync(flags.bible[0], "utf8")) : undefined; if (bible?.problems.length) report(bible); const r = parseBoard(fs.readFileSync(pos[0], "utf8"), bible); if (r.named && !bible) r.problems.push("the storyboard names characters: pass --bible bible.md"); report(r); return console.log(JSON.stringify({ ok: true, shots: r.shots.length, seconds: +r.total.toFixed(1) })); }
   if (what === "board" && cmd === "sheet" && pos.length === 3) return console.log(JSON.stringify(await boardSheet(...pos)));
   if (what === "board" && cmd === "from-outline" && pos.length === 2) { fs.writeFileSync(pos[1], await boardFromOutline(pos[0])); return console.log(`wrote ${pos[1]}: show it to the user and quote their approval`); }
+  if (what === "board" && cmd === "from-comic" && pos.length === 2) { fs.writeFileSync(pos[1], await boardFromComic(pos[0])); return console.log(`wrote ${pos[1]}: show it to the user and quote their approval`); }
   if (what === "board" && cmd === "from-shots" && pos.length === 3) { fs.writeFileSync(pos[2], await boardFromShots(pos[0], pos[1])); return console.log(`wrote ${pos[2]}: show it to the user and quote their approval`); }
-  die("usage: preprod.mjs bible new|check ... | board new|check|sheet|from-outline|from-shots ... (see the header)", 2);
+  die("usage: preprod.mjs bible new|check ... | board new|check|sheet|from-outline|from-shots|from-comic ... (see the header)", 2);
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) main(process.argv.slice(2)).catch((e) => die(e.message));
