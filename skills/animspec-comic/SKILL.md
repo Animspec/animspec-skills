@@ -109,4 +109,6 @@ command says where. If the voices and balloons disagree in count, it says so: vo
 - [references/script.md](references/script.md): the `comic.md` format, line by line.
 - [references/lettering.md](references/lettering.md): balloons, captions and sound effects.
 - [references/preproduction.md](references/preproduction.md): the bible and the storyboard.
+- [references/faces.md](references/faces.md): the face builder (`scripts/face.mjs`): faces from named parts, in manga or
+  pop style.
 - [examples/comic.md](examples/comic.md) and [examples/bible.md](examples/bible.md): a four-panel page with two characters.
