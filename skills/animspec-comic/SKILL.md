@@ -110,3 +110,6 @@ command says where. If the voices and balloons disagree in count, it says so: vo
 - [references/lettering.md](references/lettering.md): balloons, captions and sound effects.
 - [references/preproduction.md](references/preproduction.md): the bible and the storyboard.
 - [examples/comic.md](examples/comic.md) and [examples/bible.md](examples/bible.md): a four-panel page with two characters.
+- [examples/kiri/](examples/kiri/): one original face drawn with the pen and finished two ways, manga (screentone, focus
+  lines) and pop art (Ben-Day skin, flat inks, a starburst): `node examples/kiri/portrait.mjs <out-dir>`. Needs animspec
+  0.18.0 or later. Front view only: run the head-model turnaround before drawing Kiri turned.
