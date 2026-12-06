@@ -8,10 +8,10 @@ kit they share.
 | `packages/kit/src` | the shared kit: timing, signal tracks, rendering, flash screening, look stills, 16-bit art (shading, palettes, lettering, tiling, stages), pixel sprites and tile maps, scenes, audio plans and mixing, a chip synth |
 | `skills/animspec-music-video` | long and short music videos |
 | `skills/animspec-documentary` | documentaries with sourced claims, narrated by one voice or several (a host and a guest, two presenters) |
-| `skills/animspec-character` | reusable characters as asset packs: cartoon-era characters drawn with the pen, rigged to move on the beat and talk or sing |
+| `skills/animspec-character` | reusable characters: cartoon-era packs drawn with the pen (rigged to move on the beat and talk or sing), and anime-style stills from one head model |
 | `skills/animspec-pixel-sprite` | original pixel-art characters and any 16-bit screen (puzzle, platformer, shmup, Mode 7 racing, RPG...): SNES-era palettes, a hi-res-to-quantize pipeline, beat-timed loops, tile maps, a scene renderer; mixes with vector character packs |
 | `skills/animspec-podcast` | a conversation as video: speakers lit and pulsing as they talk, spectrum bars, speaker-labelled captions, chapters, and vertical clips of the best moments; from a voiced script or a recorded episode with a transcript |
-| `skills/animspec-trace` | a picture (yours, AI-made for you, or openly licensed) traced into a pen drawing that draws itself on and comes alive on bones from its own shape, with hard limits; and the story loop: an idea built into a film scene by scene |
+| `skills/animspec-trace` | a picture (yours, AI-made for you, or openly licensed) traced into a pen drawing that draws itself on and comes alive on bones from its own shape, with hard limits (it copies the picture, flaws included); and the story loop: an idea built into a film scene by scene |
 | `skills/animspec-game-trailer` | trailers and attract modes for original retro games in a Game Boy, Genesis, SNES or DOS look: logo, gameplay, cards, versus, PRESS START, cut on the beat to a chip track |
 | `skills/animspec-data-story` | a dataset and a claim as a narrated chart video: bar, line and pie charts and big numbers, every number sourced on screen, honest axes enforced |
 | `skills/animspec-lesson` | lessons as a teacher-and-learner conversation: two voices, step-by-step diagrams, quizzes with a thinking pause and a reveal, vocabulary cards |

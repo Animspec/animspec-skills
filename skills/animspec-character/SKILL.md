@@ -1,18 +1,19 @@
 ---
 name: animspec-character
-description: "Design and build reusable characters for animspec videos as asset packs: original cartoon characters drawn as clean vector-style art in American cartoon eras (1930s rubber hose, 1950s mid-century modern, 1990s Saturday morning, 2010s modern flat), with a transparent cutout, an animated loop, a transparent draw-on sequence and a card. Use when a music video, documentary or other animspec production needs a character that stays on model across scenes, or when someone asks for a cartoon character, a mascot, a presenter."
+description: "Design and build reusable characters for animspec videos as asset packs: original cartoon characters drawn as clean vector-style art in American cartoon eras (1930s rubber hose, 1950s mid-century modern, 1990s Saturday morning, 2010s modern flat), with a transparent cutout, an animated loop, a transparent draw-on sequence and a card. Anime-style stills and shallow moves use the pen and one head model; they are not an era and have no rig. Use when a music video, documentary or other animspec production needs a character that stays on model across scenes, or when someone asks for a cartoon character, a mascot, a presenter, or an anime-style character."
 license: Apache-2.0
 compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux."
 metadata:
   author: tosin2013
-  version: "0.2"
+  version: "0.3"
   animspec: "0.17.0"
 ---
 
 # animspec character
 
-Design a character with the user, then build it as an **asset pack**: a folder of PNGs plus `pack.json`, which the
-music-video, documentary and other skills place, pose and animate. References (`references/…`, `examples/…`) are in this skill's folder; commands run from your project.
+Design a character with the user, then build a cartoon as an **asset pack**: a folder of PNGs plus `pack.json`, which the
+music-video, documentary and other skills place, pose and animate. An anime-style character is stills and shallow moves
+from the pen and one head model, not a pack and not an era. References (`references/…`, `examples/…`) are in this skill's folder; commands run from your project.
 
 ## Sound: the house rules
 
@@ -23,6 +24,56 @@ These are opinions, not options. Follow them unless the user says otherwise.
   A system voice (macOS `say`, espeak, Windows SAPI, a browser's speech synthesis) **never goes into a final**: it
   is for a timing draft only, and the draft is labelled as one. If Kokoro isn't installed, offer to set it up
   (animspec-audio `references/voice.md`, about five minutes, free and local) before anything else, and ask.
+
+## Pen, or a hand-rolled canvas
+
+Use the kit pen for any character that is drawn, packed or drawn on: `p.fill`, `p.stroke`, `p.pencil`
+([references/drawing.md](references/drawing.md)). Lines are seeded, an open stroke tapers, and `outline: true` swells
+the shadow side. `render({ progress })` is the draw-on. A cartoon-era module also gets `character.mjs check`, `sheet`
+and `draw` (the pack).
+
+Use a raw canvas only for backgrounds, UI plates and effects. If you hand-roll a character, say why in `design.md`,
+and in the production's `direction.md` when a video skill asks for one.
+
+### Anime line weight
+
+On the 1000 × 1000 page. Scale the widths if the head is drawn much smaller.
+
+| Line | Weight |
+|---|---|
+| Outer contour | 10–14 px, `outline: true`, `swell` 0.35–0.5 |
+| Inner lines | 4–5 px |
+| Upper lash | 14–18 px, an open path, tapering to the inner corner, with a flick at the outer corner |
+| Hair strand | 6–8 px, an open path, `taper: [0.15, 0.85]` |
+| Lower lid | 4–5 px, an open path, `taper: [0.35, 0.35]` |
+
+A clean line keeps the stroke's `wobble` at 0–0.6 and recipe `wobble` at 0. The render default for recipe `wobble` is
+1, which still dips the width on a sine, so a clean line sets it. A rough pass uses stroke `wobble` 2–3. Above 3 each
+sample jitters on its own and the line goes jagged. A stroke of 5.5 px or wider is scaled by recipe `outer`; a thinner
+one by `inner`. A closed path ignores `taper`.
+
+### Pen limits
+
+Absolute `M L C Q Z` only. Relative `m l c q` are read as absolute, and `H`, `V`, `S`, `T` and `A` are dropped, both
+with no error. There is no pressure input: the pen header mentions pressure, and `stroke` does not take it. Width is
+`w`, taper on an open path, and outline swell. Any other width along a stroke is a fill polygon. `character.mjs check`
+does not read path strings. The rest is in [references/drawing.md](references/drawing.md).
+
+## Turnaround check
+
+Required before any render with a head in three-quarter view or profile, and before the full render of any character
+with a face.
+
+Draw front (yaw 0), three-quarter (yaw 35–45) and profile (yaw 90) of every character from **one head model**
+([references/head-model.md](references/head-model.md)): features placed by height and by angle on an elliptical-section
+head. Render the three side by side and look.
+
+- The far eye is narrower and sits near the face edge; the near eye is full. Eye width scales with the cosine of that
+  eye's angle from the viewer, so at a three-quarter yaw the far eye is 40–60% of the near eye, and it is hidden past
+  about 80 degrees.
+- Both eyes sit on the same eye line. Never on the cheek, never beside the ear.
+- The ear is only on the near side. The nose is a bump in profile. The mouth shortens on the far side.
+- Never mirror the front-view eyes onto a turned head, and never reuse that pair.
 
 ## Workflow
 
@@ -58,6 +109,9 @@ shading, page and motion. Follow it closely. A style named but not followed drif
 every character then looks like it lives in the same world. Era styles are fair game; particular characters, shows
 and studios' signature designs are not.
 
+Anime is not a row of that table. It is stills and shallow moves (a blink, a small mouth, a hair drift) drawn with
+the pen and one head model. A turned head is another yaw of that model, not a rig. Say so before promising an anime look.
+
 ### 2. Design, with the user, before building
 
 Write two or three short concepts (who, shape idea, palette, the one prop or trait people remember) in
@@ -65,9 +119,12 @@ the era the user picked. After they choose, draw it as a **drawing module**: one
 with the pen, on a 1000 x 1000 page, following the era's rulebook. [references/drawing.md](references/drawing.md) is
 the format and the pen; `examples/` has one finished character per era (`whistle.mjs`, `fenwick.mjs`, `dot.mjs`,
 `pip.mjs`). Start from the example for your era. If the character moves, make it a rig (controls and moves on beats):
-[references/animation.md](references/animation.md), with `whistle.mjs` as the example. Talking rigs (a talk move and a
-`mouth` control) are `fenwick.mjs` (1950s presenter) and `zib.mjs` / `glorp.mjs` (1990s Saturday-morning aliens, made
-for a two-host podcast).
+[references/animation.md](references/animation.md), with `whistle.mjs` as the example. An anime character does not
+start from those examples and does not go through `character.mjs`: draw it with the pen from the head model, then
+the turnaround. A shallow move stays in that drawing; a turn of the head is another yaw, not a rig.
+
+Talking rigs (a talk move and a `mouth` control) are `fenwick.mjs` (1950s presenter) and `zib.mjs` / `glorp.mjs`
+(1990s Saturday-morning aliens, made for a two-host podcast).
 
 Show the user what you made (step 3) and **stop until they pick.** Quote their answer in `design.md` in the pack
 folder. If the user has already told you to invent the character and build it without being asked (an unattended
@@ -75,6 +132,9 @@ brief), write the concepts in `design.md`, pick one, say why, and write plainly 
 never write an answer they didn't give.
 
 ### 3. Build and check
+
+For a cartoon era, run the commands below. For anime, the turnaround PNGs are the check: `character.mjs` accepts only
+`hose`, `midcentury`, `saturday` and `modern`.
 
 ```bash
 node scripts/character.mjs check drawings/whistle.mjs --bpm 71                 # the era rules a machine can check
@@ -89,6 +149,12 @@ long way, and with `--bpm` the frame of every whole beat in each move) and lists
 drawing's own set, with the character at `--size` of the frame height (0.6 by default), and keeps the MP4 only if it
 passes the flash check; if it fails, shrink the move, the character or its largest dark area (a character filling
 the whole frame height can fail where the same move at 0.6 passes).
+
+**Still review, before `draw`, `preview`, or any scene that uses the character.** Render front, three-quarter and
+profile of each character with a face, from the one head model, at the largest size that character appears. View each
+still at 100% and the eye region at about 3×. List defects of the eyes, ears, nose, neck join and outline in
+`design.md` (and in `direction.md` when a video skill asks for one). A still that fails is fixed in the drawing
+module, never waved through as "it is code art", and it does not go into the scene.
 
 **Look at the sheet and the preview.** Check, for cartoons: the `look` rows of the rulebook, no stray line crosses
 the face (a closed path's closing line is a common culprit), the cutout's edges are clean against the checkerboard,
@@ -116,11 +182,15 @@ how to use it; see [references/using-packs.md](references/using-packs.md).
   For a few exact words, key `mouth` in the move by hand instead.
 - The pen renders inside the kit and hands animspec finished images. animspec doesn't draw vector strokes itself yet,
   so a stroke can't grow inside a scene; the draw-on part is a sequence of images.
-- Anime isn't offered: tests showed it needs finer detail than drawn-by-code shapes give. Cartoon eras suit the pen.
+- Anime-style frames are stills and shallow moves, drawn with the pen and one head model
+  ([references/head-model.md](references/head-model.md)). They are not a cartoon era: no rulebook, no rig.
+  `character.mjs draw` and `check` accept only `hose`, `midcentury`, `saturday` and `modern`, so an anime head is not
+  given one of those eras to get a pack. Say so before promising an anime look.
 
 ## Reference
 
 - [references/eras.md](references/eras.md): the rulebook for each cartoon era
-- [references/drawing.md](references/drawing.md): the drawing module format and the pen
+- [references/drawing.md](references/drawing.md): the drawing module format, the pen, and what the pen will not do
+- [references/head-model.md](references/head-model.md): one head, three turns, the far-eye rule
 - [references/animation.md](references/animation.md): rigs: controls, moves on beats, overlap, singing
 - [references/using-packs.md](references/using-packs.md): the pack format, talking mouths, previews, and how a video skill uses a pack

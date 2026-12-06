@@ -28,15 +28,27 @@ and flat cartoons (about 0.7) keep it. The bar is fixed: tune the picture, not t
 |---|---|
 | `--detail 1-4` | how fine the regions are (1 bold, 4 fine). Higher means more shapes and a slower draw-on |
 | `--colours 8` | colours in the flat-colour trace |
-| `--lineart` | ink on paper: centre-line strokes (the drawing is drawn as lines, not coloured in) |
+| `--lineart` | ink on paper, for sketches and inked drawings: centre-line strokes. One width per stroke (its average thickness), then always `taper: [0.06, 0.1]`, `wobble: 0.3` and one ink colour |
 | `--silhouette night\|blood\|fog` | a deliberate 2-3 tone look on a mood palette; refused if the tones don't separate (under 75%) |
 | `--ink tone\|dark\|none`, `--contrast 22` | which edges get ink lines (by contrast, only dark ones, or none) |
 | `--width 1920` | the drawing's width (at most 1920) |
 
 The trace refuses over 3,000 shapes. A busy picture at high detail hits it: lower the detail.
 
-**Look at the still** (`trace.mjs animate … --still still.png`) beside the original: a face that lost its features,
-an outline that swallowed a hand, or rock texture that became noise all mean another detail level or a cleaner picture.
+`--lineart` keeps a filled silhouette of the ink and, for the draw-on, a stroke along each centre line. That stroke's
+width is the line's average thickness in the picture, floored at 1.2 px when drawn. Taper, swell and colour along the
+source line are not kept: every stroke uses `taper: [0.06, 0.1]`, `wobble: 0.3` and the darkest ink colour. Line art
+also sets `inkEnd: 0.85`, so most of the draw-on is inking. For hero art, redraw the key lines with `p.stroke`.
+
+`--width` defaults to 1920 and the height follows the source, so a small crop is scaled up. A crop of about 700 px
+traced at that default became a 1920-wide drawing, and a 6 s draw-on (`--seconds 6`) at detail 3–4 took about
+100–125 s. Pass `--width` near the source width. Detail 4 is the finest the trace allows, and it is the slow one.
+
+**Look at the still** (`trace.mjs animate … --still still.png`) beside the original before anything else. The trace
+copies the picture, including a bad face or a broken outline: a far eye on the cheek is still a far eye on the cheek.
+If the source was wrong, fix the picture or redraw it with the pen; the trace will not correct anatomy. A face that
+lost its features, an outline that swallowed a hand, or rock texture that became noise means another detail level or
+a cleaner picture.
 
 ## Draw-on
 

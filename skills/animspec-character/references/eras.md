@@ -75,3 +75,7 @@ into the house style.
 **When a brief names a look that isn't an era** (a 2000s look, say) and you can't add one: pick the closest rulebook,
 say why in `design.md`, follow it, and change only what `meta.recipe` allows (page, ink, grain, wobble, shadows,
 highlights). Tell the user it is that era with a different page, not a new era.
+
+**Anime is not the closest cartoon era.** It has no rulebook here and it is not `saturday` or `modern` with a
+different page. Draw it with the pen and [head-model.md](head-model.md), and say that it is not an era.
+`character.mjs` accepts only the four eras above.
