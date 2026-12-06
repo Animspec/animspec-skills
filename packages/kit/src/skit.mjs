@@ -146,7 +146,7 @@ export async function buildSkit(file) {
   fs.mkdirSync(at("specs"), { recursive: true }); const segs = [];
   for (const part of chunkClips(clips)) { const f = `specs/skit-${segs.length + 1}.json`;
     writeJson(at(f), { background: tl.background ?? "white", accent: tl.accent ?? "#1a1410", assets, sequence: part }); segs.push({ spec: f, from: part[0].from, to: part.at(-1).to }); }
-  writeJson(at("project.json"), { song: path.relative(dir, audio), timing: "timing.json", track: "track.asft", assets: path.relative(dir, assetsDir), ...(tl.direction ? { direction: tl.direction } : {}), width: W, height: H, seed: tl.seed ?? 7, creative: true, segments: segs });
+  writeJson(at("project.json"), { song: path.relative(dir, audio), timing: "timing.json", track: "track.asft", assets: path.relative(dir, assetsDir), ...(tl.direction ? { direction: tl.direction } : {}), ...(tl.bible ? { bible: tl.bible } : {}), ...(tl.storyboard ? { storyboard: tl.storyboard } : {}), story: true, width: W, height: H, seed: tl.seed ?? 7, creative: true, segments: segs });
   return { clips: clips.length, specs: segs.length, frames: total, seconds: +(total / fps).toFixed(3), maxLayers: Math.max(...clips.map((c) => c.layers.length)), assets: Object.keys(assets).length };
 }
 

@@ -22,9 +22,10 @@ writeJson(at("timing.json"), timing);
 const frames = buildFrames(pcm, timing, 30), enc = encodeSignalTrack({ fps: 30, frames });
 fs.writeFileSync(at("track.asft"), enc.data);
 fs.writeFileSync(at("direction.md"), "# D\n\n## The user's answer\n\n> yes, B\n");
+fs.writeFileSync(at("storyboard.md"), "# S\n\n| # | length | what we see | who | sound / line | method |\n|---|---|---|---|---|---|\n| 1 | 2s | dots | - | the song | shot |\n\n## The user's answer\n\n> looks right\n");
 const project = (name, segs, extra = {}) => {
   const segments = segs.map(([from, to, sequence], i) => { writeJson(at(`${name}${i}.json`), { background: "black", sequence }); return { spec: `${name}${i}.json`, from, to }; });
-  writeJson(at(`${name}.json`), { song: "song.wav", timing: "timing.json", track: "track.asft", width: 192, height: 108, seed: 1, direction: "direction.md", segments, ...extra });
+  writeJson(at(`${name}.json`), { song: "song.wav", timing: "timing.json", track: "track.asft", width: 192, height: 108, seed: 1, direction: "direction.md", storyboard: "storyboard.md", segments, ...extra });
   return at(`${name}.json`);
 };
 const clip = (from, to, layers = [{ type: "dots" }]) => ({ from, to, layers });

@@ -139,6 +139,12 @@ test("story film: transitions (never to white), sound under the picture, named o
   const d = fs.mkdtempSync(path.join(os.tmpdir(), "sfilm-")), mk = (n, col) => execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `color=c=${col}:s=320x180:d=2:r=30`, "-pix_fmt", "yuv420p", path.join(d, n)]);
   mk("a.mp4", "0x2e3a52"); mk("b.mp4", "0x4a5a72"); execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=220:duration=5", path.join(d, "s.wav")]);
   fs.writeFileSync(path.join(d, "story.json"), JSON.stringify({ idea: "x", scenes: [{ id: 1, status: "done", video: "a.mp4" }, { id: 2, status: "done", video: "b.mp4" }] }));
+  await assert.rejects(filmStory(path.join(d, "story.json"), path.join(d, "film.mp4")), /no storyboard/, "the film is a final: preproduction first");
+  fs.writeFileSync(path.join(d, "bible.md"), "## Fox\n\nwho: a lighthouse keeper\nsilhouette: round ears, long scarf\ncolour: red\nstyle: flat cartoon\nvoice: kokoro af_heart 0.95\nnever: no weapons\n\n## The user's answer\n\n> yes, that's her\n");
+  fs.writeFileSync(path.join(d, "storyboard.md"), "| # | length | what we see | who | sound / line | method |\n|---|---|---|---|---|---|\n| 1 | 2s | the lighthouse | Fox | wind | trace |\n| 2 | 2s | she waves | Fox | - | character |\n\n## The user's answer\n\n> go\n");
+  const st = JSON.parse(fs.readFileSync(path.join(d, "story.json"), "utf8")); st.storyboard = "storyboard.md";
+  fs.writeFileSync(path.join(d, "story.json"), JSON.stringify(st)); await assert.rejects(filmStory(path.join(d, "story.json"), path.join(d, "film.mp4")), /needs a character bible/);
+  st.bible = "bible.md"; fs.writeFileSync(path.join(d, "story.json"), JSON.stringify(st));
   const r = await filmStory(path.join(d, "story.json"), path.join(d, "film.mp4"), { cuts: { 2: "wipeleft" }, audio: path.join(d, "s.wav") });
   assert.equal(r.pass, true); assert.deepEqual(r.transitions, ["wipeleft"]); assert.ok(Math.abs(r.seconds - 3.4) < 0.01); assert.ok(Number.isFinite(r.loudness.lufs)); assert.ok(fs.existsSync(path.join(d, "film.mp4")));
   assert.ok(!TRANSITIONS.includes("fadewhite")); await assert.rejects(filmStory(path.join(d, "story.json"), path.join(d, "x.mp4"), { transition: "fadewhite" }), /transition "fadewhite"/);
