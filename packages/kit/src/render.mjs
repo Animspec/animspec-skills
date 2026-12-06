@@ -11,6 +11,7 @@ import { pathToFileURL } from "node:url";
 import { readSignalTrackHeader, validateAnimSpec } from "animspec";
 import { checkFlash } from "./check-flash.mjs";
 import { checkTiming, die, readJson, sha256, writeJson } from "./lib.mjs";
+import { checkPreproduction } from "./preprod.mjs";
 
 export function cliPath() {
   const main = createRequire(import.meta.url).resolve.paths("animspec").map((d) => path.join(d, "animspec")).find((d) => fs.existsSync(path.join(d, "package.json")));
@@ -70,7 +71,7 @@ export async function renderProject(file, out, { draft = false } = {}) {
   // A draft is drawn at full size (text is in absolute pixels) and only encoded small and fast.
   const small = draft ? ["-vf", width >= height ? "scale='min(640,iw)':-2" : "scale=-2:'min(640,ih)'", "-preset", "ultrafast"] : [];
   const fade = p.audioFadeOut ? ["-af", `afade=t=out:st=${Math.max(0, (to - from) / fps - p.audioFadeOut)}:d=${p.audioFadeOut}`] : [];
-  const direction = draft ? undefined : checkDirection(p, at), script = draft ? undefined : await checkScript(p, at);
+  const direction = draft ? undefined : checkDirection(p, at), script = draft ? undefined : await checkScript(p, at), preproduction = draft ? undefined : checkPreproduction(p, at);
   const tmp = out.replace(/(\.mp4)?$/, ".unchecked.mp4");
   fs.rmSync(out, { force: true }); fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
   const ff = spawn("ffmpeg", ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${width}x${height}`, "-r", String(fps), "-i", "-", "-ss", String(from / fps), "-t", String((to - from) / fps), "-i", at(p.song), "-map", "0:v", "-map", "1:a:0", ...small, ...fade, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", draft ? "26" : "18", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", tmp], { stdio: ["pipe", "inherit", "inherit"] });
@@ -95,7 +96,7 @@ export async function renderProject(file, out, { draft = false } = {}) {
   ff.stdin.end();
   await encoded;
   const flash = await checkFlash(tmp);
-  const manifest = { output: path.basename(out), delivered: flash.pass, draft, width, height, fps, from, to, frames: to - from, seed: p.seed, creative: !!p.creative, directionSha256: direction, ...(script ? { scriptSha256: script } : {}), songSha256: sha256(at(p.song)), timingSha256: sha256(at(p.timing)), segments, flash, videoSha256: sha256(tmp) };
+  const manifest = { output: path.basename(out), delivered: flash.pass, draft, width, height, fps, from, to, frames: to - from, seed: p.seed, creative: !!p.creative, directionSha256: direction, ...(script ? { scriptSha256: script } : {}), ...(preproduction ?? {}), songSha256: sha256(at(p.song)), timingSha256: sha256(at(p.timing)), segments, flash, videoSha256: sha256(tmp) };
   if (flash.frames !== to - from) throw new Error(`encoded ${flash.frames} frames, expected ${to - from}`);
   if (flash.pass) fs.renameSync(tmp, out);
   writeJson(`${out}.manifest.json`, manifest);

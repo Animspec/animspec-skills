@@ -32,6 +32,7 @@ import { traceImage, moduleSource, MOODS } from "./trace.mjs";
 import { checkFlash } from "./check-flash.mjs";
 import { measure } from "./audio.mjs";
 import { checkDirection, checkScript } from "./render.mjs";
+import { checkPreproduction } from "./preprod.mjs";
 import { KINDS as CHART_KINDS, validate as validateCharts } from "./charts.mjs";
 import { KINDS as LESSON_KINDS, validate as validateLessons } from "./lessons.mjs";
 import { KINDS as MATH_KINDS, validate as validateMath } from "./mathviz.mjs";
@@ -156,7 +157,7 @@ export async function makeFilm({ script, timing, shots: cfg, dir = ".", draft = 
 export async function renderCollage({ scriptFile, timingFile, shotsFile, voice, out, draft = false, onFrame }) {
   const script = parseScript(fs.readFileSync(scriptFile, "utf8")), timing = JSON.parse(fs.readFileSync(timingFile, "utf8")), cfg = JSON.parse(fs.readFileSync(shotsFile, "utf8"));
   // the documentary rules: a final render needs every claim sourced and the user's own answer on the direction (drafts don't)
-  if (!draft) { const at = (f) => path.resolve(path.dirname(path.resolve(shotsFile)), f); await checkScript({ script: path.relative(path.dirname(path.resolve(shotsFile)), path.resolve(scriptFile)) }, at); checkDirection({ direction: cfg.direction }, at); }
+  if (!draft) { const at = (f) => path.resolve(path.dirname(path.resolve(shotsFile)), f); await checkScript({ script: path.relative(path.dirname(path.resolve(shotsFile)), path.resolve(scriptFile)) }, at); checkDirection({ direction: cfg.direction }, at); checkPreproduction({ storyboard: cfg.storyboard, bible: cfg.bible }, at); }
   const film = await makeFilm({ script, timing, shots: cfg, dir: path.dirname(path.resolve(shotsFile)), draft }), unchecked = out.replace(/\.mp4$/i, "") + ".unchecked.mp4";
   const ff = spawn("ffmpeg", ["-nostdin", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${film.W}x${film.H}`, "-r", String(film.fps), "-i", "-", "-i", voice, "-map", "0:v", "-map", "1:a",
     "-c:v", "libx264", "-crf", draft ? "26" : "18", "-preset", draft ? "veryfast" : "medium", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest", unchecked], { stdio: ["pipe", "ignore", "pipe"] });

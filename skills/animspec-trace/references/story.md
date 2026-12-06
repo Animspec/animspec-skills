@@ -1,11 +1,14 @@
 # The story loop
 
-An idea becomes a short film, scene by scene. You agree the idea, the character bible and the scenes **with the
-user**; `story.mjs` keeps them consistent and remembers where you are (`story.json`).
+An idea becomes a short film, scene by scene. You agree the idea, the character bible (`bible.md`) and the
+storyboard (`storyboard.md`) **with the user** first, as in [preproduction.md](preproduction.md); `story.mjs` keeps
+the scenes consistent with them and remembers where you are (`story.json`). `film` refuses to join the scenes until
+both are approved.
 
 ```bash
+node scripts/preprod.mjs bible new bible.md --name Fox      # fill it in with the user; they approve the cast
 node scripts/story.mjs new story.json --idea "A fox knight keeps a lighthouse lit through a storm" \
-     --character "a small red fox in a dented tin helmet, a green scarf, big round eyes" \
+     --bible bible.md --storyboard storyboard.md \
      --scene "the lighthouse on its rock at dusk" --scene "the route over the bay" --scene "the fox waves the lantern"
 node scripts/story.mjs status story.json      # every scene's state, the feedback, and the one next step
 ```

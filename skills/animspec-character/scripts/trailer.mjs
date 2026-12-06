@@ -30,6 +30,7 @@ import { twinkle } from "./fx.mjs";
 import { checkFlash } from "./check-flash.mjs";
 import { finish, measure } from "./audio.mjs";
 import { checkDirection } from "./render.mjs";
+import { checkPreproduction } from "./preprod.mjs";
 
 const EGA = ["#000000", "#0000aa", "#00aa00", "#00aaaa", "#aa0000", "#aa00aa", "#aa5500", "#aaaaaa", "#555555", "#5555ff", "#55ff55", "#55ffff", "#ff5555", "#ff55ff", "#ffff55", "#ffffff"].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
 const DMG = [[0x0f, 0x38, 0x0f], [0x30, 0x62, 0x30], [0x8b, 0xac, 0x0f], [0x9b, 0xbc, 0x0f]];
@@ -112,7 +113,7 @@ export function soundtrack(cfg, tr, dir, out) {
 /** Render a trailer to out.mp4 (kept only if it passes the flash check), with stills at the given beats. */
 export async function renderTrailer(file, out, { draft = false, stills = [] } = {}) {
   const dir = path.dirname(path.resolve(file)), cfg = JSON.parse(fs.readFileSync(file, "utf8"));
-  if (!draft) checkDirection({ direction: cfg.direction }, (f) => path.resolve(dir, f));   // a final needs the user's quoted answer; drafts don't
+  if (!draft) { const at = (f) => path.resolve(dir, f); checkDirection({ direction: cfg.direction }, at); checkPreproduction({ storyboard: cfg.storyboard, bible: cfg.bible }, at); }   // a final needs the user's quoted answer and an approved storyboard (and bible); drafts don't
   const tr = await makeTrailer(cfg, dir), [W, H] = draft ? [960, 540] : cfg.size ?? [1920, 1080];
   let k = 1; while (true) { const s = parScale(k + 1, tr.C.par); if (Math.round(tr.C.w * s.kx) > W || tr.C.h * s.ky > H) break; k++; } const sc = parScale(k, tr.C.par);
   const audio = out.replace(/\.mp4$/i, "") + ".wav", snd = soundtrack(cfg, tr, dir, audio), c = createCanvas(W, H), g = c.getContext("2d");

@@ -29,6 +29,13 @@ These are opinions, not options. Follow them unless the user says otherwise.
   generated one (Suno, only with their yes to spend credits), a licensed library track, the chip-synth bed (retro
   pieces), or none. Never add music, or leave it out, without asking. Quote the answer in `direction.md`.
 
+## Before you render: the storyboard (required)
+
+A final render refuses to start without an approved `storyboard.md` (one row per shot); drafts are free. Write it from the shots: `node scripts/preprod.mjs board from-shots script.md shots.json storyboard.md`, and add `"storyboard"` to `shots.json`. Show the
+user the table and a sheet from a draft (`node scripts/preprod.mjs board sheet storyboard.md draft.mp4 sheet.png`),
+quote their approval, and set `"storyboard"` in the project. If a shot names a character, a character bible is needed
+too. Formats and checks: [references/preproduction.md](references/preproduction.md).
+
 ## Workflow
 
 ### 0. Set up

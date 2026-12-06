@@ -18,6 +18,13 @@ or 9:16. Give it speaker notes and a voice, and it narrates them, each
 slide lasting as long as its notes. Every slide is an animspec clip, so it is deterministic and passes the same flash
 check as any render. References (`references/…`, `examples/…`) are in this skill's folder.
 
+## Before you render: the storyboard (required)
+
+A final render refuses to start without an approved `storyboard.md` (one row per shot); drafts are free. Write it from the outline: `node scripts/preprod.mjs board from-outline outline.md storyboard.md`, and add `storyboard: storyboard.md` to the outline's settings. Show the
+user the table and a sheet from a draft (`node scripts/preprod.mjs board sheet storyboard.md draft.mp4 sheet.png`),
+quote their approval, and set `"storyboard"` in the project. If a shot names a character, a character bible is needed
+too. Formats and checks: [references/preproduction.md](references/preproduction.md).
+
 ## Workflow
 
 ### 0. Set up

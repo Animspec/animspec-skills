@@ -24,6 +24,15 @@ These are opinions, not options. Follow them unless the user says otherwise.
   is for a timing draft only, and the draft is labelled as one. If Kokoro isn't installed, offer to set it up
   (animspec-audio `references/voice.md`, about five minutes, free and local) before anything else, and ask.
 
+## Before you render: bible, then storyboard (required)
+
+A final render refuses to start without them; drafts are free. **1. Character bible** (`bible.md`: the whole cast,
+one or many characters, each with who, silhouette, colour, style, voice and never), approved by the user. **2.
+Storyboard** (`storyboard.md`: one row per shot, naming the bible's characters), shown to the user with a sheet from a
+draft (`node scripts/preprod.mjs board sheet storyboard.md draft.mp4 sheet.png`) and approved. **3. Draft**, **4.
+Final**. Set `"bible"` and `"storyboard"` in the project. Formats, checks and a worked example:
+[references/preproduction.md](references/preproduction.md).
+
 ## Workflow
 
 ### 0. Inventory

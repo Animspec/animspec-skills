@@ -4,7 +4,8 @@
 // refines the prompt when a picture is refused, animates accepted scenes (trace: draw-on, then alive), says what's next,
 // and stitches the finished scenes into one film. story.json remembers where you are.
 //
-//   story.mjs new    <story.json> --idea "..." --character "..." --scene "..." [--scene "..."]... [--style flat|lineart] [--seconds 8]
+//   story.mjs new    <story.json> --idea "..." --bible bible.md --storyboard storyboard.md --scene "..." [--scene "..."]... [--style flat|lineart] [--seconds 8]
+//                    (--character "..." still works for prompts; the film needs the approved bible and storyboard: preprod.mjs)
 //   story.mjs prompt <story.json> [scene]     the image prompt for a scene (default: the next one that needs a picture)
 //   story.mjs add    <story.json> <scene> <image>   check the picture; refused -> a refined prompt; accepted -> animate the scene
 //   story.mjs use    <story.json> <scene> <character|pixel|stickman|diagram|trace>   change how a scene is made (the user decides)
@@ -19,6 +20,7 @@
 // The agent writes the idea, the character bible and the scenes WITH the user; the script keeps them consistent.
 // Rights: the idea must be original: no existing characters, franchises, logos, or "in the style of" a named artist.
 import fs from "node:fs"; import path from "node:path"; import { execFileSync } from "node:child_process"; import { fileURLToPath, pathToFileURL } from "node:url";
+import { checkPreproduction } from "./preprod.mjs";
 
 export const STYLES = {
   flat: "A flat-colour cartoon illustration: bold, clean, dark outlines around every shape and solid colour fills (no gradients, no soft shading, no texture, no glow).",
@@ -26,7 +28,7 @@ export const STYLES = {
 };
 const AVOID = "No text, no logos, no watermark, no lightning, sparks or glow effects, no photorealism, no busy or detailed background, not in the style of any named artist, studio or existing franchise.";
 // a light first check; the agent's look at the idea is the real gate
-const KNOWN = /\b(goku|vegeta|naruto|pikachu|pok[eé]mon|mario|luigi|sonic|mickey|minnie|donald duck|batman|superman|spider-?man|iron man|elsa|shrek|simpson|spongebob|zelda|link|kirby|disney|pixar|marvel|dc comics|ghibli|toriyama|miyazaki)\b/i;
+export const KNOWN = /\b(goku|vegeta|naruto|pikachu|pok[eé]mon|mario|luigi|sonic|mickey|minnie|donald duck|batman|superman|spider-?man|iron man|elsa|shrek|simpson|spongebob|zelda|link|kirby|disney|pixar|marvel|dc comics|ghibli|toriyama|miyazaki)\b/i;
 
 /** The ways a scene can be made. Most need no picture: the other skills draw in code. */
 export const METHODS = {
@@ -60,12 +62,18 @@ export function addFeedback(story, scene, note, size) {
   return fb;
 }
 const load = (f) => JSON.parse(fs.readFileSync(f, "utf8")), save = (f, s) => fs.writeFileSync(f, JSON.stringify(s, null, 1) + "\n");
-export function newStory({ idea, character, scenes, style = "flat", seconds = 8, pictures = true }) {
-  for (const [k, v] of Object.entries({ idea, character })) if (!v) throw new Error(`--${k} is required`);
+export function newStory({ idea, character, scenes, style = "flat", seconds = 8, pictures = true, bible, storyboard, bibleText }) {
+  if (bibleText && !character) character = castLook(bibleText);   // the bible's Look lines become the prompt's character
+  for (const [k, v] of Object.entries({ idea, character })) if (!v) throw new Error(`--${k} is required${k === "character" ? " (or --bible bible.md)" : ""}`);
   if (!scenes?.length) throw new Error("add at least one --scene");
   const hit = [idea, character, ...scenes].join(" ").match(KNOWN); if (hit) throw new Error(`"${hit[0]}" names an existing character, franchise or artist: describe an original character instead`);
   if (!STYLES[style]) throw new Error(`style: ${Object.keys(STYLES).join(" or ")}`);
-  return { format: "animspec-story/1", idea, character, style, seconds, pictures, scenes: scenes.map((text, i) => { const r = route(text, { pictures }); return { id: i + 1, text, method: r.method, why: r.why, alternatives: r.alternatives, status: r.method === "trace" ? "needs picture" : "to build", tries: [] }; }) };
+  return { format: "animspec-story/1", idea, character, ...(bible ? { bible } : {}), ...(storyboard ? { storyboard } : {}), style, seconds, pictures, scenes: scenes.map((text, i) => { const r = route(text, { pictures }); return { id: i + 1, text, method: r.method, why: r.why, alternatives: r.alternatives, status: r.method === "trace" ? "needs picture" : "to build", tries: [] }; }) };
+}
+/** The cast as one line for image prompts: each character's name, silhouette, colour, prop and style from bible.md. */
+export function castLook(text) {
+  const cast = text.split(/^## /m).slice(1).map((b) => { const [name, ...rest] = b.split("\n"); const f = Object.fromEntries(rest.map((l) => /^\s*[-*]?\s*\**(silhouette|colour|prop|style)\**\s*:\s*(.+)$/i.exec(l)).filter(Boolean).map((m) => [m[1].toLowerCase(), m[2].trim()])); return { name: name.trim(), f }; }).filter((c) => !/^the user's answer$/i.test(c.name) && Object.keys(c.f).length);
+  return cast.map((c) => `${c.name}: ${[c.f.silhouette, c.f.colour && `signature colour ${c.f.colour}`, c.f.prop, c.f.style].filter(Boolean).join(", ")}`).join("; ");
 }
 /** The image prompt for one scene: style, the character bible, the scene, framing that suits tracing and rigging, what to
  *  avoid, continuity with earlier scenes, and fixes learned from refused pictures. */
@@ -115,7 +123,8 @@ export const TRANSITIONS = ["fade", "fadeblack", "dissolve", "wipeleft", "wiperi
  *  scene (by id or number); audio: a finished sound file (animspec-audio) laid under it (the picture decides the length).
  *  Written as <out>.unchecked.mp4 and named only if it passes the flash check; with sound, its loudness is measured. */
 export async function filmStory(file, out, { transition = "fade", cuts = {}, audio, overlap = 0.6 } = {}) {
-  const s = load(file), dir = path.dirname(path.resolve(file)), left = s.scenes.filter((x) => x.status !== "done"); if (left.length) throw new Error(`not finished: scene ${left.map((x) => x.id).join(", ")}`);
+  const s = load(file), dir = path.dirname(path.resolve(file)); checkPreproduction({ storyboard: s.storyboard, bible: s.bible, story: true }, (f) => path.resolve(dir, f));   // the film is a final: bible and storyboard approved
+  const left = s.scenes.filter((x) => x.status !== "done"); if (left.length) throw new Error(`not finished: scene ${left.map((x) => x.id).join(", ")}`);
   for (const t of [transition, ...Object.values(cuts)]) if (!TRANSITIONS.includes(t)) throw new Error(`transition "${t}": ${TRANSITIONS.join(", ")}`);
   const vids = s.scenes.map((x) => path.join(dir, x.video)), d = (v) => Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", v], { encoding: "utf8" })), X = overlap;
   const [FW, FH] = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", vids[0]], { encoding: "utf8" }).trim().split(",").map(Number);   // the first scene sets the frame
@@ -133,7 +142,7 @@ export async function filmStory(file, out, { transition = "fade", cuts = {}, aud
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [cmd, file, ...rest] = process.argv.slice(2), pos = rest.filter((a, i) => !a.startsWith("--") && !(rest[i - 1]?.startsWith("--") && rest[i - 1] !== "--no-pictures")), flag = (n, d) => { const i = rest.indexOf(`--${n}`); return i < 0 ? d : rest[i + 1]; }, all = (n) => rest.flatMap((a, i) => (a === `--${n}` ? [rest[i + 1]] : [])), die = (m, c = 1) => { console.error(m); process.exit(c); };
   try {
-    if (cmd === "new" && file) { if (fs.existsSync(file)) die(`${file} exists; not overwriting`); const s = newStory({ idea: flag("idea"), character: flag("character"), scenes: all("scene"), style: flag("style", "flat"), seconds: Number(flag("seconds", 8)), pictures: !rest.includes("--no-pictures") }); save(file, s);
+    if (cmd === "new" && file) { if (fs.existsSync(file)) die(`${file} exists; not overwriting`); const s = newStory({ idea: flag("idea"), character: flag("character"), bible: flag("bible"), storyboard: flag("storyboard"), bibleText: flag("bible") ? fs.readFileSync(path.resolve(path.dirname(path.resolve(file)), flag("bible")), "utf8") : undefined, scenes: all("scene"), style: flag("style", "flat"), seconds: Number(flag("seconds", 8)), pictures: !rest.includes("--no-pictures") }); save(file, s);
       console.log(`${file}: ${s.scenes.length} scenes${s.pictures ? "" : " (no image generator: our own skills only)"}\n`); for (const sc of s.scenes) console.log(`  ${sc.id}. ${sc.method.padEnd(9)} ${sc.text}\n     why: ${sc.why}; or: ${sc.alternatives.join(", ")}`); console.log(`\nShow these to the user and agree each scene's method (story.mjs use <story.json> <scene> <method>).\nnext: ${next(s)}`); }
     else if (cmd === "prompt" && file) { const s = load(file), n = Number(pos[0] ?? s.scenes.find((x) => x.status !== "done")?.id); console.log(promptFor(s, n)); }
     else if (cmd === "add" && file && pos.length === 2) { const s = load(file), sc = s.scenes.find((x) => x.id === Number(pos[0])); if (!sc) die(`no scene ${pos[0]}`); const dir = path.dirname(path.resolve(file)), dest = path.join(dir, `scene-${sc.id}-picture${path.extname(pos[1])}`);

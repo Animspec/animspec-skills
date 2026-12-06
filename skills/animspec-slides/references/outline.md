@@ -13,6 +13,7 @@
 | `direction: direction.md` | the user's quoted answer; needed for a final render |
 | `transition: fade` | between slides: `fade`, `wipe`, `iris` or `cut` (a slide's own `transition:` overrides it) |
 | `format: 16:9` | `16:9` (1920 x 1080) or `9:16` (1080 x 1920, for phones and social) |
+| `storyboard: storyboard.md` | the approved storyboard (`preprod.mjs board from-outline`); a final render needs it |
 | `captions: true` | on a narrated deck, the spoken line is burned in under each slide (beside any chart) |
 
 ## Slides

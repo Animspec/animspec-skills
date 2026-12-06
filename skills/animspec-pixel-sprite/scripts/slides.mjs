@@ -183,7 +183,7 @@ export async function buildDeck(file, out, { audio, dialogue: dlgFile, music } =
     const f = `specs/slides-${segments.length + 1}.json`; writeJson(path.join(out, f), spec); segments.push({ spec: f, from: part[0].from, to: part.at(-1).to }); }
   // creative: true renders the deck's accent colour (without it animspec draws in monochrome)
   const dir = path.resolve(out), rel = (p) => path.relative(dir, p);
-  writeJson(path.join(out, "project.json"), { song: rel(song), timing: "timing.json", track: "track.asft", width: o.deck.format === "9:16" ? 1080 : 1920, height: o.deck.format === "9:16" ? 1920 : 1080, seed: 7, creative: true, ...(n ? { assets: "assets" } : {}), ...(o.deck.direction ? { direction: rel(path.resolve(path.dirname(file), o.deck.direction)) } : {}), segments });
+  writeJson(path.join(out, "project.json"), { song: rel(song), timing: "timing.json", track: "track.asft", width: o.deck.format === "9:16" ? 1080 : 1920, height: o.deck.format === "9:16" ? 1920 : 1080, seed: 7, creative: true, ...(n ? { assets: "assets" } : {}), ...(o.deck.direction ? { direction: rel(path.resolve(path.dirname(file), o.deck.direction)) } : {}), ...(o.deck.storyboard ? { storyboard: rel(path.resolve(path.dirname(file), o.deck.storyboard)) } : {}), ...(o.deck.bible ? { bible: rel(path.resolve(path.dirname(file), o.deck.bible)) } : {}), segments });
   return { slides: o.slides.length, seconds: +duration.toFixed(2), specs: segments.length, narrated: !!dlg, kinds: o.slides.map((s) => s.kind) };
 }
 
