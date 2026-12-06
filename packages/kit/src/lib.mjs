@@ -73,3 +73,17 @@ export function checkTiming(t) {
   for (const w of t.words ?? []) if (!(w.t1 >= w.t0 && w.t0 >= 0)) bad(`word "${w.text}" has a bad span`);
   return t;
 }
+
+/** A minimal PDF: one JPEG per page, each page half the image's pixel size in points. Returns [width, height] in points. */
+export function pdfFromJpegs(jpegs, width, height, outPdf) {
+  const W = width * 0.5, H = height * 0.5, objs = [], add = (body) => { objs.push(body); return objs.length; };
+  const catalog = add(null), pagesObj = add(null), kids = [];
+  jpegs.forEach((jpg) => { const img = add(Buffer.concat([Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`), jpg, Buffer.from("\nendstream")]));
+    const draw = `q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`, content = add(`<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`);
+    kids.push(add(`<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${img} 0 R >> >> /Contents ${content} 0 R >>`)); });
+  objs[catalog - 1] = `<< /Type /Catalog /Pages ${pagesObj} 0 R >>`; objs[pagesObj - 1] = `<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(" ")}] /Count ${kids.length} >>`;
+  const parts = [Buffer.from("%PDF-1.4\n%\xe2\xe3\xcf\xd3\n", "latin1")], offs = []; let pos = parts[0].length;
+  objs.forEach((o, i) => { const b = Buffer.concat([Buffer.from(`${i + 1} 0 obj\n`), Buffer.isBuffer(o) ? o : Buffer.from(o), Buffer.from("\nendobj\n")]); offs.push(pos); parts.push(b); pos += b.length; });
+  const xref = `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offs.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${objs.length + 1} /Root ${catalog} 0 R >>\nstartxref\n${pos}\n%%EOF\n`;
+  fs.writeFileSync(outPdf, Buffer.concat([...parts, Buffer.from(xref)])); return [W, H];
+}

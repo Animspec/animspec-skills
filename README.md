@@ -17,6 +17,7 @@ kit they share.
 | `skills/animspec-lesson` | lessons as a teacher-and-learner conversation: two voices, step-by-step diagrams, quizzes with a thinking pause and a reveal, vocabulary cards |
 | `skills/animspec-math` | math and science drawn exactly: n-dimensional cubes, plots, parametric curves, a simulated pendulum, sorting algorithms, equations |
 | `skills/animspec-slides` | **presentations** (PowerPoint or Google Slides style): an outline becomes an MP4 that looks like a presented deck, plus an optional PDF of still pages. Title slides, bullets that build, bar, line and pie charts, code, stats, tables, timelines, diagrams, pictures and quotes; fades, wipes or irises; 16:9 or 9:16; narrated from speaker notes with burned-in captions |
+| `skills/animspec-comic` | **comic books**: a comic script becomes comic pages (PNG, or one PDF) and a motion comic (MP4). Panels, speech, thought and shout balloons with tails to the speaker, captions, sound-effect lettering and halftone; the cast comes from an approved character bible, and balloons pop in as Kokoro speaks them |
 | `skills/animspec-audio` | voice, music and sound effects as one cue sheet, with opinions: Kokoro for speech (never a robotic system voice in a final), and music always asked for (your track, Suno, a library, a built-in chip synth, or none): rights checks, mixing with ducking, loudness finishing re-measured on the delivered file, credits, word timings |
 
 To add one, see [docs/adding-a-skill.md](docs/adding-a-skill.md).
