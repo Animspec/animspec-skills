@@ -1,11 +1,11 @@
 ---
 name: animspec-trace
-description: "Turn a picture into a pen drawing that draws itself on and comes alive (trace, analyze, auto-rig), and grow an idea into a short film scene by scene with image prompts written for the trace (the story loop). Use when someone has a picture, drawing or AI image to animate, wants a picture traced or drawn on, or has a story idea to build into a film one scene at a time."
+description: "Turn a picture into a pen drawing that draws itself on and comes alive (trace, analyze, auto-rig), and grow an idea into a short film scene by scene with image prompts written for the trace (the story loop). Trace copies the picture, including a wrong face. A character you design, turn, or give exact line weight is animspec-character. Use when someone has a picture, drawing or AI image to animate, wants a picture traced or drawn on, or has a story idea to build into a film one scene at a time."
 license: Apache-2.0
 compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux."
 metadata:
   author: tosin2013
-  version: "0.1"
+  version: "0.2"
   animspec: "0.17.0"
 ---
 
@@ -53,6 +53,12 @@ the public domain or openly licensed (record the source and licence; CC BY needs
 **Decline a recognisable existing character** (a franchise, a mascot, fan art of either, AI-made or not) and any real
 person's likeness without permission, and say why. Never get round a site's block to download a picture.
 
+Trace copies what it is given, including anatomy mistakes. Before tracing a face, do the still review: view the
+source at 100% and the eyes at about 3×, and check the eyes, ears, nose, neck join and outline. Do not trace a
+picture whose face is wrong (a far eye on the cheek, an eye beside the ear, the ear on the far side). Fix the
+picture, or redraw the character with the pen (animspec-character, including its turnaround check). Write the
+defects in `direction.md` when the picture is for a film.
+
 ### 2. Analyze: what the picture can become
 
 ```bash
@@ -75,6 +81,13 @@ node scripts/trace.mjs animate drawing.mjs drawon.mp4 --seconds 6 --still still.
 Look at `still.png` beside the original before anything else. The drawing module is an ordinary pen drawing: you may
 edit it. `--silhouette night|blood|fog` is a deliberate 2-3 tone look for moody pieces (its own check: the tones must
 separate).
+
+`--lineart` is for sketches and inked drawings: centre-line strokes. It stores one width per stroke (the stroke's
+average thickness, drawn at least 1.2 px) and always strokes with `taper: [0.06, 0.1]`, `wobble: 0.3` and a single
+ink colour, so taper, swell and colour along the source line are flattened. For hero art, redraw the key lines with
+`p.stroke` (animspec-character). Pass `--width` near the source width. The default is 1920 and the height follows
+the picture, so a small crop is scaled up: a crop of about 700 px traced at that default became a 1920-wide drawing,
+and the 6 s draw-on took about 100–125 s at detail 3–4. Details: [references/trace.md](references/trace.md).
 
 ### 4. Bring a figure alive
 
@@ -103,12 +116,22 @@ Before a finished film, show the user the stills and the plan and stop until the
 kept), the drawing modules and rigs they came from, the picture sources and licences, the measured loudness when
 there is sound, and what nobody checked.
 
+## When to use which
+
+- **trace**: you already have a picture (yours, generated for you, or openly licensed) and want a draw-on or idle
+  motion.
+- **pen drawing module** (animspec-character): you are designing the character, or you need turns, expressions or
+  exact line weight.
+- **hand-rolled canvas**: backgrounds and effects only.
+
 ## Rules
 
 1. Rights first: original, the user's own, or openly licensed pictures; no existing characters, no likeness without
    permission.
 2. Never loosen a hard limit or the flash check to get a picture through. A refusal comes with a better prompt.
 3. Motion stays idle (sway, breathing, flutter). A character that acts belongs to animspec-character.
+4. A traced picture is not a character: no turns, no new poses. For a character that acts, rebuild it as a pen
+   drawing module (animspec-character). A trace module has no `era`, and `character.mjs draw` refuses it until you do.
 
 ## Reference
 

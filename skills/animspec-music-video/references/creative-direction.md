@@ -28,8 +28,9 @@ hose, 1950s mid-century, 1990s Saturday morning, 2010s modern flat), rigged to m
 draw-on and a card. You can also draw 16-bit art here (`scripts/art.mjs`,
 `scripts/stage.mjs`, [pixel-art.md](pixel-art.md)) or show your own stills with `image` ([images.md](images.md)).
 A cartoon moves by its loop plus cuts, poses and camera moves, not full animation: say so in the direction's
-weakness. Anime isn't offered (it needs more detail than drawn-by-code shapes give). Era conventions are fair game;
-particular characters and shows are not.
+weakness. Anime-style stills and shallow moves are drawn with the pen and one head model in the animspec-character
+skill (front, three-quarter and profile before any turned head). They are not a cartoon era: no rulebook, no rig.
+Era conventions are fair game; particular characters and shows are not.
 
 Use at most one character direction, and none if the user doesn't want figures. Don't reach for the stick
 figure because it is easy. For each: a title, one sentence, the motif, the palette, the turn, the last image,

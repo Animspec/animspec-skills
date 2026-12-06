@@ -39,6 +39,11 @@ node scripts/story.mjs add story.json 1 picture.png  # checks it (the trace limi
 A refused picture gets a refined prompt from the analysis (what failed and how to fix it); ask the user to generate
 again. `--style flat|lineart` on `new` sets the look every prompt asks for.
 
+`add` refuses a picture analyze refuses (under 55% of the edge detail). It does not look at the face. Trace copies
+a wrong face: a far eye on the cheek is still a far eye on the cheek. Reject that picture and fix it, or draw the
+character with animspec-character. When the trace is `--lineart`, each stroke keeps one width and is drawn with
+`taper: [0.06, 0.1]`.
+
 ## Scenes built with another skill
 
 `node scripts/story.mjs done story.json 3 scene-3.mp4` attaches a finished scene (a character rig, a pixel scene). With

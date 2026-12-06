@@ -26,13 +26,61 @@ Paths are SVG-like strings using `M`, `L`, `Q`, `C` and `Z`, in page units.
 | Call | Does |
 |---|---|
 | `p.fill(d, color, clip?, { shade, light, detail }?)` | fills a shape. `clip` is a path, or a list of paths that all clip. `shade: true` marks a shadow (soft in an airbrush recipe), `light: true` a highlight (dropped in a cel recipe) |
-| `p.stroke(d, w, { taper, outline, swell, wobble, color }?)` | an ink line of width `w`. `taper: [start, end]` fractions thin the ends (`[0, 0]` for none). `outline: true` swells it on the shadow side; `swell` sets how much (0.2 to 0.6) |
+| `p.stroke(d, w, { taper, outline, swell, wobble, color }?)` | an ink line of width `w`. `taper: [start, end]` fractions thin the ends of an **open** path (`[0, 0]` for none); a closed path ignores taper. `outline: true` swells it on the shadow side; `swell` sets how much (0.2 to 0.6). No pressure argument |
 | `p.pencil(d)` | a construction line, shown faintly only in the draw-on |
 | `p.group({ origin, translate, scale, rotate }, fn)` | draws `fn`'s calls moved, scaled (a number or `[sx, sy]`) and rotated (degrees) about `origin`; groups nest |
 | `p.point(x, y)` | where a point inside the current group lands on the page |
 | `oval(cx, cy, rx, ry)`, `shift(d, dx, dy)`, `mirror(d, cx)` | helpers: an ellipse, a moved path, a path mirrored across x = cx |
 
 Calls draw in order: later is on top.
+
+## Anime line weight
+
+On the 1000 × 1000 page (scale the widths if the head is much smaller). These are open strokes, except the contour,
+which may be closed. A closed path ignores `taper`, so a lash, a lid and a hair strand stay open (no `Z`).
+
+| Line | Weight |
+|---|---|
+| Outer contour | 10–14 px, `outline: true`, `swell` 0.35–0.5 |
+| Inner lines | 4–5 px |
+| Upper lash | 14–18 px, tapering to the inner corner, with a flick at the outer corner |
+| Hair strand | 6–8 px, `taper: [0.15, 0.85]` |
+| Lower lid | 4–5 px, `taper: [0.35, 0.35]` |
+
+A clean line keeps the stroke's `wobble` at 0–0.6 and recipe `wobble` at 0. `render`'s default recipe `wobble` is 1,
+and that sine still dips the width (down to 0.7 of the stroke at 1) even when the stroke's own `wobble` is 0. A rough
+pass uses stroke `wobble` 2–3. Above 3 the offset is a fresh random jump at every sample, so the line goes jagged.
+It is not a smooth tremor.
+
+`outline: true` swells the side away from the light (`light` defaults to `[-0.6, -0.8]`) and thins the lit side.
+Pass `swell` (0.35–0.5 for anime; 0.2–0.6 is the usual span). With `swell` set, the lit side stays at least 55%
+of the width. Omit `swell` and the lit side can break down to 12%.
+
+A stroke of **5.5 px or wider** is multiplied by recipe `outer`; under 5.5 by recipe `inner`. Every era sets both to
+1, so the split is invisible until a recipe changes them. Inner lines stay at 4–5 px so they remain inner. A 6 px
+"inner" line is classified as outer.
+
+The head that wears these lines is in [head-model.md](head-model.md). Anime is not an era. `character.mjs` draws a
+module only when `meta.era` is `hose`, `midcentury`, `saturday` or `modern`.
+
+## What the pen will not do
+
+`flatten` keeps absolute `M`, `L`, `C`, `Q` and `Z`. Anything else is silent:
+
+- A relative command is upper-cased and read as absolute. `m 10 10 c 5 5 10 5 20 0` ends at (20, 0), not (30, 10).
+  `z` is safe: close has no coordinates.
+- `H`, `V`, `S`, `T` and `A` are not commands. Their letters are dropped and their numbers are skipped, so
+  `M 0 0 H 50 V 20` is a single point and the stroke draws nothing.
+- There is no pressure argument. The file header says width follows pressure; `stroke` does not take it. Width is
+  `w`, times `outer` or `inner` as above, times the recipe's sine flutter, times `taper` on an **open** path, times
+  outline swell.
+- `taper: [start, end]` are fractions of the path length. `0` means that end does not taper. A closed path ignores
+  taper and the closing segment is drawn. Strip the `Z` on an open edge (`d.replace(" Z", "")`).
+- Swell is not a width you place along the stroke. A profile you design point by point is a fill polygon.
+- `mirror` and `shift` rewrite number pairs and cannot read an exponent. `1e-7` is mangled (the `-7` is taken as
+  the coordinate), and a huge result makes `flatten` subdivide until it runs out of memory. Write plain decimals.
+- `character.mjs check` does not parse paths. It checks the era, recipe fields, angle keys and, with `--bpm`, beat
+  frames. A bad path shows up on the sheet, or not at all.
 
 ## Techniques
 
@@ -43,7 +91,9 @@ Calls draw in order: later is on top.
   first, then fill all of them on top. Only the outside of the union stays inked.
 - **Strokes along an open edge**: strip the `Z` (`d.replace(" Z", "")`). A closed path's closing line is drawn too,
   and when it crosses the figure it shows as a stray line.
-- **Pairs** (eyes, ears, shoes): draw one, then `mirror(d, 500)`.
+- **Pairs** that match in a front view (shoes, a front-view eye pair): draw one, then `mirror(d, 500)`. A turned
+  head does not mirror. Place each eye from the head model ([head-model.md](head-model.md)): the far eye is
+  narrower and sits near the face edge, on the same eye line, never on the cheek or beside the ear.
 - **Off-register colour** (mid-century): fill `shift(d, 14, 10)`, then stroke `d`.
 
 ## Checks before you show it
