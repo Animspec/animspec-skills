@@ -8,6 +8,6 @@ for (const m of ["@napi-rs/canvas", "animspec"]) { try { await import(m); consol
 for (const t of ["ffmpeg", "ffprobe"]) { try { execFileSync(t, ["-version"], { stdio: "ignore" }); console.log(`ok   ${t}`); } catch { bad.push(t); console.log(`FAIL ${t} is not on PATH`); } }
 console.log(`ok   node ${process.version}${Number(process.versions.node.split(".")[0]) < 22 ? "  (needs 22+)" : ""}`);
 if (bad.some((m) => m.startsWith("@") || m === "animspec")) {
-  console.log(`\nThe scripts import "@napi-rs/canvas" and "animspec" by bare name, and Node looks for them next to the script, not in your project.\nFix, from the project that has them installed (npm install animspec@0.18.0 @napi-rs/canvas@1.0.11):\n  ln -s "$PWD/node_modules" ${path.join(root, "node_modules")}\nor copy this skill folder into the project. Then run this again.`);
+  console.log(`\nThe scripts import "@napi-rs/canvas" and "animspec" by bare name, and Node looks for them next to the script, not in your project.\nFix, from the project that has them installed (npm install animspec@1.0.0 @napi-rs/canvas@1.0.11):\n  ln -s "$PWD/node_modules" ${path.join(root, "node_modules")}\nor copy this skill folder into the project. Then run this again.`);
 }
 process.exit(bad.length ? 1 : 0);
