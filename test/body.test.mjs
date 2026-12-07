@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { stickPose } from "animspec";
-import { BODY_PARTS, BODY_ACTIONS, HAS_POSES, SAMPLE_CHARACTERS, parseBody, describeBody, parseCharacter, describeCharacter, parseTimeline, bodyBones, motionAt, planMotion, drawCharacter, bodySheet, renderAct, renderScene } from "../packages/kit/src/body.mjs";
+import { WALK_STYLES, BODY_PARTS, BODY_ACTIONS, HAS_POSES, SAMPLE_CHARACTERS, parseBody, describeBody, parseCharacter, describeCharacter, parseTimeline, bodyBones, motionAt, planMotion, drawCharacter, bodySheet, renderAct, renderScene } from "../packages/kit/src/body.mjs";
 
 const needs = { skip: !HAS_POSES && "needs animspec 1.0.0 (the pose export)" };
 const CLI = new URL("../packages/kit/src/body.mjs", import.meta.url).pathname;
@@ -99,6 +99,31 @@ test("motion: walking and running feet don't skate: a foot on the ground stays p
     assert.ok(worst < 0.006 * size, `${build} ${action}: a planted foot slid ${worst.toFixed(2)} px in one frame`);
     assert.ok(Math.abs(plan.at(4).x - 0.8) < 1e-9, `${build} ${action}: arrived at ${plan.at(4).x}`);
   }
+});
+
+test("walk styles: words read back; brisk steps further and faster, bouncy rises and dips more", needs, () => {
+  assert.equal(parseBody("bouncy").body.walk, "bouncy");
+  assert.equal(describeBody(parseBody("chibi, dress, brisk").body), "chibi, dress, sneakers, brisk");
+  assert.equal(describeBody(parseBody("").body), "standard, tshirt, trousers, sneakers");
+  const W = 1280, ground = 648, size = 518, plans = {};
+  for (const walk of Object.keys(WALK_STYLES)) plans[walk] = planMotion(parseTimeline("0:walk>0.9"), { x0: 0.1, width: W, ground, size, walk });
+  assert.ok(plans.brisk.segs[0].walkTime < plans.steady.segs[0].walkTime && plans.heavy.segs[0].walkTime > plans.steady.segs[0].walkTime);
+  const bob = (walk) => { let lo = Infinity, hi = -Infinity; for (let i = 24; i < 48; i++) { const mo = plans[walk].at(i / 24), y = bodyBones(mo.pose, { x: 500, ground, size, turn: 1, gait: mo.gait }).hip[1]; lo = Math.min(lo, y); hi = Math.max(hi, y); } return hi - lo; };
+  assert.ok(bob("bouncy") > 1.3 * bob("steady") && bob("heavy") < bob("steady"), `bob bouncy ${bob("bouncy")} steady ${bob("steady")} heavy ${bob("heavy")}`);
+});
+
+test("liveliness: a gesture winds up first; the hem trails a start; any frame is the same however it is reached", needs, () => {
+  const tl = parseTimeline("0:idle, 1:point@0.95,0.4, 2.5:idle, 3:walk>0.8");
+  const plan = planMotion(tl, { x0: 0.3 });
+  const still = planMotion(parseTimeline("0:idle"), { x0: 0.3 });
+  assert.ok(plan.at(0.88).pose.A[1] < still.at(0.88).pose.A[1] - 1, "the pointing arm draws back before it rises");
+  assert.ok(plan.at(3.15).fx.hem < 0, `the hem trails behind a walk to the right (${plan.at(3.15).fx.hem})`);
+  const cold = planMotion(tl, { x0: 0.3 }).at(2.7), warm = planMotion(tl, { x0: 0.3 });
+  for (let i = 0; i < 80; i++) warm.at(i / 30);
+  assert.deepEqual(warm.at(2.7), cold);
+  assert.ok(plan.at(0.5).fx.breath !== plan.at(1.5).fx.breath, "standing characters breathe");
+  const jump = planMotion(parseTimeline("0:jump"), { x0: 0.5 });
+  assert.ok(jump.at(0.16).fx.squash < 0.97 && jump.at(0.5).fx.squash > 1, "squash in the crouch, stretch in the air");
 });
 
 test("drawing: the same character and pose draw the same pixels; every action draws", needs, () => {

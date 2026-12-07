@@ -25,6 +25,7 @@ face: round, bob hair, large eyes, happy, blush; body: chibi, jacket, skirt, boo
   | top | `tshirt`, `longsleeve`, `jacket`, `dress` |
   | bottom | `trousers`, `shorts`, `skirt` (a dress covers it) |
   | shoes | `sneakers`, `boots` |
+  | walk | `steady` (default), `bouncy`, `heavy`, `brisk`: how far the body rises and dips, the forward lean, the arm swing and the stride |
   | colours | `top`, `bottom`, `shoes`, `skin`, `inner` (the shirt under a jacket), each `#rrggbb` |
 
   Synonyms are understood: `t-shirt`, `jeans`, `pants`, `trainers`. In pop the colours are drawn as given. Manga is
@@ -52,8 +53,9 @@ node scripts/body.mjs act "<character>" "0:walk>0.45, 2.3:idle, 3.7:wave, 4.5:po
     full stride. It turns back to face the viewer when it stops. The head stays front-facing.
   - `point@0.9,0.35` aims at that spot in the frame. So do `present`, `reach` and `look`.
   - `--from` is where the character starts, as a fraction of the width (0.3 by default).
-- **Changes blend joint by joint** over 0.3–0.7 s, longer for bigger moves, so in-betweens are smooth rather than
-  swapped drawings.
+- **Changes keep their momentum.** The new action starts at once and the difference from the old pose fades over
+  0.3–0.7 s (longer for bigger moves), starting at the old motion's speed (inertialization), so there is no dead
+  stop at the start of a change.
 - **The voice** is Kokoro by default (animspec-audio's `kokoro_say.py` writes the `.words.json` beside the WAV). The
   mouth follows the words; the eyes blink on a seeded rhythm; `--expressions` changes the face at the times given.
 - **The output** is an MP4 that is kept under its name only if it passes the flash check. Each face state is drawn
@@ -86,6 +88,21 @@ node scripts/body.mjs scene scene.json scene.mp4 [--style manga]
   shift each line's `.words.json` times by the same amount. Give each character its own Kokoro voice.
 - `duration` may run past the audio; the end is silent. Paths are relative to the scene file.
 
+## What makes it feel alive
+
+All of it is worked out from the timeline alone, so any frame renders on its own and the same every time (no
+physics stepping; the springs are solved in closed form, `motion-math.mjs`).
+
+- **Wind-up and overshoot.** Before `point`, `wave`, `punch`, `kick`, `present`, `reach` and `bow` the body moves a
+  little the other way (15% of the change, at most 12°); as the move arrives the arms and lean pass the new pose a
+  little (10%) and come back. The stickman's jump already crouches first.
+- **Follow-through.** When a character sets off or stops, a skirt or dress hem and the head are left behind, then
+  spring past and settle. While walking they bob along a little late.
+- **Weight.** The walk dips as the legs spread and rises as they pass; the walk style scales it. Standing
+  characters breathe and slowly shift their weight, seeded per character so two characters don't sway together.
+- **Squash and stretch.** The torso squashes in a crouch and stretches while moving fast through the air, keeping
+  its area. Bodies jump to 30% of the stickman's height, so a jump stays in the frame.
+
 ## How it's drawn
 
 - **Front view, with a three-quarter cheat.** The stickman's poses are side-on, so the forward swing is shown in
@@ -96,6 +113,9 @@ node scripts/body.mjs scene scene.json scene.mp4 [--style manga]
   The head goes over the torso, and the arms in front go last.
 - **Proportions come from the build.** The skeleton is the stickman's, scaled about the feet, so a jump rises in
   proportion. Each limb then gets the build's own lengths.
+- **A lean bends towards the viewer.** The stickman bows side-on; from the front most of a lean shortens the torso
+  and only part of it tips the body (more while turned to travel), so a bow doesn't read as falling over. Falls and
+  `ko` keep their full sideways turn.
 - **Walking and running legs are stepped, not swung.** The stickman's walk reads on a stick figure but makes clothed
   feet skate, so for travel the feet follow a step cycle (`GAIT`: stride, lift, time on the ground) and the knees
   are solved from hip and foot. Everything above the hips is still the stickman's.
