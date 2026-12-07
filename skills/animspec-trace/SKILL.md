@@ -78,9 +78,11 @@ node scripts/trace.mjs trace picture.png drawing.mjs --detail 3          # flat 
 node scripts/trace.mjs animate drawing.mjs drawon.mp4 --seconds 6 --still still.png
 ```
 
-Look at `still.png` beside the original before anything else. The drawing module is an ordinary pen drawing: you may
-edit it. `--silhouette night|blood|fog` is a deliberate 2-3 tone look for moody pieces (its own check: the tones must
-separate).
+Compare `still.png` with the original, then inspect a frame from the idle if the figure moves. Check the features
+that identify the character, including glasses, hand and shoe shapes, and small colour accents. A passing retention
+score measures overall edge detail, so a pale shoe can still merge into the background. Try a stronger contrast
+between the missing part and its neighbours, then recheck the trace. The module's paths are editable.
+`--silhouette night|blood|fog` gives a deliberate 2-3 tone look and checks tone separation.
 
 `--lineart` is for sketches and inked drawings: centre-line strokes. It stores one width per stroke (the stroke's
 average thickness, drawn at least 1.2 px) and always strokes with `taper: [0.06, 0.1]`, `wobble: 0.3` and a single
@@ -120,8 +122,9 @@ there is sound, and what nobody checked.
 
 - **trace**: you already have a picture (yours, generated for you, or openly licensed) and want a draw-on or idle
   motion.
-- **pen drawing module** (animspec-character): you are designing the character, or you need turns, expressions or
-  exact line weight.
+- **pen drawing module** (animspec-character): you are designing a character, or you need turns, expressions or
+  exact line weight. Use a trace as a starting point for the shapes, then draw the face and limbs as separate parts
+  and add the controls for the poses.
 - **hand-rolled canvas**: backgrounds and effects only.
 
 ## Rules
@@ -130,8 +133,8 @@ there is sound, and what nobody checked.
    permission.
 2. Never loosen a hard limit or the flash check to get a picture through. A refusal comes with a better prompt.
 3. Motion stays idle (sway, breathing, flutter). A character that acts belongs to animspec-character.
-4. A traced picture is not a character: no turns, no new poses. For a character that acts, rebuild it as a pen
-   drawing module (animspec-character). A trace module has no `era`, and `character.mjs draw` refuses it until you do.
+4. To turn a trace into an acting character, build a drawing module with a supported era, named controls, and
+   keyed moves. The drawing must use those controls to change the pose.
 
 ## Reference
 

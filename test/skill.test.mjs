@@ -53,7 +53,8 @@ test("character and trace skills match the pen and trace limits", () => {
   assert.match(head, /elliptical/);
   assert.match(trace, /including anatomy mistakes/);
   assert.match(trace, /taper: \[0\.06, 0\.1\]/);
-  assert.match(trace, /A traced picture is not a character/);
+  assert.match(trace, /Motion is idle: sway, breathing, the flutter of loose parts\. No walking, turning,\s+lunging or new poses/);
+  assert.match(trace, /build a drawing module with a supported era, named controls, and\s+keyed moves/);
   assert.match(traceRef, /taper: \[0\.06, 0\.1\]/);
   assert.match(traceRef, /1\.2 px/);
 });
