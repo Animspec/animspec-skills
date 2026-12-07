@@ -45,8 +45,11 @@ node scripts/body.mjs act "<character>" "0:walk>0.45, 2.3:idle, 3.7:wave, 4.5:po
 
 - **The timeline** is `seconds:action` entries. The actions are the stickman's, except `spin`:
   `idle, walk, run, jump, punch, kick, hit, fall, ko, wave, dance, point, present, reach, look, bow`.
-  - `walk>0.45` (or `run>…`) goes to that fraction of the frame width by the next entry, facing the way it goes. The
-    step rate follows the pace, between 0.6 and 1.6 times normal.
+  - `walk>0.45` (or `run>…`) goes to that fraction of the frame width by the next entry, facing the way it goes.
+    **The feet don't skate**: the foot on the ground stays put and the body moves over it; the step rate (0.5–2 times
+    normal) is chosen so it arrives by the next entry, stopping with its feet together. Arriving early, it stands.
+  - While travelling the body turns towards where it goes: the hips and shoulders close up and the legs show their
+    full stride. It turns back to face the viewer when it stops. The head stays front-facing.
   - `point@0.9,0.35` aims at that spot in the frame. So do `present`, `reach` and `look`.
   - `--from` is where the character starts, as a fraction of the width (0.3 by default).
 - **Changes blend joint by joint** over 0.3–0.7 s, longer for bigger moves, so in-betweens are smooth rather than
@@ -62,6 +65,27 @@ Look at the clip as a strip of stills before showing it (`ffmpeg -i kiri.mp4 -vf
 - a waving hand is beside the head, not over the face;
 - the character arrives where the timeline says before the next action starts.
 
+## Several characters: a scene file
+
+```json
+{ "style": "pop", "size": "1280x720", "fps": 24, "audio": "scene.wav", "duration": 11.6,
+  "cast": [
+    { "character": "face: oval, bob hair, ...; body: standard, jacket, skirt, boots", "from": 0.05,
+      "timeline": "0:walk>0.35, 2.4:idle, 3.7:wave", "words": "kiri.wav.words.json", "expressions": "0:happy" },
+    { "character": "face: square, spiky hair, ...; body: standard, tshirt, trousers", "from": 1.08,
+      "timeline": "0:idle, 4:walk>0.7, 6.4:wave", "words": "ren-shifted.words.json" } ] }
+```
+
+```bash
+node scripts/body.mjs scene scene.json scene.mp4 [--style manga]
+```
+
+- Each character has its own timeline, voice timings and expressions; later ones are drawn in front. `from` above 1
+  or below 0 starts a character off screen, to walk in.
+- The voices share one audio track: mix the lines into one WAV at their start times (ffmpeg `adelay` + `amix`) and
+  shift each line's `.words.json` times by the same amount. Give each character its own Kokoro voice.
+- `duration` may run past the audio; the end is silent. Paths are relative to the scene file.
+
 ## How it's drawn
 
 - **Front view, with a three-quarter cheat.** The stickman's poses are side-on, so the forward swing is shown in
@@ -70,12 +94,15 @@ Look at the clip as a strip of stills before showing it (`ffmpeg -i kiri.mp4 -vf
   character's own side instead.
 - **Draw order follows the pose.** An arm swung behind the body plane goes under the torso; otherwise it goes over.
   The head goes over the torso, and the arms in front go last.
-- **Proportions come from the build.** The skeleton is the stickman's, scaled about the feet, so planted feet stay
-  planted and a jump rises in proportion. Each limb then gets the build's own lengths.
+- **Proportions come from the build.** The skeleton is the stickman's, scaled about the feet, so a jump rises in
+  proportion. Each limb then gets the build's own lengths.
+- **Walking and running legs are stepped, not swung.** The stickman's walk reads on a stick figure but makes clothed
+  feet skate, so for travel the feet follow a step cycle (`GAIT`: stride, lift, time on the ground) and the knees
+  are solved from hip and foot. Everything above the hips is still the stickman's.
 
 ## Limits, said plainly
 
-- **Front view only.** `spin` is refused, because it would show the back of the head; turning, side and
+- **Front view, with a body turn.** Travel turns the body, not the head. `spin` is refused, because it would show the back of the head; turning, side and
   three-quarter heads come with the turned views (#74).
 - **No `sit` yet.** The stickman has no sitting action. It would be an animspec change to the stickman, with its
   reference frames.

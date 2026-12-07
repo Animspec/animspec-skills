@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { stickPose } from "animspec";
-import { BODY_PARTS, BODY_ACTIONS, HAS_POSES, SAMPLE_CHARACTERS, parseBody, describeBody, parseCharacter, describeCharacter, parseTimeline, bodyBones, motionAt, drawCharacter, bodySheet, renderAct } from "../packages/kit/src/body.mjs";
+import { BODY_PARTS, BODY_ACTIONS, HAS_POSES, SAMPLE_CHARACTERS, parseBody, describeBody, parseCharacter, describeCharacter, parseTimeline, bodyBones, motionAt, planMotion, drawCharacter, bodySheet, renderAct, renderScene } from "../packages/kit/src/body.mjs";
 
 const needs = { skip: !HAS_POSES && "needs animspec 1.0.0 (the pose export)" };
 const CLI = new URL("../packages/kit/src/body.mjs", import.meta.url).pathname;
@@ -68,9 +68,11 @@ test("bones: a waving hand stays beside the head, not over the face, in both bui
 test("motion: a walk reaches its spot on time and faces the way it goes; pose changes blend smoothly", needs, () => {
   const tl = parseTimeline("0:walk>0.8, 2:wave");
   const mid = motionAt(tl, 1, { x0: 0.2 }), end = motionAt(tl, 2.5, { x0: 0.2 });
-  assert.ok(Math.abs(mid.x - 0.5) < 1e-9, `halfway at ${mid.x}`);
+  assert.ok(mid.x > 0.3 && mid.x < 0.7, `halfway at ${mid.x}`);
   assert.equal(mid.face, 1);
-  assert.equal(end.x, 0.8);
+  assert.equal(mid.turn, 1);
+  assert.ok(Math.abs(end.x - 0.8) < 1e-9, `ends at ${end.x}`);
+  assert.equal(end.turn, 0);
   assert.equal(motionAt(parseTimeline("0:walk>0.1"), 1, { x0: 0.6 }).face, -1);
   // across the change at t = 2, no joint jumps by more than a few degrees per frame at 24 fps
   let worst = 0;
@@ -79,6 +81,24 @@ test("motion: a walk reaches its spot on time and faces the way it goes; pose ch
     worst = Math.max(worst, ...[0, 1].flatMap((k) => [Math.abs(a.A[k] - b.A[k]), Math.abs(a.E[k] - b.E[k])]));
   }
   assert.ok(worst < 25, `largest joint step ${worst.toFixed(1)}°`);
+});
+
+test("motion: walking and running feet don't skate: a foot on the ground stays put, in both builds", needs, () => {
+  const W = 1280, H = 720, ground = 648, size = 518;
+  for (const build of BODY_PARTS.build) for (const action of ["walk", "run"]) {
+    const plan = planMotion(parseTimeline(`0:${action}>0.8, 4:idle`), { x0: 0.1, width: W, height: H, ground, size, build });
+    let prev = null, worst = 0, planted = 0;
+    for (let i = 0; i < 96; i++) {
+      const mo = plan.at(i / 24), b = bodyBones(mo.pose, { x: mo.x * W, ground, size, face: mo.face, turn: mo.turn, gait: mo.gait, build });
+      const feet = b.limbs.map((l) => l.leg[2]);
+      assert.ok(Math.min(...feet.map((f) => ground - f[1])) < 0.02 * size || action === "run", `${build} ${action}: no foot on the ground at ${i}`);
+      if (prev) for (const k of [0, 1]) if (Math.abs(feet[k][1] - ground) < 0.5 && Math.abs(prev[k][1] - ground) < 0.5) { worst = Math.max(worst, Math.abs(feet[k][0] - prev[k][0])); planted++; }
+      prev = feet;
+    }
+    assert.ok(planted > 20, `${build} ${action}: only ${planted} planted frames`);
+    assert.ok(worst < 0.006 * size, `${build} ${action}: a planted foot slid ${worst.toFixed(2)} px in one frame`);
+    assert.ok(Math.abs(plan.at(4).x - 0.8) < 1e-9, `${build} ${action}: arrived at ${plan.at(4).x}`);
+  }
 });
 
 test("drawing: the same character and pose draw the same pixels; every action draws", needs, () => {
@@ -97,6 +117,19 @@ test("acting: renderAct writes a checked video of the right length, drawing each
   assert.equal(r.frames, 24);
   assert.ok(r.heads < r.frames, `${r.heads} heads for ${r.frames} frames`);
   assert.ok(fs.existsSync(out));
+});
+
+test("scenes: several characters render in one checked video, each with its own timeline and face", { skip: (!HAS_POSES && "needs animspec 1.0.0") || (spawnSync("ffmpeg", ["-version"]).status !== 0 && "needs ffmpeg") }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "scene-")), out = path.join(dir, "scene.mp4");
+  const r = await renderScene([
+    { character: SAMPLE_CHARACTERS[0], timeline: "0:walk>0.3, 1:wave", from: 0, words: [{ t0: 0.2, t1: 0.6, text: "hi" }] },
+    { character: SAMPLE_CHARACTERS[2], timeline: "0:idle, 0.5:walk>0.7", from: 1, expressions: "0:happy" },
+  ], out, { width: 240, height: 160, fps: 12, duration: 2 });
+  assert.equal(r.pass, true);
+  assert.equal(r.characters, 2);
+  assert.equal(r.frames, 24);
+  assert.ok(fs.existsSync(out));
+  await assert.rejects(renderScene([], out), /at least one character/);
 });
 
 test("command line: parts lists the actions; draw refuses unknown parts with exit 2", needs, () => {

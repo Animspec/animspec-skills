@@ -9,6 +9,7 @@
 //   body.mjs act "<character>" "<timeline>" <out.mp4> [--words words.json --audio voice.wav]
 //                [--expressions "0:neutral,2:happy"] [--style manga|pop] [--size 1280x720] [--fps 24] [--from 0.3]
 //   --from is where the character starts, as a fraction of the frame width.
+//   body.mjs scene <scene.json> <out.mp4>                            several characters in one shot (see readScene)
 // "<character>" is "face: <face words>; body: <body words>", e.g.
 //   "face: round, bob hair, large eyes, blush; body: chibi, jacket, skirt, boots, top #c0392b"
 // "<timeline>" is "seconds:action" entries, e.g. "0:walk>0.7, 2.5:wave, 4:point@0.9,0.3":
@@ -19,7 +20,8 @@ import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { createCanvas } from "@napi-rs/canvas";
 import * as animspec from "animspec";
-import { FACE_STYLES, drawHead, faceTimeline, parseFace, describeFace } from "./face.mjs";
+import path from "node:path";
+import { FACE_STYLES, drawHead, faceTimeline, parseExpressions, parseFace, describeFace } from "./face.mjs";
 import { checkFlash } from "./check-flash.mjs";
 
 const { stickPose, stickBones, STICK_ACTIONS, STICK_TARGET_ACTIONS, STICK_CYCLES } = animspec;
@@ -106,23 +108,36 @@ const rotate = (v, r) => [v[0] * Math.cos(r) - v[1] * Math.sin(r), v[0] * Math.s
 /**
  * The dressed skeleton for a pose: the stickman's bones (animspec), scaled to this build, with each limb seen from
  * the front. size is the figure's height in pixels from the ground to the skull top; face +1 right, -1 left.
+ * turn (0..1) turns the body towards where it faces, as it does while walking or running: the hips and shoulders
+ * close up, the torso narrows, and the legs and arms show their full side-on swing. The head stays front-facing.
  */
-export function bodyBones(pose, { x, ground, size, face = 1, build = "standard" }) {
+export function bodyBones(pose, { x, ground, size, face = 1, build = "standard", turn = 0, gait = null }) {
   needPoses();
   if (pose.scaleX !== undefined && pose.scaleX !== 1) throw new Error("a turning pose (spin) needs turned views (#74)");
   const B = BUILD[build], hh = size / B.heads, sb = stickBones(pose, x, ground, size, face, 1), L = size / 6;
   // The stick figure stands on legs 2 L long; ours are (thigh + shin) hh. Scaling the hip about the foot point keeps
   // the feet where the stickman's are, so planted feet stay planted and a jump rises in proportion.
   const legLen = (B.thigh + B.shin) * hh, k = legLen / (2 * L);
-  const hip = [x + (sb.joints[0][0] - x) * k, ground + (sb.joints[0][1] - ground) * k];
+  let hip = [x + (sb.joints[0][0] - x) * k, ground + (sb.joints[0][1] - ground) * k];
+  // A walk or run in step: the feet follow the step cycle, and the hip sits as high as the planted leg reaches.
+  let steps = null;
+  const gw = gait ? Math.min(1, Math.max(0, gait.weight ?? 1)) : 0;
+  if (gw > 0) {
+    const r = 0.98 * legLen, feet = stepFeet(gait.action, gait.u, legLen), st = feet.filter((q) => q.stance);
+    const S = GAIT[gait.action].stride * legLen, reach = (q) => Math.sqrt(Math.max(0, r * r - q.x * q.x));
+    const lift = st.length ? Math.min(...st.map(reach)) : reach({ x: S / 2 }) + 0.05 * legLen;
+    steps = feet;
+    hip = [hip[0] + (x - hip[0]) * gw, hip[1] + (ground - lift - hip[1]) * gw];
+  }
   const dir = (i) => norm(sub(sb.segs[i][1], sb.segs[i][0]));
   const up = dir(0), side = [-up[1], up[0]];
-  const view = (d, turn) => add(mul(side, dot(d, side) * turn(d, up)), mul(up, dot(d, up)));   // foreshorten the forward swing
+  const tw = Math.min(1, Math.max(0, turn));
+  const view = (d, k) => add(mul(side, dot(d, side) * (k(d, up) + (1 - k(d, up)) * tw)), mul(up, dot(d, up)));   // foreshorten the forward swing
   const neck = add(hip, mul(up, B.torso * hh));
   const limbs = [];
   for (const i of [0, 1]) {
     const sgn = i === 1 ? face : -face;   // the front limb (1) on the side the figure faces
-    const shoulder = add(add(neck, mul(up, -0.14 * hh)), mul(side, sgn * (B.shoulder - B.arm / 2) * hh));
+    const shoulder = add(add(neck, mul(up, -0.14 * hh)), mul(side, sgn * (B.shoulder - B.arm / 2) * (1 - 0.6 * tw) * hh));
     let ua = view(dir(1 + 4 * i), TURN.arm), fa = view(dir(2 + 4 * i), TURN.arm);
     // A raised arm that folds back over the head (right in profile) would cover the face from the front: swing that
     // part out to the figure's own side instead, so a wave or a cheer happens beside the head.
@@ -135,13 +150,18 @@ export function bodyBones(pose, { x, ground, size, face = 1, build = "standard" 
     ua = open(ua); fa = open(fa);
     const elbow = add(shoulder, mul(ua, B.upper * hh));
     const hand = add(elbow, mul(fa, B.fore * hh));
-    const root = add(hip, mul(side, sgn * (B.hip - B.leg / 2) * hh));
-    const knee = add(root, mul(view(dir(3 + 4 * i), TURN.leg), B.thigh * hh));
-    const foot = add(knee, mul(view(dir(4 + 4 * i), TURN.leg), B.shin * hh));
+    const root = add(hip, mul(side, sgn * (B.hip - B.leg / 2) * (1 - 0.85 * tw) * hh));
+    let knee = add(root, mul(view(dir(3 + 4 * i), TURN.leg), B.thigh * hh));
+    let foot = add(knee, mul(view(dir(4 + 4 * i), TURN.leg), B.shin * hh));
+    if (steps) {   // solve the stepping leg side-on, then show its forward reach as much as the view allows
+      const q = steps[i], fy = ground + q.y - root[1], kn = kneeFor(q.x, fy, B.thigh * hh, B.shin * hh), lt = 0.55 + 0.45 * tw;
+      const kS = [root[0] + face * kn[0] * lt, root[1] + kn[1]], fS = [root[0] + face * q.x * lt, ground + q.y];
+      knee = add(knee, mul(sub(kS, knee), gw)); foot = add(foot, mul(sub(fS, foot), gw));
+    }
     limbs.push({ arm: [shoulder, elbow, hand], leg: [root, knee, foot], front: (pose.A[i] ?? 0) > 0, side: sgn });
   }
   const headDir = norm(sub(sb.head, sb.neck)), chin = add(neck, mul(up, B.neck * hh));
-  let out = { hh, up, side, hip, neck, chin, headAngle: Math.atan2(headDir[0], -headDir[1]), limbs, face, build };
+  let out = { hh, up, side, hip, neck, chin, headAngle: Math.atan2(headDir[0], -headDir[1]), limbs, face, build, turn: tw, width: 1 - 0.28 * tw };
   if (pose.rot) {   // lying down: rest the lowest point on the ground, as the stickman does
     let low = -Infinity;
     for (const l of limbs) for (const p of [...l.arm, ...l.leg]) low = Math.max(low, p[1]);
@@ -214,7 +234,7 @@ function drawLimbSet(g, b, l, kind, c, body, ink) {
 }
 
 function drawTorso(g, b, c, body, ink) {
-  const B = BUILD[b.build], T = B.torso, sh = B.shoulder, hp = B.hip;
+  const B = BUILD[b.build], T = B.torso, sh = B.shoulder * b.width, hp = B.hip * b.width;
   if (body.top !== "dress") {   // the seat of the trousers, shorts or skirt
     const flare = body.bottom === "skirt" ? 1.35 : 1, drop = body.bottom === "skirt" ? B.thigh * 0.62 : 0.16;
     shape(g, [at(b, -hp, 0.3), at(b, hp, 0.3), at(b, hp * flare, -drop), at(b, -hp * flare, -drop)], c.bottom, ink);
@@ -236,15 +256,17 @@ function drawTorso(g, b, c, body, ink) {
 }
 
 /** Draw a posed character onto a 2D context. heads: a Map cache of drawn heads, keyed by face state. */
-export function drawBody(g, character, pose, { x, ground, size, face = 1, style = "manga", state = {}, heads = new Map(), seed = 7, shadow = true } = {}) {
+export function drawBody(g, character, pose, { x, ground, size, face = 1, turn = 0, gait = null, style = "manga", state = {}, heads = new Map(), seed = 7, shadow = true } = {}) {
   if (!FACE_STYLES.includes(style)) throw new Error(`unknown style "${style}" (known: ${FACE_STYLES.join(", ")})`);
-  const b = bodyBones(pose, { x, ground, size, face, build: character.body.build }), c = colours(character, style);
+  const b = bodyBones(pose, { x, ground, size, face, turn, gait, build: character.body.build }), c = colours(character, style);
   const key = `${style}|${state.expression ?? ""}|${state.mouth ?? "rest"}|${state.blink ?? 0}`;
   if (!heads.has(key)) heads.set(key, drawHead(character.face, { style, seed, state }));
   const head = heads.get(key), sc = b.hh / (head.chin - head.skull), ink = (style === "manga" ? 10 : 16) * sc;
   if (shadow) { g.beginPath(); g.ellipse(x, ground + 0.03 * b.hh, BUILD[b.build].shoulder * 1.6 * b.hh, 0.1 * b.hh, 0, 0, Math.PI * 2); g.fillStyle = c.shadow; g.fill(); }
   const [back, front] = b.limbs[0].side === -face ? [b.limbs[0], b.limbs[1]] : [b.limbs[1], b.limbs[0]];
-  // Draw order follows the pose: an arm swung behind the body plane goes under the torso, otherwise over it.
+  // Draw order follows the pose: an arm swung behind the body plane goes under the torso, otherwise over it. Turned
+  // (walking), the far arm is always behind the body.
+  if (b.turn > 0.5) back.front = false;
   for (const l of [back, front]) if (!l.front) drawLimbSet(g, b, l, "arm", c, character.body, ink);
   for (const l of [back, front]) drawLimbSet(g, b, l, "leg", c, character.body, ink);
   drawTorso(g, b, c, character.body, ink);
@@ -281,47 +303,101 @@ export function parseTimeline(text = "") {
   return out.sort((a, b) => a.t - b.t);
 }
 
+// ---- legs that plant: for walk and run, the feet follow a step cycle and the knees are solved from hip and foot --
 /**
- * Where the figure is and how it stands at time t: { pose, x, face }. x is a 0..1 frame fraction. Walks and runs with
- * a destination move at a steady pace until the next entry, their step rate matched to the pace (within 0.6-1.6x).
+ * Step shapes, in leg lengths: stride (heel to toe of one step), lift (how high the swinging foot rises) and stance
+ * (the part of the cycle a foot is on the ground: half for a walk, less for a run, which has a moment in the air).
  */
-export function motionAt(timeline, t, { x0 = 0.5, face0 = 1, width = 1280, height = 720, ground = 600, size = 480, build = "standard" } = {}) {
-  needPoses();
-  const tl = timeline.length ? timeline : [{ t: 0, action: "idle" }];
-  let x = x0, face = face0, prev = null, cur = null;
-  const B = BUILD[build], hh = size / B.heads, stride = 4 * (B.thigh + B.shin) * hh * Math.sin(Math.PI / 6) * TURN.leg();
-  const segs = tl.map((e, i) => ({ ...e, end: tl[i + 1]?.t ?? Infinity }));
-  for (const e of segs) {
-    if (e.t > t) break;
-    e.x0 = x; e.face = face;
-    if (e.to != null) {
-      const span = Math.max(0.1, (e.end === Infinity ? e.t + 2 : e.end) - e.t), v = ((e.to - x) * width) / span;
-      if (v) face = Math.sign(v);
-      e.face = face; e.rate = Math.min(1.6, Math.max(0.6, Math.abs(v) / (stride / STICK_CYCLES[e.action])));
-      e.v = v / width;
-      x = e.to;
-      if (t < e.end) x = e.x0 + e.v * Math.min(t - e.t, span);
-    } else if (e.target) { face = e.target[0] >= x ? 1 : -1; e.face = face; }
-    prev = cur; cur = e;
-  }
-  if (!cur) cur = { ...segs[0], x0, face: face0 };
-  const poseOf = (e) => {
-    const local = (t - e.t) * (e.rate ?? 1);
-    let aim = 90;
-    if (e.target) {
-      const xs = e.x0 * width, neck = stickBones(stickPose("idle", local, 90), xs, ground, size, e.face, 1).neck;
-      aim = (Math.atan2((e.target[0] * width - neck[0]) * e.face, e.target[1] * height - neck[1]) * 180) / Math.PI;
-    }
-    return stickPose(e.action, local, aim);
-  };
-  let pose = poseOf(cur);
-  if (prev) {   // the blend length is fixed by the two poses at the moment of the change, so it doesn't wobble
-    const at = (e, time) => stickPose(e.action, (time - e.t) * (e.rate ?? 1), 90), B = blendTime(at(prev, cur.t), at(cur, cur.t));
-    const k = smooth((t - cur.t) / B);
-    if (k < 1) pose = mix(poseOf(prev), pose, k);
-  }
-  return { pose, x, face: cur.face ?? face, action: cur.action };
+export const GAIT = { walk: { stride: 0.62, lift: 0.16, stance: 0.5 }, run: { stride: 1.0, lift: 0.34, stance: 0.36 } };
+const smoothstep = (v) => v * v * (3 - 2 * v);
+/** Ground speed at speed 1, in pixels per second, for a figure of this size: the planted foot moves back this fast. */
+function gaitSpeed(action, build, size) {
+  const B = BUILD[build], g = GAIT[action], leg = (B.thigh + B.shin) * (size / B.heads);
+  return (g.stride * leg) / (g.stance * STICK_CYCLES[action]);
 }
+/** Where each foot is in the step cycle u (0..1): [{ x forward of its hip, y up from the ground (negative), stance }]. */
+function stepFeet(action, u, leg) {
+  const g = GAIT[action], S = g.stride * leg, h = g.lift * leg, f = g.stance;
+  return [0, 1].map((i) => {
+    const q = (((u + i * 0.5) % 1) + 1) % 1;
+    if (q < f) return { x: S / 2 - S * (q / f), y: 0, stance: true };
+    const v = (q - f) / (1 - f);
+    return { x: -S / 2 + S * smoothstep(v), y: -h * Math.sin(Math.PI * v), stance: false };
+  });
+}
+/** A knee for a hip at (0, 0) and a foot at (fx, fy) (y down), bending forward (+x): two-bone inverse kinematics. */
+function kneeFor(fx, fy, a, b) {
+  const d = Math.min(a + b - 1e-6, Math.max(1e-6, Math.hypot(fx, fy))), base = Math.atan2(fx, fy);
+  const alpha = Math.acos(Math.min(1, Math.max(-1, (a * a + d * d - b * b) / (2 * a * d))));
+  return [a * Math.sin(base + alpha), a * Math.cos(base + alpha)];
+}
+
+/**
+ * Plan a timeline once: { at(t) → { pose, x, face, turn, action } }, x a 0..1 frame fraction.
+ * - A walk or run with a destination (walk>0.7) moves with its planted foot still. Its step rate is chosen so it
+ *   arrives by the next entry (0.5x-2x normal); arriving early, it stops and stands; arriving late, the next entry
+ *   starts wherever it got to.
+ * - While travelling the body turns towards where it goes (turn 1) and dips on each step; it turns back when it stops.
+ * - Pose changes blend joint by joint over 0.3-0.7 s.
+ */
+export function planMotion(timeline, { x0 = 0.5, face0 = 1, width = 1280, height = 720, ground = 600, size = 480, build = "standard" } = {}) {
+  needPoses();
+  const tl = timeline.length ? timeline : [{ t: 0, action: "idle" }], segs = [];
+  let x = x0 * width, face = face0;
+  tl.forEach((e, i) => {
+    const end = tl[i + 1]?.t ?? Infinity, seg = { ...e, end, x0: x, face, turn: 0, rate: 1 };
+    if (e.to == null) {
+      if (e.target) face = e.target[0] * width >= x ? 1 : -1;
+      segs.push({ ...seg, face });
+      return;
+    }
+    const S = e.to * width - x, dir = Math.sign(S) || face, speed = gaitSpeed(e.action, build, size), C = STICK_CYCLES[e.action];
+    const span = end === Infinity ? Math.abs(S) / speed : Math.max(0.1, end - e.t);
+    let rate = Math.min(2, Math.max(0.5, Math.abs(S) / (span * speed) || 1));
+    // Stop with the feet passing under the body (every half cycle), not mid-stride, when that keeps the pace in range.
+    // Rounding the half cycles down makes the steps a little quicker, so it still arrives by the next entry.
+    const halves = Math.max(1, Math.floor((2 * Math.abs(S)) / (rate * speed * C) + 1e-9)), fit = (2 * Math.abs(S)) / (halves * speed * C);
+    if (fit >= 0.5 && fit <= 2) rate = fit;
+    const walkTime = Math.abs(S) / (rate * speed);
+    face = dir;
+    segs.push({ ...seg, face, dir, speed, C, rate, walkTime, turn: 1, end: Math.min(end, e.t + walkTime) });
+    if (e.t + walkTime < end) { x = e.to * width; segs.push({ t: e.t + walkTime, action: "idle", end, x0: x, face, turn: 0, rate: 1, arrived: true }); }
+    else x += dir * speed * rate * (end - e.t);
+  });
+  const xAt = (sg, t) => (sg.speed ? sg.x0 + sg.dir * sg.speed * sg.rate * Math.min(Math.max(0, t - sg.t), sg.walkTime) : sg.x0);
+  // The step cycle: the stickman's walk has its legs passing at time 0, so a heel strikes a quarter cycle later.
+  const gaitOf = (sg, t, weight) => ({ action: sg.action, u: (Math.max(0, Math.min(t, sg.t + sg.walkTime) - sg.t) * sg.rate) / sg.C - 0.25, weight });
+  const poseOf = (sg, t) => {
+    const local = Math.max(0, t - sg.t) * sg.rate;
+    let aim = 90;
+    if (sg.target) {
+      const neck = stickBones(stickPose("idle", local, 90), sg.x0, ground, size, sg.face, 1).neck;
+      aim = (Math.atan2((sg.target[0] * width - neck[0]) * sg.face, sg.target[1] * height - neck[1]) * 180) / Math.PI;
+    }
+    return stickPose(sg.action, local, aim);
+  };
+  return {
+    segs,
+    at(t) {
+      let k = 0;
+      while (k + 1 < segs.length && segs[k + 1].t <= t) k++;
+      const cur = segs[k], prev = k > 0 && cur.t <= t ? segs[k - 1] : null;
+      let pose = poseOf(cur, t), turn = cur.turn, gait = cur.speed ? gaitOf(cur, t, 1) : null;
+      if (prev) {   // the blend length is fixed by the two poses at the moment of the change, so it doesn't wobble
+        const w = smooth((t - cur.t) / blendTime(poseOf(prev, cur.t), poseOf(cur, cur.t)));
+        if (w < 1) {
+          pose = mix(poseOf(prev, Math.min(t, prev.end)), pose, w); turn = lerp(prev.turn, cur.turn, w);
+          if (prev.speed && !cur.speed) gait = gaitOf(prev, t, 1 - w);        // the last step settles
+          else if (cur.speed && !prev.speed) gait = gaitOf(cur, t, w);        // the first step starts
+        }
+      }
+      return { pose, x: xAt(cur, t) / width, face: cur.face, turn, gait, action: cur.action };
+    },
+  };
+}
+
+/** One moment of a timeline (plans it each call; use planMotion for many frames). */
+export function motionAt(timeline, t, opts = {}) { return planMotion(timeline, opts).at(t); }
 
 // ---- outputs ----------------------------------------------------------------------------------------------------
 /** One posed character as a canvas. */
@@ -331,7 +407,8 @@ export function drawCharacter(text, { action = "idle", t = 0.3, aim = 90, style 
   if (!BODY_ACTIONS.includes(action)) throw new Error(`unknown action "${action}" (known: ${BODY_ACTIONS.join(", ")})`);
   const canvas = createCanvas(size, size), g = canvas.getContext("2d");
   g.fillStyle = PALETTE[style].paper; g.fillRect(0, 0, size, size);
-  drawBody(g, c, stickPose(action, t, aim), { x: size / 2, ground: size * 0.93, size: size * 0.78, face, style });
+  const step = GAIT[action] ? { gait: { action, u: t / STICK_CYCLES[action] - 0.25 }, turn: 1 } : {};
+  drawBody(g, c, stickPose(action, t, aim), { x: size / 2, ground: size * 0.93, size: size * 0.78, face, style, ...step });
   return canvas;
 }
 
@@ -354,7 +431,8 @@ export function bodySheet({ style = "manga", characters = SAMPLE_CHARACTERS, til
     if (c.problems.length) throw new Error(c.problems.join("; "));
     SHEET_POSES.forEach(([action, t], col) => {
       g.save(); g.beginPath(); g.rect(col * tile, r * tile, tile, tile); g.clip();
-      drawBody(g, c, stickPose(action, t, 90), { x: col * tile + tile / 2, ground: r * tile + tile * 0.93, size: tile * 0.74, style, heads });
+      const step = GAIT[action] ? { gait: { action, u: t / STICK_CYCLES[action] - 0.25 }, turn: 1 } : {};
+      drawBody(g, c, stickPose(action, t, 90), { x: col * tile + tile / 2, ground: r * tile + tile * 0.93, size: tile * 0.74, style, heads, ...step });
       g.restore();
     });
   });
@@ -362,35 +440,67 @@ export function bodySheet({ style = "manga", characters = SAMPLE_CHARACTERS, til
 }
 
 /**
- * A character acting out a timeline, optionally talking (word timings and audio) and changing expression, as an MP4.
- * Heads are cached by face state. Kept under its name only if it passes the flash check.
+ * A scene: several characters, each acting out its own timeline, optionally talking (its own word timings, over one
+ * shared audio track) and changing expression, as an MP4. cast: [{ character, timeline, from, words, expressions,
+ * scale }], drawn in order (later ones in front). Heads are cached per character and face state. Kept under its name
+ * only if it passes the flash check.
  */
-export async function renderAct(text, timeline, out, { words = [], expressions = [], audio, style = "manga", width = 1280, height = 720, fps = 24, seed = 7, x0 = 0.3, duration } = {}) {
+export async function renderScene(cast, out, { audio, style = "manga", width = 1280, height = 720, fps = 24, seed = 7, duration } = {}) {
   needPoses();
-  const c = typeof text === "string" ? parseCharacter(text) : text;
-  if (c.problems?.length) throw new Error(c.problems.join("; "));
-  const tl = typeof timeline === "string" ? parseTimeline(timeline) : timeline;
+  if (!cast.length) throw new Error("a scene needs at least one character");
+  const ground = height * 0.9;
+  const members = cast.map((m, i) => {
+    const c = typeof m.character === "string" ? parseCharacter(m.character) : m.character;
+    if (c.problems?.length) throw new Error(`character ${i + 1}: ${c.problems.join("; ")}`);
+    const tl = typeof m.timeline === "string" ? parseTimeline(m.timeline) : m.timeline ?? [];
+    const size = height * 0.72 * (m.scale ?? 1), from = m.from ?? (i + 1) / (cast.length + 1);
+    const expressions = typeof m.expressions === "string" ? parseExpressions(m.expressions) : m.expressions ?? [];
+    return { c, tl, size, words: m.words ?? [], expressions, plan: planMotion(tl, { x0: from, width, height, ground, size, build: c.body.build }), heads: new Map(), seed: seed + 101 * i };
+  });
   const audioLen = audio ? Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", audio]).toString()) : undefined;
-  const end = duration ?? audioLen ?? Math.max(3, (tl[tl.length - 1]?.t ?? 0) + 2, ...words.map((w) => w.t1 + 0.8));
-  const faces = faceTimeline({ words, expressions, duration: end, fps, seed }), heads = new Map();
-  const ground = height * 0.9, size = height * 0.72;
-  const unchecked = out.replace(/\.mp4$/i, "") + ".unchecked.mp4", audioIn = audio ? ["-i", audio] : ["-f", "lavfi", "-t", String(faces.length / fps), "-i", "anullsrc=r=48000:cl=stereo"];
-  const ff = spawn("ffmpeg", ["-nostdin", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${width}x${height}`, "-r", String(fps), "-i", "-", ...audioIn, "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest", unchecked]);
-  let err = ""; ff.stderr.on("data", (d) => (err += d));
+  const end = duration ?? audioLen ?? Math.max(3, ...members.flatMap((m) => [(m.tl[m.tl.length - 1]?.t ?? 0) + 2, ...m.words.map((w) => w.t1 + 0.8)]));
+  for (const m of members) m.faces = faceTimeline({ words: m.words, expressions: m.expressions, duration: end, fps, seed: m.seed });
+  const frames = members[0].faces.length;
+  const unchecked = out.replace(/\.mp4$/i, "") + ".unchecked.mp4", audioIn = audio ? ["-i", audio] : ["-f", "lavfi", "-t", String(frames / fps), "-i", "anullsrc=r=48000:cl=stereo"];
+  const ff = spawn("ffmpeg", ["-nostdin", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${width}x${height}`, "-r", String(fps), "-i", "-", ...audioIn, "-map", "0:v", "-map", "1:a", "-af", "apad", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest", unchecked]);
+  let err = "", closed = false; ff.stderr.on("data", (d) => (err += d));
+  ff.stdin.on("error", () => { closed = true; });   // ffmpeg stopped reading: its exit code says why
   const done = new Promise((ok, no) => { ff.on("error", no); ff.on("close", (code) => (code ? no(new Error(`ffmpeg exited ${code}: ${err.slice(-300)}`)) : ok())); });
   const canvas = createCanvas(width, height), g = canvas.getContext("2d");
-  for (let i = 0; i < faces.length; i++) {
-    const t = i / fps, m = motionAt(tl, t, { x0, width, height, ground, size, build: c.body.build });
+  for (let i = 0; i < frames && !closed; i++) {
+    const t = i / fps;
     g.fillStyle = PALETTE[style].paper; g.fillRect(0, 0, width, height);
     g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.moveTo(0, ground + 2); g.lineTo(width, ground + 2); g.stroke();
-    drawBody(g, c, m.pose, { x: m.x * width, ground, size, face: m.face, style, state: faces[i], heads, seed });
+    for (const m of members) {
+      const mo = m.plan.at(t);
+      drawBody(g, m.c, mo.pose, { x: mo.x * width, ground, size: m.size, face: mo.face, turn: mo.turn, gait: mo.gait, style, state: m.faces[i] ?? {}, heads: m.heads, seed: m.seed });
+    }
     if (!ff.stdin.write(Buffer.from(g.getImageData(0, 0, width, height).data.buffer))) await new Promise((r) => ff.stdin.once("drain", r));
   }
   ff.stdin.end(); await done;
   const flash = await checkFlash(unchecked);
   if (!flash.pass) return { video: unchecked, pass: false, hits: flash.hits.slice(0, 5) };
   fs.renameSync(unchecked, out);
-  return { video: out, pass: true, frames: faces.length, seconds: +(faces.length / fps).toFixed(3), heads: heads.size };
+  return { video: out, pass: true, frames, seconds: +(frames / fps).toFixed(3), heads: members.reduce((n, m) => n + m.heads.size, 0), characters: members.length };
+}
+
+/** One character acting out a timeline (a scene of one). */
+export async function renderAct(text, timeline, out, { words = [], expressions = [], x0 = 0.3, ...opts } = {}) {
+  return renderScene([{ character: text, timeline, from: x0, words, expressions }], out, opts);
+}
+
+/** Read a scene file (JSON): { style, size: "1280x720", fps, audio, duration, cast: [{ character, from, timeline, words, expressions, scale }] }.
+ *  words may be a path to a .words.json file (relative to the scene file) or an array; audio a path. */
+export function readScene(file) {
+  const dir = path.dirname(path.resolve(file)), sc = JSON.parse(fs.readFileSync(file, "utf8")), rel = (p) => (p && !path.isAbsolute(p) ? path.join(dir, p) : p);
+  if (!Array.isArray(sc.cast) || !sc.cast.length) throw new Error(`${file}: "cast" should be a list of characters`);
+  const cast = sc.cast.map((m) => {
+    let words = m.words ?? [];
+    if (typeof words === "string") { const w = JSON.parse(fs.readFileSync(rel(words), "utf8")); words = Array.isArray(w) ? w : w.words ?? []; }
+    return { ...m, words };
+  });
+  const [width, height] = String(sc.size ?? "1280x720").split("x").map(Number);
+  return { cast, opts: { audio: rel(sc.audio), style: sc.style ?? "manga", width, height, fps: sc.fps ?? 24, ...(sc.duration ? { duration: sc.duration } : {}) } };
 }
 
 // ---- command line -----------------------------------------------------------------------------------------------
@@ -422,11 +532,18 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       const c = parseCharacter(text);
       if (c.problems.length) fail(c.problems.join("\n       "), 2);
       const wf = flag("words"), w = wf ? JSON.parse(fs.readFileSync(wf, "utf8")) : [], words = Array.isArray(w) ? w : w.words ?? [];
-      const { parseExpressions } = await import("./face.mjs");
       const [width, height] = flag("size", "1280x720").split("x").map(Number);
       const r = await renderAct(c, timeline, out, { words, expressions: parseExpressions(flag("expressions", "")), audio: flag("audio"), style, width, height, fps: Number(flag("fps", 24)), x0: Number(flag("from", 0.3)) });
       if (!r.pass) fail(`flash check failed; kept as ${r.video}: ${JSON.stringify(r.hits)}`, 3);
       console.log(`${r.video}: ${r.frames} frames, ${r.seconds} s, ${r.heads} head drawings (flash check passed)`);
-    } else fail("usage: body.mjs parts | draw | sheet | act (see the top of body.mjs)", 2);
+    } else if (cmd === "scene") {
+      const [file, out] = rest;
+      if (!file || !out) fail("usage: body.mjs scene <scene.json> <out.mp4>", 2);
+      const { cast, opts } = readScene(file);
+      if (flag("style")) opts.style = style;
+      const r = await renderScene(cast, out, opts);
+      if (!r.pass) fail(`flash check failed; kept as ${r.video}: ${JSON.stringify(r.hits)}`, 3);
+      console.log(`${r.video}: ${r.characters} characters, ${r.frames} frames, ${r.seconds} s, ${r.heads} head drawings (flash check passed)`);
+    } else fail("usage: body.mjs parts | draw | sheet | act | scene (see the top of body.mjs)", 2);
   } catch (e) { fail(e.message, 2); }
 }
