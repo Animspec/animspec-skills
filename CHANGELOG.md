@@ -3,7 +3,7 @@
 Each release names the animspec version every skill pins. Skills install one folder at a time, so each skill's
 `scripts/` is a copy of the shared kit made by `npm run sync`.
 
-## Unreleased: the first release (animspec 1.0.0)
+## 1.0.0 — 2026-12-07: the first release (animspec 1.0.0)
 
 Everything so far, from #16 to #83. Every skill pins animspec 1.0.0, the release that exports the stickman's pose
 (`stickPose`, `stickBones`) that the body builder moves with.
