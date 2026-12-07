@@ -111,6 +111,8 @@ physics stepping; the springs are solved in closed form, `motion-math.mjs`).
   character's own side instead.
 - **Draw order follows the pose.** An arm swung behind the body plane goes under the torso; otherwise it goes over.
   The head goes over the torso, and the arms in front go last.
+  Turned side-on (walking), both arms hang from the middle of the shoulder: the far arm behind the body, the near arm
+  over it.
 - **Proportions come from the build.** The skeleton is the stickman's, scaled about the feet, so a jump rises in
   proportion. Each limb then gets the build's own lengths.
 - **A lean bends towards the viewer.** The stickman bows side-on; from the front most of a lean shortens the torso

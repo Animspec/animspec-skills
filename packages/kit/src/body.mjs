@@ -162,16 +162,17 @@ export function bodyBones(pose, { x, ground, size, face = 1, build = "standard",
   const limbs = [];
   for (const i of [0, 1]) {
     const sgn = i === 1 ? face : -face;   // the front limb (1) on the side the figure faces
-    const shoulder = add(add(neck, mul(up, -0.14 * hh)), mul(side, sgn * (B.shoulder - B.arm / 2) * (1 - 0.6 * tw) * hh));
+    const shoulder = add(add(neck, mul(up, -0.14 * hh)), mul(side, sgn * (B.shoulder - B.arm / 2) * (1 - 0.92 * tw) * hh));   // side-on both shoulders meet near the middle
     let ua = view(dir(1 + 4 * i), TURN.arm), fa = view(dir(2 + 4 * i), TURN.arm);
     // A raised arm that folds back over the head (right in profile) would cover the face from the front: swing that
     // part out to the figure's own side instead, so a wave or a cheer happens beside the head.
     const inward = (v) => dot(v, side) * sgn < 0, raised = (v) => dot(v, up) > 0.2;
-    if (raised(ua) && inward(ua)) ua = sub(ua, mul(side, 2 * dot(ua, side)));
-    if (raised(norm(add(mul(ua, B.upper), mul(fa, B.fore)))) && inward(fa) && dot(ua, up) > 0) fa = sub(fa, mul(side, 2 * dot(fa, side)));
+    // Turned side-on the face is out of the way, so the arm keeps its own path.
+    if (tw < 0.5 && raised(ua) && inward(ua)) ua = sub(ua, mul(side, 2 * dot(ua, side)));
+    if (tw < 0.5 && raised(norm(add(mul(ua, B.upper), mul(fa, B.fore)))) && inward(fa) && dot(ua, up) > 0) fa = sub(fa, mul(side, 2 * dot(fa, side)));
     // Raised arms open outward a little more (most for big chibi heads), so the hand clears the hair.
     // side is up turned a quarter clockwise, so turning by +r leans toward +side; sgn picks this limb's own side.
-    const open = (v) => rotate(v, sgn * (build === "chibi" ? 0.45 : 0.25) * Math.max(0, dot(v, up)));
+    const open = (v) => rotate(v, (1 - tw) * sgn * (build === "chibi" ? 0.45 : 0.25) * Math.max(0, dot(v, up)));
     ua = open(ua); fa = open(fa);
     const elbow = add(shoulder, mul(ua, B.upper * hh));
     const hand = add(elbow, mul(fa, B.fore * hh));
@@ -296,8 +297,8 @@ export function drawBody(g, character, pose, { x, ground, size, face = 1, turn =
   if (shadow) { g.beginPath(); g.ellipse(x, ground + 0.03 * b.hh, BUILD[b.build].shoulder * 1.6 * b.hh, 0.1 * b.hh, 0, 0, Math.PI * 2); g.fillStyle = c.shadow; g.fill(); }
   const [back, front] = b.limbs[0].side === -face ? [b.limbs[0], b.limbs[1]] : [b.limbs[1], b.limbs[0]];
   // Draw order follows the pose: an arm swung behind the body plane goes under the torso, otherwise over it. Turned
-  // (walking), the far arm is always behind the body.
-  if (b.turn > 0.5) back.front = false;
+  // side-on (walking), the far arm is behind the body and the near arm in front of it.
+  if (b.turn > 0.5) { back.front = false; front.front = true; }
   for (const l of [back, front]) if (!l.front) drawLimbSet(g, b, l, "arm", c, character.body, ink);
   for (const l of [back, front]) drawLimbSet(g, b, l, "leg", c, character.body, ink);
   drawTorso(g, b, c, character.body, ink);
