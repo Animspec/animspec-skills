@@ -46,10 +46,21 @@ fs.writeFileSync("turnaround.png", await sheet.encode("png"));
 `drawHead` is yours. `mirror` is for a front-view pair of shoes, not for the eyes of a turned head. `character.mjs
 sheet` is the pack's model sheet, not this check.
 
+## Animate a close-up
+
+Use a short move with named values for the eyelids, gaze, mouth, hair, and head tilt. Key their values over the shot
+and use `sample(move, defaults, beat)` from `animate.mjs` to ease between keys. Draw the face again with the Pen at
+each sample. Twelve drawings a second is a starting point. Put the head in a `p.group` around the neck pivot for
+a tilt, and keep the glasses and face shadows in that group so they follow the head. If the head turns, update its
+yaw and project the features again.
+
+Export PNG frames, inspect the hold, blink, and mouth poses at the delivery size, and encode the clip. For a loop,
+return the controls to the opening pose. Run the flash check on the encoded video.
+
 ## Still review
 
 At the largest size the character appears, view the three stills at 100% and the eye region at about 3×. Write the
 defects in `design.md`: eyes, ears, nose, the neck join, broken outlines. Fix the drawing. A still that fails does
 not go into a scene, and it is not "just code art".
 
-A turn of the head is another yaw of this model. It is not a rig control and not a mirrored front view.
+A turn of the head uses another yaw of this model. A tilt rotates the head in the plane of the frame.

@@ -46,6 +46,27 @@ export function draw(p, c, { oval, shift, mirror }) { /* draw the pose that the 
   A rig with no `mouth` control gets no `-s` parts. Bound to the voice, the layer opens on the words
   ([using-packs.md](using-packs.md)).
 
+## A walk that travels
+
+[Kelo](../examples/kelo.mjs) turns into the direction of travel, takes four steps, faces the viewer, waves, and hops.
+The `greeting` move takes eight seconds at 60 BPM. Use it once in a shot.
+
+- Key each foot in page coordinates and hold it at its contact point while the torso travels past it. Move the
+  other foot through its swing, then place it at the next contact. The planted leg stays comparatively straight
+  as the swing knee bends.
+- Aim the head, body, and toes along the walk. Make each arm counter-swing with the opposite leg. Give the near
+  and far limbs enough separation to read when they pass each other.
+- In a draft, keep both feet visible and hold the camera and floor line fixed. Step through contact, passing, and
+  the next contact. Look for sliding soles, crossing silhouettes, and a stop that carries the walk's momentum.
+
+**Prompt to reuse**
+
+> Use the animspec-character skill and the Kelo example to animate a full-body Modern character with a custom Pen
+> rig. Have them turn toward the direction of travel, take four relaxed steps, then stop and face the viewer.
+> Key one fixed contact point per planted foot and move the body past it. Point both shoes along the walk,
+> bend the swinging knee, and swing each arm opposite its leg. Keep the feet and floor visible. Render a short
+> GIF or MP4 and inspect the contact and passing frames before sharing the clip and drawing source.
+
 ## Principles to key in
 
 | Principle | In the keys |

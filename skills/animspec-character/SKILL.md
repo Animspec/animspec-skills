@@ -1,6 +1,6 @@
 ---
 name: animspec-character
-description: "Design and build reusable characters for animspec videos as asset packs: original cartoon characters drawn as clean vector-style art in American cartoon eras (1930s rubber hose, 1950s mid-century modern, 1990s Saturday morning, 2010s modern flat), with a transparent cutout, an animated loop, a transparent draw-on sequence and a card. Anime-style stills and shallow moves use the pen and one head model; they are not an era and have no rig. Use when a music video, documentary or other animspec production needs a character that stays on model across scenes, or when someone asks for a cartoon character, a mascot, a presenter, or an anime-style character."
+description: "Build reusable characters for animspec videos. Default to a custom Pen drawing and rig for animated characters. Use named Manga or Pop parts when a brief calls for quick, ready-made acting. Use for a recurring cast, mascot, presenter, or anime-style portrait."
 license: Apache-2.0
 compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux."
 metadata:
@@ -11,9 +11,23 @@ metadata:
 
 # animspec character
 
-Design a character with the user, then build a cartoon as an **asset pack**: a folder of PNGs plus `pack.json`, which the
-music-video, documentary and other skills place, pose and animate. An anime-style character is stills and shallow moves
-from the pen and one head model, not a pack and not an era. References (`references/…`, `examples/…`) are in this skill's folder; commands run from your project.
+Design the character around what it needs to do on screen. References (`references/…`, `examples/…`) are in this
+skill's folder. Commands run from your project.
+
+## Choose a character workflow
+
+- **Custom Pen rig by default.** Start animated characters with a custom drawing module in a
+  supported cartoon era. Draw features and limbs in separate groups and use named controls for the expressions
+  and moves the brief calls for. The kit samples the keyed controls and exports an asset pack for the video
+  skills. See [rigs and moves](references/animation.md).
+- **Build from parts for quick casting.** Use `body.mjs` when the user chooses named Manga or Pop parts or wants
+  a quick character with ready-made walks, gestures, blinks, and word-timed mouth shapes. The head turns with the
+  body through three-quarter and profile while walking. See [named parts and actions](references/bodies.md).
+- **Start from existing artwork.** Use animspec-trace for a draw-on or an idle loop from a flat illustration.
+  For an acting character based on that artwork, use the traced paths as a starting point and author the separate
+  parts and controls in a Pen drawing module.
+
+For manga and anime-style portraits, use the [head model and close-up workflow](references/head-model.md).
 
 ## Sound: the house rules
 
@@ -118,8 +132,8 @@ shading, page and motion. Follow it closely. A style named but not followed drif
 every character then looks like it lives in the same world. Era styles are fair game; particular characters, shows
 and studios' signature designs are not.
 
-Anime is not a row of that table. It is stills and shallow moves (a blink, a small mouth, a hair drift) drawn with
-the pen and one head model. A turned head is another yaw of that model, not a rig. Say so before promising an anime look.
+Use the Pen and one head model for anime-style stills and shallow moves such as a blink, a mouth change, or hair
+drift. A turned head uses a new yaw of that model.
 
 ### 2. Design, with the user, before building
 
@@ -128,17 +142,17 @@ the era the user picked. After they choose, draw it as a **drawing module**: one
 with the pen, on a 1000 x 1000 page, following the era's rulebook. [references/drawing.md](references/drawing.md) is
 the format and the pen; `examples/` has one finished character per era (`whistle.mjs`, `fenwick.mjs`, `dot.mjs`,
 `pip.mjs`). Start from the example for your era. If the character moves, make it a rig (controls and moves on beats):
-[references/animation.md](references/animation.md), with `whistle.mjs` as the example. An anime character does not
-start from those examples and does not go through `character.mjs`: draw it with the pen from the head model, then
-the turnaround. A shallow move stays in that drawing; a turn of the head is another yaw, not a rig.
-
-**The quick road, a character from named parts:** `body.mjs` puts a face from plain words on a body from plain words
-(standard or chibi, tops, bottoms, shoes, colours), in manga or pop. It acts out a timeline with animspec's stickman
-motion (walk, wave, point, jump, bow…) while it talks and blinks to a Kokoro voice. No drawing module, era or pack:
-[references/bodies.md](references/bodies.md). Needs animspec 1.0.0.
+[references/animation.md](references/animation.md), with `whistle.mjs` as the example. For an anime or manga
+close-up, draw with the Pen from the head model and check the turnaround for any turned view. Render the movement
+as Pen frames using “Animate a close-up” in the [head model guide](references/head-model.md).
 
 Talking rigs (a talk move and a `mouth` control) are `fenwick.mjs` (1950s presenter) and `zib.mjs` / `glorp.mjs`
 (1990s Saturday-morning aliens, made for a two-host podcast).
+
+Check the design in a short draft at its intended screen size. Show the rest pose and a move the brief calls for.
+For a speaking role, check a blink and an open and closed mouth. For a turn, check the head silhouette and the far
+eye in the front, three-quarter, and profile views the shot uses. For walking across the frame, use the
+[Kelo walk example and prompt](references/animation.md).
 
 Show the user what you made (step 3) and **stop until they pick.** Quote their answer in `design.md` in the pack
 folder. If the user has already told you to invent the character and build it without being asked (an unattended
@@ -194,13 +208,12 @@ how to use it; see [references/using-packs.md](references/using-packs.md).
   timings), it opens on the words and closes between them; it isn't per-phoneme lip-sync. The voice comes from
   animspec-audio: Kokoro by default (Linux and macOS). `narrate.mjs` (the macOS `say` voice) is for timing drafts only.
   For a few exact words, key `mouth` in the move by hand instead.
-- `body.mjs` characters are front view only (no spin or turning until the turned views, #74) and can't sit yet.
+- `body.mjs` supports front through profile views. Sitting and spins that show the back of the head require a custom rig.
 - The pen renders inside the kit and hands animspec finished images. animspec doesn't draw vector strokes itself yet,
   so a stroke can't grow inside a scene; the draw-on part is a sequence of images.
-- Anime-style frames are stills and shallow moves, drawn with the pen and one head model
-  ([references/head-model.md](references/head-model.md)). They are not a cartoon era: no rulebook, no rig.
-  `character.mjs draw` and `check` accept only `hose`, `midcentury`, `saturday` and `modern`, so an anime head is not
-  given one of those eras to get a pack. Say so before promising an anime look.
+- Render manga and anime-style close-ups with the Pen and one head model
+  ([references/head-model.md](references/head-model.md)). The `character.mjs` pack commands
+  serve the four cartoon eras `hose`, `midcentury`, `saturday`, and `modern`.
 
 ## Reference
 
