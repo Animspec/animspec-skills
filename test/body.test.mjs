@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { stickPose } from "animspec";
-import { WALK_STYLES, BODY_PARTS, BODY_ACTIONS, HAS_POSES, SAMPLE_CHARACTERS, parseBody, describeBody, parseCharacter, describeCharacter, parseTimeline, bodyBones, motionAt, planMotion, drawBody, drawCharacter, bodySheet, renderAct, renderScene } from "../packages/kit/src/body.mjs";
+import { WALK_STYLES, BODY_PARTS, BODY_ACTIONS, HAS_POSES, SAMPLE_CHARACTERS, parseBody, describeBody, parseCharacter, describeCharacter, parseTimeline, bodyBones, motionAt, planMotion, drawBody, drawCharacter, tooClose, actionFace, ACTION_FACES, bodySheet, renderAct, renderScene } from "../packages/kit/src/body.mjs";
 
 const needs = { skip: !HAS_POSES && "needs animspec 1.0.0 (the pose export)" };
 const CLI = new URL("../packages/kit/src/body.mjs", import.meta.url).pathname;
@@ -154,6 +154,26 @@ test("turning bodies: a walking character turns its head to profile; standing it
   for (const t of [1, 4.5]) { const mo = plan.at(t); drawBody(g, c, mo.pose, { x: mo.x * 400, ground: 380, size: 300, face: mo.face, turn: mo.turn, gait: mo.gait, style: "pop", heads }); }
   const yaws = [...heads.keys()].map((k) => Number(k.split("|").pop()));
   assert.deepEqual(yaws.sort((p, q) => p - q), [-90, 0], `head yaws drawn: ${yaws}`);
+});
+
+test("outfit contrast: close top and bottom colours are noticed; a chosen top gets a default bottom that stands apart", () => {
+  assert.ok(tooClose("#c0392b", "#e4202a"), "two reds blend");
+  assert.ok(!tooClose("#c0392b", "#2b3a67"), "red over navy reads");
+  assert.ok(!tooClose("#ffffff", "#111111"));
+  const both = parseCharacter("face: oval; body: jacket, skirt, top #c0392b, bottom #d03030");
+  assert.ok(both.notes.some((n) => /close in colour/.test(n)), both.notes.join("; "));
+  assert.equal(parseCharacter("face: oval; body: jacket, skirt, top #c0392b, bottom #2b3a67").notes.length, 0);
+});
+
+test("action faces: a wave smiles, a punch scowls, a jump is surprised; a written expression during the action wins", () => {
+  const tl = parseTimeline("0:idle, 1:wave, 2:punch, 3:jump, 4:idle");
+  assert.equal(actionFace(tl, [], 0.5), null);
+  assert.equal(actionFace(tl, [], 1.5), "happy");
+  assert.equal(actionFace(tl, [], 2.5), "angry");
+  assert.equal(actionFace(tl, [], 3.5), "surprised");
+  assert.equal(actionFace(tl, [{ t: 2.2, expression: "neutral" }], 2.5), null, "the user's expression wins");
+  assert.equal(actionFace(tl, [{ t: 0, expression: "neutral" }], 2.5), "angry", "an earlier mood gives way to the action's face");
+  for (const e of Object.values(ACTION_FACES)) assert.ok(["neutral", "happy", "angry", "surprised"].includes(e));
 });
 
 test("drawing: the same character and pose draw the same pixels; every action draws", needs, () => {

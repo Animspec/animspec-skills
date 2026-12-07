@@ -90,7 +90,9 @@ export function parseCharacter(text = "") {
     else if (seg.trim()) problems.push(`"${seg.trim()}" should start with face: or body:`);
   }
   const f = parseFace(parts.face ?? ""), b = parseBody(parts.body ?? "");
-  return { face: f.face, body: b.body, problems: [...problems, ...f.problems.map((p) => `face: ${p}`), ...b.problems.map((p) => `body: ${p}`)], notes: b.notes };
+  const notes = [...(b.notes ?? [])], bc = b.body.colours;
+  if (b.body.top !== "dress" && tooClose(bc.top, bc.bottom)) notes.push(`top ${bc.top} and bottom ${bc.bottom} are close in colour, so the upper and lower body blend; a contrasting bottom (navy, dark grey, cream) reads better`);
+  return { face: f.face, body: b.body, problems: [...problems, ...f.problems.map((p) => `face: ${p}`), ...b.problems.map((p) => `body: ${p}`)], notes };
 }
 
 export function describeCharacter(c) { return `face: ${describeFace(c.face)}; body: ${describeBody(c.body)}`; }
@@ -215,7 +217,12 @@ function grey(hex) {
 }
 function colours(c, style) {
   const p = { ...PALETTE[style] };
-  if (style === "pop") return { ...p, ...(c.face.colours.skin ? { skin: c.face.colours.skin } : {}), ...c.body.colours };
+  if (style === "pop") {
+    const out = { ...p, ...(c.face.colours.skin ? { skin: c.face.colours.skin } : {}), ...c.body.colours };
+    // a chosen top over the default bottom that would blend with it: use a bottom that stands apart (navy or cream)
+    if (!c.body.colours.bottom && tooClose(out.top, out.bottom)) out.bottom = tooClose(out.top, "#2b3a67") ? "#f2e8cf" : "#2b3a67";
+    return out;
+  }
   for (const [k, v] of Object.entries(c.body.colours)) if (k !== "skin") p[k] = grey(v);
   return p;
 }
@@ -223,6 +230,39 @@ function tube(g, pts, w, colour, ink) {
   g.lineCap = "round"; g.lineJoin = "round";
   g.strokeStyle = INK; g.lineWidth = w + 2 * ink; poly(g, pts); g.stroke();
   g.strokeStyle = colour; g.lineWidth = w; poly(g, pts); g.stroke();
+}
+/** A limb that tapers: round at each joint, widths[i] across at pts[i]. Ink first (wider), then the colour. */
+function taper(g, pts, widths, colour, ink) {
+  const pass = (grow, fill) => {   // each joint and each segment filled on its own, so overlaps never cancel
+    g.fillStyle = fill;
+    for (let i = 0; i < pts.length; i++) { g.beginPath(); g.arc(pts[i][0], pts[i][1], widths[i] / 2 + grow, 0, Math.PI * 2); g.fill(); }
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], n = norm(sub(b, a)), q = [-n[1], n[0]], ra = widths[i - 1] / 2 + grow, rb = widths[i] / 2 + grow;
+      g.beginPath(); g.moveTo(a[0] + q[0] * ra, a[1] + q[1] * ra); g.lineTo(b[0] + q[0] * rb, b[1] + q[1] * rb); g.lineTo(b[0] - q[0] * rb, b[1] - q[1] * rb); g.lineTo(a[0] - q[0] * ra, a[1] - q[1] * ra); g.closePath(); g.fill();
+    }
+  };
+  if (ink) pass(ink, INK);
+  pass(0, colour);
+}
+/** A colour darkened towards ink by k (0..1): the shadow side of a shape, or a limb further away. */
+function shade(hex, k) {
+  if (!HEX.test(hex)) return hex;
+  const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), d = [27, 22, 40];   // a cool dark, not grey
+  return `#${v.map((x, i) => Math.round(x + (d[i] - x) * k).toString(16).padStart(2, "0")).join("")}`;
+}
+/** A short crease across a limb at a joint, in the fine inner line. */
+function crease(g, at, dir, w, ink) {
+  const n = norm(dir), q = [-n[1], n[0]];
+  g.strokeStyle = INK; g.lineWidth = ink * 0.5; g.lineCap = "round";
+  g.beginPath(); g.moveTo(at[0] + q[0] * w * 0.3, at[1] + q[1] * w * 0.3); g.lineTo(at[0] - q[0] * w * 0.05, at[1] - q[1] * w * 0.05); g.stroke();
+}
+const lum = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const hue = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return Math.atan2(Math.sqrt(3) * (g - b), 2 * r - g - b); };
+/** True when two colours would blend together: close in lightness and in hue. */
+export function tooClose(a, b) {
+  if (!HEX.test(a ?? "") || !HEX.test(b ?? "")) return false;
+  const dh = Math.abs(hue(a) - hue(b)), dhue = Math.min(dh, 2 * Math.PI - dh);
+  return Math.abs(lum(a) - lum(b)) < 0.18 && dhue < 0.6;
 }
 function poly(g, pts) { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) g.lineTo(p[0], p[1]); }
 function shape(g, pts, colour, ink, close = true) {
@@ -233,33 +273,45 @@ function shape(g, pts, colour, ink, close = true) {
 /** A point in the torso's frame: s across (screen right when upright), u up from the hip, in head heights. */
 const at = (b, s, u) => add(add(b.hip, mul(b.side, s * b.hh)), mul(b.up, u * b.hh));
 
-function drawLimbSet(g, b, l, kind, c, body, ink) {
+function drawLimbSet(g, b, l, kind, c0, body, ink, far = 0) {
   const B = BUILD[b.build], hh = b.hh;
+  // a limb further away is a little darker, so overlaps read as depth
+  const c = far ? Object.fromEntries(Object.entries(c0).map(([k, v]) => [k, shade(v, 0.22 * far)])) : c0;
   if (kind === "leg") {
-    const [root, knee, foot] = l.leg, w = B.leg * hh;
+    const [root, knee, foot] = l.leg, w = B.leg * hh, ws = [w * 1.08, w * 0.88, w * 0.72];   // thigh to ankle
     const legTop = body.top === "dress" || body.bottom !== "trousers" ? c.skin : c.bottom;
-    tube(g, [root, knee, foot], w, legTop, ink);
-    if (body.bottom === "shorts" && body.top !== "dress") { g.lineCap = "round"; g.strokeStyle = c.bottom; g.lineWidth = w * 1.08; poly(g, [root, add(root, mul(sub(knee, root), 0.75))]); g.stroke(); }
-    if (body.shoes === "boots") { g.lineCap = "butt"; g.strokeStyle = c.shoes; g.lineWidth = w * 1.06; poly(g, [add(knee, mul(sub(foot, knee), 0.5)), foot]); g.stroke(); }
+    taper(g, [root, knee, foot], ws, legTop, ink);
+    if (body.bottom === "shorts" && body.top !== "dress") taper(g, [root, add(root, mul(sub(knee, root), 0.75))], [ws[0] * 1.06, w * 1.02], c.bottom, 0);
+    if (body.shoes === "boots") { const k = add(knee, mul(sub(foot, knee), 0.5)); taper(g, [k, foot], [w * 0.98, ws[2] * 1.1], c.shoes, 0); }
+    if (body.top === "dress" || body.bottom !== "trousers") {   // the shadow a skirt, shorts or dress throws on the leg
+      g.save(); g.globalAlpha = 0.22; taper(g, [root, add(root, mul(sub(knee, root), 0.32))], [ws[0], ws[0] * 0.98], INK, 0); g.restore();
+    }
+    crease(g, knee, sub(knee, root), w, ink);
     const toe = add(foot, [b.face * B.foot * 0.35 * hh, 0]);
     g.beginPath(); g.ellipse(toe[0], toe[1] + 0.02 * hh, B.foot * hh, B.foot * 0.5 * hh, 0, 0, Math.PI * 2);
     g.fillStyle = c.shoes; g.fill(); g.strokeStyle = INK; g.lineWidth = ink; g.stroke();
     return;
   }
-  const [sh, el, hand] = l.arm, w = B.arm * hh;
+  const [sh, el, hand] = l.arm, w = B.arm * hh, ws = [w * 1.1, w * 0.86, w * 0.7];   // shoulder to wrist
   const upper = body.top === "dress" ? c.skin : c.top, fore = body.top === "longsleeve" || body.top === "jacket" ? c.top : c.skin;
-  g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = INK; g.lineWidth = w + 2 * ink; poly(g, [sh, el, hand]); g.stroke();
-  g.strokeStyle = fore; g.lineWidth = w; poly(g, [el, hand]); g.stroke();
+  taper(g, [sh, el, hand], ws, fore, ink);
   if (body.top === "tshirt") {   // a short sleeve: skin from the cuff down, the cuff inked across
-    const e = add(sh, mul(sub(el, sh), 0.55)), n = norm(sub(el, sh)), p = [-n[1], n[0]];
-    g.strokeStyle = c.skin; g.lineWidth = w; poly(g, [e, el]); g.stroke();
-    g.lineCap = "butt"; g.strokeStyle = upper; g.lineWidth = w; poly(g, [sh, e]); g.stroke();
-    g.beginPath(); g.arc(sh[0], sh[1], w / 2, 0, Math.PI * 2); g.fillStyle = upper; g.fill();
-    g.strokeStyle = INK; g.lineWidth = ink * 0.8; poly(g, [add(e, mul(p, w * 0.5)), add(e, mul(p, -w * 0.5))]); g.stroke();
-  } else { g.strokeStyle = upper; g.lineWidth = w; poly(g, [sh, el]); g.stroke(); }
-  g.beginPath(); g.arc(hand[0], hand[1], B.hand * hh, 0, Math.PI * 2); g.fillStyle = c.skin; g.fill(); g.strokeStyle = INK; g.lineWidth = ink; g.stroke();
+    const e = add(sh, mul(sub(el, sh), 0.55)), n = norm(sub(el, sh)), p = [-n[1], n[0]], we = ws[0] + (ws[1] - ws[0]) * 0.55;
+    taper(g, [sh, e], [ws[0] * 1.08, we * 1.1], upper, 0);
+    g.strokeStyle = INK; g.lineWidth = ink * 0.6; poly(g, [add(e, mul(p, we * 0.55)), add(e, mul(p, -we * 0.55))]); g.stroke();
+  } else if (upper !== fore) taper(g, [sh, el], [ws[0], ws[1]], upper, 0);
+  else { crease(g, el, sub(el, sh), w, ink); }
+  if (body.top === "jacket" || body.top === "longsleeve") {   // a cuff at the wrist
+    const n = norm(sub(hand, el)), p = [-n[1], n[0]], cf = add(hand, mul(n, -0.2 * B.fore * hh));
+    g.strokeStyle = INK; g.lineWidth = ink * 0.5; poly(g, [add(cf, mul(p, ws[2] * 0.55)), add(cf, mul(p, -ws[2] * 0.55))]); g.stroke();
+  }
+  // the hand: a mitt along the forearm with a thumb on the side towards the body
+  const n = norm(sub(hand, el)), q = [-n[1], n[0]], r = B.hand * hh, hc = add(hand, mul(n, r * 0.35));
+  const inSide = l.side > 0 ? -1 : 1, th = add(hc, add(mul(q, inSide * r * 0.75), mul(n, -r * 0.15)));
+  g.fillStyle = c.skin; g.strokeStyle = INK; g.lineWidth = ink;
+  g.beginPath(); g.ellipse(th[0], th[1], r * 0.42, r * 0.28, Math.atan2(n[1], n[0]) - 0.6 * inSide, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.beginPath(); g.ellipse(hc[0], hc[1], r * 1.08, r * 0.86, Math.atan2(n[1], n[0]), 0, Math.PI * 2); g.fill(); g.stroke();
 }
-
 function drawTorso(g, b, c, body, ink) {
   const B = BUILD[b.build], T = B.torso, sh = B.shoulder * b.width, hp = B.hip * b.width;
   const fwd = b.face * b.turn * 0.55 * sh;   // turned: the front of the clothes (opening, neckline) moves to the side it faces
@@ -274,13 +326,23 @@ function drawTorso(g, b, c, body, ink) {
   const hem = body.top === "dress" ? 0.4 * T : 0.06 * T;
   const pts = [at(b, -hp * 1.02, hem), at(b, -sh * 0.98, T - 0.22), at(b, -sh * 0.7, T - 0.04), at(b, sh * 0.7, T - 0.04), at(b, sh * 0.98, T - 0.22), at(b, hp * 1.02, hem)];
   shape(g, pts, c.top, ink);
+  // shadow: the side away from the light (upper left), wider as the body turns, and under the collar
+  g.save(); poly(g, pts); g.closePath(); g.clip();
+  const away = b.turn > 0.3 ? -b.face : 1, k = 0.28 + 0.25 * b.turn;
+  g.fillStyle = shade(c.top, 0.3);
+  poly(g, [at(b, away * sh * (1 - 2 * k), T + 0.1), at(b, away * sh * 1.3, T + 0.1), at(b, away * hp * 1.3, hem - 0.1), at(b, away * hp * (1 - 2 * k), hem - 0.1)]); g.closePath(); g.fill();
+  g.restore();
+  if (body.top !== "dress") {   // the top's hem throws a shadow on the skirt or trousers
+    g.save(); g.globalAlpha = 0.25; g.fillStyle = INK; poly(g, [at(b, -hp * 1.05, hem), at(b, hp * 1.05, hem), at(b, hp * 1.08, hem - 0.08), at(b, -hp * 1.08, hem - 0.08)]); g.closePath(); g.fill(); g.restore();
+    g.strokeStyle = INK; g.lineWidth = ink; poly(g, [at(b, -hp * 1.02, hem), at(b, hp * 1.02, hem)]); g.stroke();
+  }
   if (body.top === "jacket") {   // the shirt underneath, and lapels
     const n = 1 - 0.5 * b.turn;   // the opening narrows as it turns away
     shape(g, [at(b, fwd - 0.11 * n, T - 0.05), at(b, fwd + 0.11 * n, T - 0.05), at(b, fwd + 0.08 * n, hem + 0.02), at(b, fwd - 0.08 * n, hem + 0.02)], c.inner, ink);
-    for (const s of [-1, 1]) { if (b.turn > 0.6 && s === -b.face) continue; g.strokeStyle = INK; g.lineWidth = ink; poly(g, [at(b, fwd + s * 0.11 * n, T - 0.05), at(b, fwd + s * 0.2 * n, T - 0.3), at(b, fwd + s * 0.1 * n, T - 0.5)]); g.stroke(); }
+    for (const s of [-1, 1]) { if (b.turn > 0.6 && s === -b.face) continue; g.strokeStyle = INK; g.lineWidth = ink * 0.55; poly(g, [at(b, fwd + s * 0.11 * n, T - 0.05), at(b, fwd + s * 0.2 * n, T - 0.3), at(b, fwd + s * 0.1 * n, T - 0.5)]); g.stroke(); }
   }
   if (body.top === "tshirt" || body.top === "longsleeve" || body.top === "dress") {   // a round neckline
-    g.strokeStyle = INK; g.lineWidth = ink * 0.8; g.beginPath();
+    g.strokeStyle = INK; g.lineWidth = ink * 0.55; g.beginPath();
     const n = 1 - 0.5 * b.turn, a = at(b, fwd - 0.13 * n, T - 0.04), m = at(b, fwd, T - 0.16), e = at(b, fwd + 0.13 * n, T - 0.04);
     g.moveTo(a[0], a[1]); g.quadraticCurveTo(m[0], m[1], e[0], e[1]); g.stroke();
   }
@@ -294,19 +356,22 @@ export function drawBody(g, character, pose, { x, ground, size, face = 1, turn =
   const yaw = face * Math.round((b.turn * 90) / 15) * 15;
   const key = `${style}|${state.expression ?? ""}|${state.mouth ?? "rest"}|${state.blink ?? 0}|${yaw}`;
   if (!heads.has(key)) heads.set(key, drawHead(character.face, { style, seed, state, yaw }));
-  const head = heads.get(key), sc = b.hh / (head.chin - head.skull), ink = (style === "manga" ? 10 : 16) * sc;
+  const head = heads.get(key), sc = b.hh / (head.chin - head.skull), ink = (style === "manga" ? 11 : 18) * sc;   // outlines; inner details use about half
   if (shadow) { g.beginPath(); g.ellipse(x, ground + 0.03 * b.hh, BUILD[b.build].shoulder * 1.6 * b.hh, 0.1 * b.hh, 0, 0, Math.PI * 2); g.fillStyle = c.shadow; g.fill(); }
   const [back, front] = b.limbs[0].side === -face ? [b.limbs[0], b.limbs[1]] : [b.limbs[1], b.limbs[0]];
   // Draw order follows the pose: an arm swung behind the body plane goes under the torso, otherwise over it. Turned
   // side-on (walking), the far arm is behind the body and the near arm in front of it.
   if (b.turn > 0.5) { back.front = false; front.front = true; }
-  for (const l of [back, front]) if (!l.front) drawLimbSet(g, b, l, "arm", c, character.body, ink);
-  for (const l of [back, front]) drawLimbSet(g, b, l, "leg", c, character.body, ink);
+  const far = (l) => (l === back ? Math.min(1, b.turn * 1.4) : 0);
+  for (const l of [back, front]) if (!l.front) drawLimbSet(g, b, l, "arm", c, character.body, ink, far(l));
+  for (const l of [back, front]) drawLimbSet(g, b, l, "leg", c, character.body, ink, far(l));
   drawTorso(g, b, c, character.body, ink);
   tube(g, [b.neck, b.chin], 0.24 * b.hh, c.skin, ink);
+  g.save(); g.globalAlpha = 0.25; g.strokeStyle = INK; g.lineCap = "butt"; g.lineWidth = 0.24 * b.hh;   // the chin's shadow on the neck
+  poly(g, [b.chin, add(b.chin, mul(sub(b.neck, b.chin), 0.45))]); g.stroke(); g.restore();
   g.save(); g.translate(b.chin[0], b.chin[1]); g.rotate(b.headAngle); g.scale(sc, sc);
   g.drawImage(head.canvas, -500, -head.chin + 30); g.restore();
-  for (const l of [back, front]) if (l.front) drawLimbSet(g, b, l, "arm", c, character.body, ink);
+  for (const l of [back, front]) if (l.front) drawLimbSet(g, b, l, "arm", c, character.body, ink, far(l));
   return b;
 }
 
@@ -366,6 +431,16 @@ const toVec = (p) => [p.dx, p.dy, p.lean, p.tilt, p.rot, p.A[0], p.A[1], p.E[0],
 const fromVec = (v) => ({ dx: v[0], dy: v[1], lean: v[2], tilt: v[3], rot: v[4], A: [v[5], v[6]], E: [v[7], v[8]], T: [v[9], v[10]], K: [v[11], v[12]] });
 const ARMS_AND_LEAN = new Set([2, 3, 5, 6, 7, 8]), NOT_PLACE = new Set([1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12]);
 /** Actions that get a wind-up before and an overshoot after (the jump and kick already wind up in the stickman). */
+/** The face an action makes while it plays, unless an expression change is written during it. */
+export const ACTION_FACES = { wave: "happy", dance: "happy", present: "happy", jump: "surprised", fall: "surprised", hit: "surprised", look: "surprised", punch: "angry", kick: "angry" };
+/** The action's own face at time t, or null: only while an action in ACTION_FACES plays and no expression change
+ *  falls inside it (an expression the timeline or the user wrote always wins). */
+export function actionFace(timeline, expressions, t) {
+  let cur = null;
+  for (const e of timeline) if (e.t <= t) cur = e;
+  if (!cur || !ACTION_FACES[cur.action]) return null;
+  return expressions.some((x) => x.t >= cur.t && x.t <= t) ? null : ACTION_FACES[cur.action];
+}
 const GESTURES = new Set(["point", "wave", "punch", "kick", "present", "reach", "bow"]);
 const FOLLOW = { freq: 1.6, damping: 0.35 }, HEAD = { freq: 1.8, damping: 0.4 };
 
@@ -576,7 +651,10 @@ export async function renderScene(cast, out, { audio, style = "manga", width = 1
   });
   const audioLen = audio ? Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", audio]).toString()) : undefined;
   const end = duration ?? audioLen ?? Math.max(3, ...members.flatMap((m) => [(m.tl[m.tl.length - 1]?.t ?? 0) + 2, ...m.words.map((w) => w.t1 + 0.8)]));
-  for (const m of members) m.faces = faceTimeline({ words: m.words, expressions: m.expressions, duration: end, fps, seed: m.seed });
+  for (const m of members) {
+    m.faces = faceTimeline({ words: m.words, expressions: m.expressions, duration: end, fps, seed: m.seed });
+    m.faces.forEach((f, i) => { const a = actionFace(m.tl, m.expressions, i / fps); if (a) f.expression = a; });
+  }
   const frames = members[0].faces.length;
   const unchecked = out.replace(/\.mp4$/i, "") + ".unchecked.mp4", audioIn = audio ? ["-i", audio] : ["-f", "lavfi", "-t", String(frames / fps), "-i", "anullsrc=r=48000:cl=stereo"];
   const ff = spawn("ffmpeg", ["-nostdin", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${width}x${height}`, "-r", String(fps), "-i", "-", ...audioIn, "-map", "0:v", "-map", "1:a", "-af", "apad", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest", unchecked]);

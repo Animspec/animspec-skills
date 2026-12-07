@@ -30,6 +30,9 @@ face: round, bob hair, large eyes, happy, blush; body: chibi, jacket, skirt, boo
 
   Synonyms are understood: `t-shirt`, `jeans`, `pants`, `trainers`. In pop the colours are drawn as given. Manga is
   black and white, so each colour becomes a grey of the same lightness, which keeps two characters apart.
+  Keep the top and bottom apart in colour, or the upper and lower body blend into one shape: if you choose only a
+  top and the default bottom is close to it, the bottom becomes navy (or cream under a dark blue top); if you choose
+  both and they're close, a note says so.
 
 ```bash
 node scripts/body.mjs parts                                              # parts and actions
@@ -56,6 +59,9 @@ node scripts/body.mjs act "<character>" "0:walk>0.45, 2.3:idle, 3.7:wave, 4.5:po
 - **Changes keep their momentum.** The new action starts at once and the difference from the old pose fades over
   0.3–0.7 s (longer for bigger moves), starting at the old motion's speed (inertialization), so there is no dead
   stop at the start of a change.
+- **Actions make faces.** While `wave`, `dance` or `present` plays the face is happy; `punch` and `kick` are angry;
+  `jump`, `fall`, `hit` and `look` are surprised. An expression change written during the action wins, so you can
+  always say otherwise.
 - **The voice** is Kokoro by default (animspec-audio's `kokoro_say.py` writes the `.words.json` beside the WAV). The
   mouth follows the words; the eyes blink on a seeded rhythm; `--expressions` changes the face at the times given.
 - **The output** is an MP4 that is kept under its name only if it passes the flash check. Each face state is drawn
@@ -113,6 +119,11 @@ physics stepping; the springs are solved in closed form, `motion-math.mjs`).
   The head goes over the torso, and the arms in front go last.
   Turned side-on (walking), both arms hang from the middle of the shoulder: the far arm behind the body, the near arm
   over it.
+- **Shape, line and shade.** Arms and legs taper from shoulder to wrist and hip to ankle, with a crease at the elbow and
+  knee and a mitt hand with a thumb. Outlines are heavy and inner details (lapels, neckline, cuffs, creases) about half
+  as heavy. The torso has a shadow side away from the light (wider as it turns), the chin shades the neck, a top's hem
+  shades the skirt or trousers, and a skirt shades the top of the legs. Turned, the far arm and leg are a little darker,
+  so the overlaps read as depth.
 - **Proportions come from the build.** The skeleton is the stickman's, scaled about the feet, so a jump rises in
   proportion. Each limb then gets the build's own lengths.
 - **A lean bends towards the viewer.** The stickman bows side-on; from the front most of a lean shortens the torso
