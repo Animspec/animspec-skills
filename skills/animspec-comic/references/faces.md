@@ -66,7 +66,10 @@ In code: `drawPortrait(face, { state: { mouth, blink, expression } })` draws one
 
 ## Limits
 
-- The head doesn't move: no nods or turns yet.
-- Front view only. Run the head-model turnaround (animspec-character, `references/head-model.md`) before drawing a
-  face turned.
+- **Heads turn.** `yaw` (-90 to 90 degrees; positive turns to the viewer's right) draws the same face in three-quarter
+  or side view: `drawPortrait(face, { yaw: 40 })`, `face.mjs draw "<face>" out.png --yaw 90`. It is one head model
+  (animspec-character `references/head-model.md`): every part keeps its height and its place around the head, the far
+  eye narrows and hides, the near ear appears, the nose and chin become the profile, and the hair keeps its volume.
+  Check `face.mjs turnaround sheet.png` (each sample face at 0, 40, 90, -40, -90) before using a turned face.
+- No nods yet: the head turns left and right but doesn't tilt up or down.
 - The faces are original drawings built from simple parts. Don't use the builder to copy an existing character.

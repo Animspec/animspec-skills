@@ -6,7 +6,7 @@ compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux.
 metadata:
   author: tosin2013
   version: "0.1"
-  animspec: "0.18.0"
+  animspec: "1.0.0"
 ---
 
 # Pixel sprites for animspec
@@ -22,7 +22,7 @@ script, not in your project. So copy the scripts into the project, beside its `n
 
 ```bash
 npm init -y                                                  # a new, empty project folder needs a package.json first
-npm install animspec@0.18.0 @napi-rs/canvas@1.0.11          # in the project
+npm install animspec@1.0.0 @napi-rs/canvas@1.0.11          # in the project
 cp -R "<this skill>/scripts" ./scripts                        # copy again after updating the skill
 node scripts/doctor.mjs                                       # all "ok", or it prints the fix
 ```

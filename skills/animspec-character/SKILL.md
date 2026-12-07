@@ -6,7 +6,7 @@ compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux.
 metadata:
   author: tosin2013
   version: "0.3"
-  animspec: "0.18.0"
+  animspec: "1.0.0"
 ---
 
 # animspec character
@@ -94,7 +94,7 @@ project's dependencies, so create one first:
 
 ```bash
 mkdir ~/videos/my-project && cd ~/videos/my-project && npm init -y
-npm install animspec@0.18.0 @napi-rs/canvas@1.0.11
+npm install animspec@1.0.0 @napi-rs/canvas@1.0.11
 node --version; ffmpeg -version | head -1; ffprobe -version | head -1
 S=/path/to/animspec-character          # this skill's folder
 cp -R "$S/scripts" ./scripts           # the scripts beside node_modules (copy again after updating the skill)
@@ -131,6 +131,11 @@ the format and the pen; `examples/` has one finished character per era (`whistle
 [references/animation.md](references/animation.md), with `whistle.mjs` as the example. An anime character does not
 start from those examples and does not go through `character.mjs`: draw it with the pen from the head model, then
 the turnaround. A shallow move stays in that drawing; a turn of the head is another yaw, not a rig.
+
+**The quick road, a character from named parts:** `body.mjs` puts a face from plain words on a body from plain words
+(standard or chibi, tops, bottoms, shoes, colours), in manga or pop. It acts out a timeline with animspec's stickman
+motion (walk, wave, point, jump, bow…) while it talks and blinks to a Kokoro voice. No drawing module, era or pack:
+[references/bodies.md](references/bodies.md). Needs animspec 1.0.0.
 
 Talking rigs (a talk move and a `mouth` control) are `fenwick.mjs` (1950s presenter) and `zib.mjs` / `glorp.mjs`
 (1990s Saturday-morning aliens, made for a two-host podcast).
@@ -189,6 +194,7 @@ how to use it; see [references/using-packs.md](references/using-packs.md).
   timings), it opens on the words and closes between them; it isn't per-phoneme lip-sync. The voice comes from
   animspec-audio: Kokoro by default (Linux and macOS). `narrate.mjs` (the macOS `say` voice) is for timing drafts only.
   For a few exact words, key `mouth` in the move by hand instead.
+- `body.mjs` characters are front view only (no spin or turning until the turned views, #74) and can't sit yet.
 - The pen renders inside the kit and hands animspec finished images. animspec doesn't draw vector strokes itself yet,
   so a stroke can't grow inside a scene; the draw-on part is a sequence of images.
 - Anime-style frames are stills and shallow moves, drawn with the pen and one head model
@@ -203,3 +209,4 @@ how to use it; see [references/using-packs.md](references/using-packs.md).
 - [references/head-model.md](references/head-model.md): one head, three turns, the far-eye rule
 - [references/animation.md](references/animation.md): rigs: controls, moves on beats, overlap, singing
 - [references/using-packs.md](references/using-packs.md): the pack format, talking mouths, previews, and how a video skill uses a pack
+- [references/bodies.md](references/bodies.md): characters from named parts (face and body), acting out a timeline while they talk
