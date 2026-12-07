@@ -186,7 +186,7 @@ export function bodyBones(pose, { x, ground, size, face = 1, build = "standard",
     limbs.push({ arm: [shoulder, elbow, hand], leg: [root, knee, foot], front: (pose.A[i] ?? 0) > 0, side: sgn });
   }
   const headDir = norm(sub(sb.head, sb.neck)), chin = add(neck, mul(up, B.neck * hh));
-  let out = { hh, up, side, hip, neck, chin, headAngle: Math.atan2(headDir[0], -headDir[1]) - hidden, limbs, face, build, turn: tw, width: (1 - 0.28 * tw) / Math.sqrt(fx.squash ?? 1), hem: (fx.hem ?? 0) * hh };
+  let out = { hh, up, side, hip, neck, chin, headAngle: Math.atan2(headDir[0], -headDir[1]) - hidden, limbs, face, build, turn: tw, width: (1 - 0.42 * tw) / Math.sqrt(fx.squash ?? 1), hem: (fx.hem ?? 0) * hh };
   if (pose.rot) {   // lying down: rest the lowest point on the ground, as the stickman does
     let low = -Infinity;
     for (const l of limbs) for (const p of [...l.arm, ...l.leg]) low = Math.max(low, p[1]);
@@ -260,6 +260,7 @@ function drawLimbSet(g, b, l, kind, c, body, ink) {
 
 function drawTorso(g, b, c, body, ink) {
   const B = BUILD[b.build], T = B.torso, sh = B.shoulder * b.width, hp = B.hip * b.width;
+  const fwd = b.face * b.turn * 0.55 * sh;   // turned: the front of the clothes (opening, neckline) moves to the side it faces
   if (body.top !== "dress") {   // the seat of the trousers, shorts or skirt
     const flare = body.bottom === "skirt" ? 1.35 : 1, drop = body.bottom === "skirt" ? B.thigh * 0.62 : 0.16;
     const sway = body.bottom === "skirt" ? [b.hem, 0] : [0, 0];   // a skirt's hem trails and settles
@@ -272,12 +273,13 @@ function drawTorso(g, b, c, body, ink) {
   const pts = [at(b, -hp * 1.02, hem), at(b, -sh * 0.98, T - 0.22), at(b, -sh * 0.7, T - 0.04), at(b, sh * 0.7, T - 0.04), at(b, sh * 0.98, T - 0.22), at(b, hp * 1.02, hem)];
   shape(g, pts, c.top, ink);
   if (body.top === "jacket") {   // the shirt underneath, and lapels
-    shape(g, [at(b, -0.11, T - 0.05), at(b, 0.11, T - 0.05), at(b, 0.08, hem + 0.02), at(b, -0.08, hem + 0.02)], c.inner, ink);
-    for (const s of [-1, 1]) { g.strokeStyle = INK; g.lineWidth = ink; poly(g, [at(b, s * 0.11, T - 0.05), at(b, s * 0.2, T - 0.3), at(b, s * 0.1, T - 0.5)]); g.stroke(); }
+    const n = 1 - 0.5 * b.turn;   // the opening narrows as it turns away
+    shape(g, [at(b, fwd - 0.11 * n, T - 0.05), at(b, fwd + 0.11 * n, T - 0.05), at(b, fwd + 0.08 * n, hem + 0.02), at(b, fwd - 0.08 * n, hem + 0.02)], c.inner, ink);
+    for (const s of [-1, 1]) { if (b.turn > 0.6 && s === -b.face) continue; g.strokeStyle = INK; g.lineWidth = ink; poly(g, [at(b, fwd + s * 0.11 * n, T - 0.05), at(b, fwd + s * 0.2 * n, T - 0.3), at(b, fwd + s * 0.1 * n, T - 0.5)]); g.stroke(); }
   }
   if (body.top === "tshirt" || body.top === "longsleeve" || body.top === "dress") {   // a round neckline
     g.strokeStyle = INK; g.lineWidth = ink * 0.8; g.beginPath();
-    const a = at(b, -0.13, T - 0.04), m = at(b, 0, T - 0.16), e = at(b, 0.13, T - 0.04);
+    const n = 1 - 0.5 * b.turn, a = at(b, fwd - 0.13 * n, T - 0.04), m = at(b, fwd, T - 0.16), e = at(b, fwd + 0.13 * n, T - 0.04);
     g.moveTo(a[0], a[1]); g.quadraticCurveTo(m[0], m[1], e[0], e[1]); g.stroke();
   }
 }
@@ -286,8 +288,10 @@ function drawTorso(g, b, c, body, ink) {
 export function drawBody(g, character, pose, { x, ground, size, face = 1, turn = 0, gait = null, fx = {}, style = "manga", state = {}, heads = new Map(), seed = 7, shadow = true } = {}) {
   if (!FACE_STYLES.includes(style)) throw new Error(`unknown style "${style}" (known: ${FACE_STYLES.join(", ")})`);
   const b = bodyBones(pose, { x, ground, size, face, turn, gait, fx, build: character.body.build }), c = colours(character, style);
-  const key = `${style}|${state.expression ?? ""}|${state.mouth ?? "rest"}|${state.blink ?? 0}`;
-  if (!heads.has(key)) heads.set(key, drawHead(character.face, { style, seed, state }));
+  // the head turns with the body, in 15° steps (front, three-quarter, profile), facing the way the body faces
+  const yaw = face * Math.round((b.turn * 90) / 15) * 15;
+  const key = `${style}|${state.expression ?? ""}|${state.mouth ?? "rest"}|${state.blink ?? 0}|${yaw}`;
+  if (!heads.has(key)) heads.set(key, drawHead(character.face, { style, seed, state, yaw }));
   const head = heads.get(key), sc = b.hh / (head.chin - head.skull), ink = (style === "manga" ? 10 : 16) * sc;
   if (shadow) { g.beginPath(); g.ellipse(x, ground + 0.03 * b.hh, BUILD[b.build].shoulder * 1.6 * b.hh, 0.1 * b.hh, 0, 0, Math.PI * 2); g.fillStyle = c.shadow; g.fill(); }
   const [back, front] = b.limbs[0].side === -face ? [b.limbs[0], b.limbs[1]] : [b.limbs[1], b.limbs[0]];

@@ -49,8 +49,8 @@ node scripts/body.mjs act "<character>" "0:walk>0.45, 2.3:idle, 3.7:wave, 4.5:po
   - `walk>0.45` (or `run>…`) goes to that fraction of the frame width by the next entry, facing the way it goes.
     **The feet don't skate**: the foot on the ground stays put and the body moves over it; the step rate (0.5–2 times
     normal) is chosen so it arrives by the next entry, stopping with its feet together. Arriving early, it stands.
-  - While travelling the body turns towards where it goes: the hips and shoulders close up and the legs show their
-    full stride. It turns back to face the viewer when it stops. The head stays front-facing.
+  - While travelling the character turns to the side it goes, head and all (three-quarter, then profile): the hips
+    and shoulders close up and the legs show their full stride. It turns back to face the viewer when it stops.
   - `point@0.9,0.35` aims at that spot in the frame. So do `present`, `reach` and `look`.
   - `--from` is where the character starts, as a fraction of the width (0.3 by default).
 - **Changes keep their momentum.** The new action starts at once and the difference from the old pose fades over
@@ -122,8 +122,9 @@ physics stepping; the springs are solved in closed form, `motion-math.mjs`).
 
 ## Limits, said plainly
 
-- **Front view, with a body turn.** Travel turns the body, not the head. `spin` is refused, because it would show the back of the head; turning, side and
-  three-quarter heads come with the turned views (#74).
+- **Turning, not a side-on spin.** Walking and running turn the whole character to the side it goes: the body narrows,
+  the clothes' opening moves to the front, and the head turns to profile (the face builder's yaw, in 15° steps through
+  three-quarter). It turns back to face the viewer when it stops. `spin` is still refused: it needs a back view.
 - **No `sit` yet.** The stickman has no sitting action. It would be an animspec change to the stickman, with its
   reference frames.
 - **Big moves can be quick.** A blend can still move an arm quickly in a big change (walk straight to a raised wave).

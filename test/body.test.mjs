@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { stickPose } from "animspec";
-import { WALK_STYLES, BODY_PARTS, BODY_ACTIONS, HAS_POSES, SAMPLE_CHARACTERS, parseBody, describeBody, parseCharacter, describeCharacter, parseTimeline, bodyBones, motionAt, planMotion, drawCharacter, bodySheet, renderAct, renderScene } from "../packages/kit/src/body.mjs";
+import { WALK_STYLES, BODY_PARTS, BODY_ACTIONS, HAS_POSES, SAMPLE_CHARACTERS, parseBody, describeBody, parseCharacter, describeCharacter, parseTimeline, bodyBones, motionAt, planMotion, drawBody, drawCharacter, bodySheet, renderAct, renderScene } from "../packages/kit/src/body.mjs";
 
 const needs = { skip: !HAS_POSES && "needs animspec 1.0.0 (the pose export)" };
 const CLI = new URL("../packages/kit/src/body.mjs", import.meta.url).pathname;
@@ -124,6 +124,36 @@ test("liveliness: a gesture winds up first; the hem trails a start; any frame is
   assert.ok(plan.at(0.5).fx.breath !== plan.at(1.5).fx.breath, "standing characters breathe");
   const jump = planMotion(parseTimeline("0:jump"), { x0: 0.5 });
   assert.ok(jump.at(0.16).fx.squash < 0.97 && jump.at(0.5).fx.squash > 1, "squash in the crouch, stretch in the air");
+});
+
+test("turning heads: one model; yaw 0 is the front view; left mirrors right; the far eye hides and the near ear shows", async () => {
+  const { faceGeometry, normalizeFace, SAMPLE_FACES, parseFace, drawPortrait, turnaroundSheet, TURNAROUND_YAWS } = await import("../packages/kit/src/face.mjs");
+  const { mirror } = await import("../packages/kit/src/pen.mjs");
+  for (const text of SAMPLE_FACES.slice(0, 6)) {
+    const f = parseFace(text).face;
+    const front = faceGeometry(f), zero = faceGeometry({ ...f, yaw: 0 });
+    assert.equal(zero.contour, front.contour);
+    const r40 = faceGeometry({ ...f, yaw: 40 }), l40 = faceGeometry({ ...f, yaw: -40 }), r90 = faceGeometry({ ...f, yaw: 90 });
+    assert.equal(l40.contour, mirror(r40.contour, 500), text);
+    assert.deepEqual(r40.eye.vis, [true, true], `${text}: both eyes at three-quarter`);
+    assert.deepEqual(r90.eye.vis, [true, false], `${text}: the far eye hides in profile`);
+    assert.ok(r40.eye.sx[1] < 0.75 * r40.eye.sx[0], `${text}: the far eye narrows (${r40.eye.sx})`);
+    assert.ok(r90.ear && !front.ear, "the near ear shows once turned");
+    assert.equal(r90.nose, false, "in profile the nose is the outline");
+  }
+  const a = drawPortrait(SAMPLE_FACES[0], { yaw: 90, size: 200 }).canvas.toBuffer("image/png"), b = drawPortrait(SAMPLE_FACES[0], { yaw: 90, size: 200 }).canvas.toBuffer("image/png");
+  assert.ok(a.equals(b), "a turned face draws the same every time");
+  const sheet = turnaroundSheet({ faces: SAMPLE_FACES.slice(0, 2), tile: 100 });
+  assert.equal(sheet.width, 100 * TURNAROUND_YAWS.length);
+});
+
+test("turning bodies: a walking character turns its head to profile; standing it faces the viewer", needs, async () => {
+  const { createCanvas } = await import("@napi-rs/canvas");
+  const heads = new Map(), g = createCanvas(400, 400).getContext("2d"), c = parseCharacter(SAMPLE_CHARACTERS[0]);
+  const plan = planMotion(parseTimeline("0:walk>0.2, 3:idle"), { x0: 0.8, width: 400, ground: 380, size: 300 });
+  for (const t of [1, 4.5]) { const mo = plan.at(t); drawBody(g, c, mo.pose, { x: mo.x * 400, ground: 380, size: 300, face: mo.face, turn: mo.turn, gait: mo.gait, style: "pop", heads }); }
+  const yaws = [...heads.keys()].map((k) => Number(k.split("|").pop()));
+  assert.deepEqual(yaws.sort((p, q) => p - q), [-90, 0], `head yaws drawn: ${yaws}`);
 });
 
 test("drawing: the same character and pose draw the same pixels; every action draws", needs, () => {
