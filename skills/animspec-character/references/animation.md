@@ -56,6 +56,11 @@ The `greeting` move takes eight seconds at 60 BPM. Use it once in a shot.
   as the swing knee bends.
 - Aim the head, body, and toes along the walk. Make each arm counter-swing with the opposite leg. Give the near
   and far limbs enough separation to read when they pass each other.
+- **End a move that plays once with a hold.** A move loops: after its last key it eases back to its first. For a walk
+  that travels, that ease slides the character (and its planted feet) back to the start. Put a last key at the
+  move's final beat (`at: beats`) that repeats the end pose for every control the walk moves; `kelo.mjs` keys
+  `at: 8`. `character.mjs check` may still warn that a position "swings the long way" from the last beat back to
+  the first: that is the loop it would make, and it doesn't happen in a move played once.
 - In a draft, keep both feet visible and hold the camera and floor line fixed. Step through contact, passing, and
   the next contact. Look for sliding soles, crossing silhouettes, and a stop that carries the walk's momentum.
 

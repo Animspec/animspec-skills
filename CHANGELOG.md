@@ -1,0 +1,57 @@
+# Changelog
+
+Each release names the animspec version every skill pins. Skills install one folder at a time, so each skill's
+`scripts/` is a copy of the shared kit made by `npm run sync`.
+
+## Unreleased: the first release (animspec 1.0.0)
+
+Everything so far, from #16 to #83. Every skill pins animspec 1.0.0, the release that exports the stickman's pose
+(`stickPose`, `stickBones`) that the body builder moves with.
+
+### Skills
+
+- **animspec-character**: reusable characters, three ways.
+  - A custom Pen rig is the default for animated characters (#83). It is a drawing in one of four cartoon eras
+    (1930s rubber hose, 1950s mid-century, 1990s Saturday morning, 2010s modern flat), each with its own rulebook.
+    Named controls drive moves keyed on the beat, with overlap, talking and singing mouths, a draw-on, packs and
+    previews. A walk that travels keeps each planted foot on its contact point (example: `kelo.mjs`).
+  - Characters from named parts (#82, `body.mjs`): a manga or pop face on a standard or chibi body, with tops,
+    bottoms, shoes and colours, moved by animspec's own stickman motion.
+    - Characters walk without skating feet, and turn their head and body to three-quarter and profile when they
+      travel. They wave, point, jump and bow.
+    - Mouths follow Kokoro word timings. Actions make faces, and a scene can have several characters.
+    - The motion has wind-up, overshoot, follow-through, weight, breathing and squash, all worked out in closed
+      form, so any frame renders on its own.
+  - Manga and anime close-ups: drawn with the Pen from one head model, with the turnaround checked at front,
+    three-quarter and profile, and animated from keyed controls (blink, glance, tilt, mouth shapes).
+- **animspec-comic** (#69, #70, #81): comic pages (PNG or one PDF) and motion comics (MP4).
+  - Pages have panels, speech, thought and shout balloons with tails, captions, sound-effect lettering and halftone.
+  - The cast comes from the character bible.
+  - Faces come from named parts in manga or pop (`art: face Kiri@happy`), including turned heads.
+- **animspec-trace** (#57): a picture traced into a pen drawing that draws itself on and moves on bones from its own
+  shape. Its hard limits are said plainly. It also has the story loop: an idea built into a film scene by scene.
+- **animspec-music-video**: long and short music videos, including tested mesh3d recipes (#79).
+- **animspec-documentary**: sourced claims, one voice or several; collage episodes from a script, licensed pictures
+  and shots (#55).
+- **animspec-podcast** (#41): a conversation as video, with lit speakers, captions, chapters and vertical clips.
+- **animspec-audio** (#22, #64): voice, music and sound effects as one cue sheet. Kokoro is the voice for finals,
+  and music is always asked for.
+- **animspec-pixel-sprite** (#16, #21): original pixel characters and 16-bit screens, with tile maps.
+- **animspec-game-trailer** (#58): trailers and attract modes for original retro games.
+- **animspec-data-story**, **animspec-lesson**, **animspec-math** (#59): narrated charts with sourced numbers,
+  teacher-and-learner lessons, and exact math and science drawings.
+- **animspec-slides** (#61, #63, #65): an outline as a presented-deck video and a PDF.
+
+### Shared kit
+
+- Face builder (#71, #80): faces from named parts in manga or pop, with print screens, turned heads and talking,
+  blinking faces.
+- Body builder (#82): `body.mjs` and `motion-math.mjs`.
+- Preproduction (#68): a character bible, then a storyboard, both approved before any final render.
+- Loops (#52), auto-rig (#53), skit timelines (#54), flash screening on every video, and the direction gate.
+
+### Known limits
+
+- Rig packs lay out sprite-sheet cells with no gap between them, so a drawing that touches the page edge (a
+  waist-up framing) can bleed into the next cell when scaled. Keep the drawing a few units inside the page.
+- `body.mjs` has no `sit` and no `spin` (that needs a back view).
