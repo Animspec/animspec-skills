@@ -29,6 +29,7 @@ import { KNOWN } from "./story.mjs";
 import { parseBible, checkPreproduction } from "./preprod.mjs";
 import { checkDirection } from "./render.mjs";
 import { measure } from "./audio.mjs";
+import { FACE_PARTS, FACE_STYLES, drawPortrait, faceGeometry, parseFace } from "./face.mjs";
 
 export const PAGE = { width: 1200, height: 1800 };
 const KIND = /^(say|think|shout)\s+([^:@]+?)\s*(?:@\s*([\d.]+)\s*,\s*([\d.]+))?\s*:\s*(.+)$/i;
@@ -57,13 +58,26 @@ export function parseComic(text, { bibleText } = {}) {
     else problems.push(`panel: unknown "${k}"`);
   }
   if (!pages.length || !pages.some((p) => p.panels.length)) problems.push('no panels: add "# Page" and "## Panel" blocks');
-  const cast = bibleText ? new Set(parseBible(bibleText).cast.map((c) => c.name.toLowerCase())) : null;
+  const bible = bibleText ? parseBible(bibleText).cast : null, cast = bible ? new Set(bible.map((c) => c.name.toLowerCase())) : null;
+  const faces = Object.fromEntries((bible ?? []).filter((c) => c.face).map((c) => [c.name.toLowerCase(), c.face]));
+  if (head.style && !FACE_STYLES.includes(head.style)) problems.push(`style "${head.style}": ${FACE_STYLES.join(" or ")}`);
   pages.forEach((p, pi) => {
     if (p.panels.length > 9) problems.push(`${p.title}: at most 9 panels a page`);
     if (p.layout && p.layout.reduce((a, n) => a + n, 0) !== p.panels.length) problems.push(`${p.title}: layout ${p.layout.join(",")} holds ${p.layout.reduce((a, n) => a + n, 0)} panels, the page has ${p.panels.length}`);
     p.panels.forEach((x, i) => {
       const tag = `page ${pi + 1} panel ${i + 1}`;
-      if (!["stickman", "pack", "image", "spec", "blank"].includes(x.art.kind)) problems.push(`${tag}: art "${x.art.kind}": stickman, pack, image, spec or blank`);
+      if (!["stickman", "pack", "image", "spec", "face", "blank"].includes(x.art.kind)) problems.push(`${tag}: art "${x.art.kind}": stickman, pack, image, spec, face or blank`);
+      if (x.art.kind === "face") {
+        x.art.faces = faceList(x.art.args.join(" "));
+        if (!x.art.faces.length) problems.push(`${tag}: art face needs a name from the bible, e.g. "art: face Kiri@happy"`);
+        if (x.art.faces.length > 3) problems.push(`${tag}: at most 3 faces a panel`);
+        for (const fc of x.art.faces) {
+          if (fc.expression && !FACE_PARTS.expression.includes(fc.expression)) problems.push(`${tag}: ${fc.name}@${fc.expression}: expression is ${FACE_PARTS.expression.join(", ")}`);
+          if (bible && !faces[fc.name.toLowerCase()]) problems.push(`${tag}: ${fc.name} has no face in the bible (add "- Face: <words>" to their block)`);
+          else if (bible) fc.face = faces[fc.name.toLowerCase()];
+        }
+        if (!bible) problems.push(`${tag}: art face needs the bible (bible: bible.md in the header)`);
+      }
       if (x.balloons.length > 4) problems.push(`${tag}: at most 4 balloons a panel`);
       for (const b of x.balloons) { if (b.text.length > 140) problems.push(`${tag}: a balloon over 140 characters; split it`); if (cast && !cast.has(b.who.toLowerCase())) problems.push(`${tag}: ${b.who} speaks but is not in the bible`); }
       for (const s of x.sfx) if (s.text.length > 12) problems.push(`${tag}: sfx "${s.text}" over 12 letters`);
@@ -71,6 +85,12 @@ export function parseComic(text, { bibleText } = {}) {
   });
   const hit = text.match(KNOWN); if (hit) problems.push(`"${hit[0]}" names an existing character or studio: comics here are original`);
   return { head, pages, problems };
+}
+
+/** "Kiri@happy 0.3, Moss@angry 0.7" -> [{ name, expression, x }]; x defaults to evenly spaced. */
+function faceList(text) {
+  const items = text.split(",").map((t) => t.trim()).filter(Boolean).map((t) => { const [who, x] = t.split(/\s+/), [name, expression] = who.split("@"); return { name, expression: expression?.toLowerCase(), x: x == null ? null : Number(x) }; });
+  return items.map((f, i) => ({ ...f, x: f.x ?? (i + 1) / (items.length + 1) }));
 }
 
 /** Panel rectangles for a page, in page pixels: rows of equal height, panels of equal width in a row. */
@@ -100,6 +120,20 @@ async function drawArt(g, panel, r, dir, head) {
     const dx = r.x + x * r.w - ax * cw * k, dy = r.y + r.h * 0.97 - ay * ch * k;
     g.drawImage(im, (cell % cols) * cw, Math.floor(cell / cols) * ch, cw, ch, dx, dy, cw * k, ch * k);
     return { anchor: [x, Math.max(0.05, (dy - r.y) / r.h + 0.12)] };
+  }
+  if (a.kind === "face") {   // each face head-and-shoulders, standing on the panel's bottom edge; a tail anchor at each mouth
+    const anchors = {}, heads = {}, n = a.faces.length, side = Math.min(r.h * 0.68, (r.w / n) * 1.0);
+    for (const fc of a.faces) {
+      const { face } = parseFace(fc.face), size = Math.max(32, Math.round(side));
+      const f = { ...face, expression: fc.expression ?? face.expression }, geo = faceGeometry(f);
+      const im = drawPortrait(f, { style: head.style ?? "manga", size, background: "none" }).canvas;
+      const dx = r.x + fc.x * r.w - size / 2, dy = r.y + r.h - size;
+      g.drawImage(im, dx, dy);
+      const my = (dy - r.y + (geo.mouthY / 1000) * size) / r.h, hw = ((geo.R - geo.L) / 2000) * (f.hair === "bob" || f.hair === "long" ? 1.22 : f.hair === "spiky" ? 1.12 : 1.04) * size / r.w;   // half the head, hair included
+      const top = (dy - r.y + 0.15 * size) / r.h, chin = (dy - r.y + (geo.cy / 1000) * size) / r.h;   // hair top and chin, as panel fractions
+      anchors[fc.name.toLowerCase()] = [fc.x, my]; heads[fc.name.toLowerCase()] = { x: fc.x, y: my, hw, top, chin };
+    }
+    return { anchor: Object.values(anchors)[0], anchors, heads };
   }
   if (a.kind === "stickman" || a.kind === "spec") {
     const spec = a.kind === "spec" ? JSON.parse(fs.readFileSync(path.resolve(dir, args[0]), "utf8")) : { background: "white", accent: head.accent, layers: [{ type: "stickman", action: args[0] ?? "idle", x: Number(args[1] ?? 0.5), y: 0.92, scale: 0.75, style: args[2] ?? "bold", colour: args[3] ?? "fg", drive: "none" }] };
@@ -156,14 +190,24 @@ export async function drawPage(comic, pi, { dir = ".", W = PAGE.width, H = PAGE.
       // ex: how far a shout's spikes or a thought's puffs reach past the ellipse; room: how much of the ellipse the text may fill
       const ex = b.kind === "say" ? 1 : 1.2, room = b.kind === "think" ? 0.6 : b.kind === "shout" ? 0.66 : 0.72, capX = (r.w * 0.47) / ex;
       const text = b.text.toUpperCase(), lines = wrap(g, text, Math.min(r.w * 0.5, 2 * room * capX - 16 * u)), tw = Math.max(...lines.map((l) => g.measureText(l).width)), th = lines.length * bfs * 1.2;
-      const rx = Math.min(capX, tw / 2 / room + 8 * u), ry = Math.min((r.h * 0.3) / ex, th / 2 / room + 6 * u), side = k % 2 ? 0.66 : 0.34;
+      const spk = !b.at && art.heads?.[b.who.toLowerCase()], rx = Math.min(capX, tw / 2 / room + 8 * u), ry = Math.min((r.h * 0.3) / ex, th / 2 / room + 6 * u), side = spk ? spk.x + (spk.x <= 0.5 ? -0.6 : 0.6) * spk.hw : k % 2 ? 0.66 : 0.34;   // a face's balloon sits over its speaker, a little to the side
       const bx = Math.min(r.x + r.w - rx * ex - 6 * u, Math.max(r.x + rx * ex + 6 * u, r.x + side * r.w)), by = Math.min(r.y + r.h - ry * ex - 6 * u, cy + ry * ex + 4 * u);
-      const at = b.at ?? art.anchor, tx = r.x + at[0] * r.w, ty = r.y + at[1] * r.h;
+      // a face: the tail ends beside the speaker's cheek at mouth height, on the balloon's side, so it points at the
+      // mouth without crossing the face
+      const hd = !b.at && art.heads?.[b.who.toLowerCase()], at = b.at ?? art.anchors?.[b.who.toLowerCase()] ?? art.anchor;
+      const tx = r.x + at[0] * r.w, ty = r.y + at[1] * r.h;
+      let reach = 0.7;
+      if (hd) {   // aim at the mouth, stop where the tail would enter the head (an ellipse from hair top to chin)
+        const ecx = r.x + hd.x * r.w, ecy = r.y + ((hd.top + hd.chin) / 2) * r.h, erx = hd.hw * r.w, ery = ((hd.chin - hd.top) / 2) * r.h, sy = by + ry * 0.7;
+        const inside = (q) => ((bx + (tx - bx) * q - ecx) / erx) ** 2 + ((sy + (ty - sy) * q - ecy) / ery) ** 2 < 1;
+        reach = 0; for (let q = 0.02; q <= 1 && !inside(q); q += 0.02) reach = q;
+        reach = inside(0) ? 0 : Math.max(0, reach - 0.02);
+      }
       g.fillStyle = "#ffffff"; g.strokeStyle = head.ink; g.lineWidth = 3 * u;
-      if (b.kind === "think") { for (let q = 1; q <= 2; q++) { const f = q / 3; g.beginPath(); g.arc(bx + (tx - bx) * (0.55 + f * 0.3), by + ry + (ty - by - ry) * (0.3 + f * 0.4), (10 - q * 3) * u, 0, Math.PI * 2); g.fill(); g.stroke(); } }
-      else if (ty > by + ry * 0.6) { const ex = bx + (tx - bx) * 0.7, ey = by + (ty - by) * 0.7; g.beginPath(); g.moveTo(bx - rx * 0.18, by + ry * 0.7); g.lineTo(ex, ey); g.lineTo(bx + rx * 0.12, by + ry * 0.75); g.closePath(); g.fill(); g.stroke(); }
+      if (b.kind === "think") { const far = hd ? reach : 1; for (let q = 1; q <= 2; q++) { const f = q / 3; g.beginPath(); g.arc(bx + (tx - bx) * (0.55 + f * 0.3) * far, by + ry + (ty - by - ry) * (0.3 + f * 0.4) * far, (10 - q * 3) * u, 0, Math.PI * 2); g.fill(); g.stroke(); } }
+      else if (ty > by + ry * 0.6 && reach > 0) { const ex = bx + (tx - bx) * reach, ey = by + (ty - by) * reach; g.beginPath(); g.moveTo(bx - rx * 0.18, by + ry * 0.7); g.lineTo(ex, ey); g.lineTo(bx + rx * 0.12, by + ry * 0.75); g.closePath(); g.fill(); g.stroke(); }
       if (balloonShape(g, b.kind, bx, by, rx, ry) !== "filled") { g.fill(); g.stroke(); }
-      if (b.kind !== "think" && ty > by + ry * 0.6) { g.beginPath(); g.moveTo(bx - rx * 0.16, by + ry * 0.68); g.lineTo(bx + rx * 0.1, by + ry * 0.72); g.strokeStyle = "#ffffff"; g.lineWidth = 5 * u; g.stroke(); }
+      if (b.kind !== "think" && ty > by + ry * 0.6 && reach > 0) { g.beginPath(); g.moveTo(bx - rx * 0.16, by + ry * 0.68); g.lineTo(bx + rx * 0.1, by + ry * 0.72); g.strokeStyle = "#ffffff"; g.lineWidth = 5 * u; g.stroke(); }
       g.fillStyle = head.ink; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `${b.kind === "shout" ? Math.round(bfs * 1.08) : bfs}px ${font}`;
       lines.forEach((l, q) => g.fillText(l, bx, by - th / 2 + bfs * 0.6 + q * bfs * 1.2));
       g.font = `${bfs}px ${font}`;

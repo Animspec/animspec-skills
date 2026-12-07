@@ -86,3 +86,24 @@ test("motion comic: a draft renders and passes the flash check; a final needs th
   await assert.rejects(renderMotion(file, path.join(d, "final.mp4")), /storyboard/);
   assert.ok(!fs.existsSync(path.join(d, "final.mp4")));
 });
+
+test("comic faces: faces come from the bible, balloons sit over their speaker, bad face words are named", async () => {
+  const { parseComic, drawPage, loadComic } = await import("../packages/kit/src/comic.mjs");
+  const { parseBible } = await import("../packages/kit/src/preprod.mjs");
+  const ex = new URL("../skills/animspec-comic/examples/faces/", import.meta.url).pathname;
+  for (const st of ["manga", "pop"]) {
+    const comic = loadComic(ex + `comic-${st}.md`);
+    assert.equal(comic.pages[0].panels[2].art.faces.length, 2);
+    assert.match(comic.pages[0].panels[2].art.faces[1].face, /spiky hair/);
+    const page = await drawPage(comic, 0, { dir: ex });
+    const [rook, kiri] = page.panels[2].balloons, r = page.panels[2].rect, mid = r.x + r.w / 2;
+    assert.ok(rook.x + rook.w / 2 > mid, "Rook (right) has his balloon on the right");
+    assert.ok(kiri.x + kiri.w / 2 < mid, "Kiri (left) has hers on the left");
+  }
+  const bad = parseBible("## Ana\nwho: a\nface: oval, curly hair\nsilhouette: s\ncolour: red\nstyle: s\nvoice: kokoro af_heart 1\nnever: n\n\n## The user's answer\n\n> yes\n");
+  assert.ok(bad.problems.some((p) => /Ana: face: .*curly/.test(p)), bad.problems.join("; "));
+  const bible = "## Ana\nwho: a\nsilhouette: s\ncolour: red\nstyle: s\nvoice: kokoro af_heart 1\nnever: n\n\n## The user's answer\n\n> yes\n";
+  const c = parseComic("bible: b.md\n# P\n## Panel\nart: face Ana@smug\n", { bibleText: bible });
+  assert.ok(c.problems.some((p) => /smug/.test(p)));
+  assert.ok(c.problems.some((p) => /Ana has no face in the bible/.test(p)));
+});
