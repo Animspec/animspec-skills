@@ -81,7 +81,11 @@ export const mirror = (d, cx) => d.replace(/(-?\d*\.?\d+)\s+(-?\d*\.?\d+)/g, (_,
 /** Move a path string by dx, dy. */
 export const shift = (d, dx, dy) => d.replace(/(-?\d*\.?\d+)\s+(-?\d*\.?\d+)/g, (_, x, y) => `${+x + dx} ${+y + dy}`);
 /** An ellipse as a path string. */
-export const oval = (cx, cy, rx, ry) => `M ${cx} ${cy - ry} C ${cx + rx * 1.33} ${cy - ry} ${cx + rx * 1.33} ${cy + ry} ${cx} ${cy + ry} C ${cx - rx * 1.33} ${cy + ry} ${cx - rx * 1.33} ${cy - ry} ${cx} ${cy - ry} Z`;
+export const oval = (...args) => {
+  // Strings (from toFixed, say) are converted: `cx + rx` on a string would join the text and draw shards.
+  const [cx, cy, rx, ry] = args.map(Number); if (args.length < 4 || ![cx, cy, rx, ry].every(Number.isFinite)) throw new Error(`oval(cx, cy, rx, ry) needs four numbers, got (${args.map((a) => JSON.stringify(a)).join(", ")})`);
+  return `M ${cx} ${cy - ry} C ${cx + rx * 1.33} ${cy - ry} ${cx + rx * 1.33} ${cy + ry} ${cx} ${cy + ry} C ${cx - rx * 1.33} ${cy + ry} ${cx - rx * 1.33} ${cy - ry} ${cx} ${cy - ry} Z`;
+};
 /** The era render recipes. A drawing names its era and may override any field. paper: null renders a transparent cutout. */
 /** Every field a drawing's meta.recipe may override, with what it does (the era sets the defaults: ERAS). */
 export const RECIPE_FIELDS = {

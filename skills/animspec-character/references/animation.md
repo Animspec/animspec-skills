@@ -28,7 +28,9 @@ export function draw(p, c, { oval, shift, mirror }) { /* draw the pose that the 
 - `linear: ["steam"]` on a move makes those controls change at a steady rate instead of easing (a spin, a scroll).
 - **Angles are plain numbers.** Keys from `-165` to `120` swing the long way, through 0 (an arm sweeping across the
   face). Either key on one side (`195` to `120`), or list the angle controls in `export const angles = ["armL",
-  "armR"]`: those take the short way round. `character.mjs check` reports any jump over 180 degrees.
+  "armR"]`: those take the short way round. `character.mjs check` reports any jump over 180 between keys. Controls
+  that are positions in page units (a foot's x, the body's x) jump that far on purpose: list them in
+  `export const positions = ["bodyX", "footX"]` and the check leaves them alone.
 - **A rig pack has moves, not a loop.** It gets `-still`, one sheet per move and its `-s` mouth layer, `-drawon` and
   `-card`; a flipbook drawing (`meta.frames`) gets `-loop` instead. An era's "loop in N frames" is for flipbooks; a
   rig's frame count follows the song.
@@ -59,8 +61,7 @@ The `greeting` move takes eight seconds at 60 BPM. Use it once in a shot.
 - **End a move that plays once with a hold.** A move loops: after its last key it eases back to its first. For a walk
   that travels, that ease slides the character (and its planted feet) back to the start. Put a last key at the
   move's final beat (`at: beats`) that repeats the end pose for every control the walk moves; `kelo.mjs` keys
-  `at: 8`. `character.mjs check` may still warn that a position "swings the long way" from the last beat back to
-  the first: that is the loop it would make, and it doesn't happen in a move played once.
+  `at: 8`. `character.mjs check` sees that hold and doesn't report the jump from the last key back to the first.
 - In a draft, keep both feet visible and hold the camera and floor line fixed. Step through contact, passing, and
   the next contact. Look for sliding soles, crossing silhouettes, and a stop that carries the walk's momentum.
 

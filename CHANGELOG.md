@@ -3,6 +3,18 @@
 Each release names the animspec version every skill pins. Skills install one folder at a time, so each skill's
 `scripts/` is a copy of the shared kit made by `npm run sync`.
 
+## Unreleased
+
+### Fixed
+
+- Rig sheets clear a 2 px transparent ring inside every cell, so a drawing that reaches its page edge (a waist-up
+  framing) no longer bleeds into its neighbour's frame when a scene scales it (#85).
+- `character.mjs check` no longer reports position controls: a move whose last key sits at its final beat (a hold,
+  played once) has no wrap back to its first key, and `export const positions` names controls that aren't angles
+  (#86).
+- `oval()` converts numbers given as strings and throws on anything that isn't a number, instead of joining text
+  and drawing shards (#87).
+
 ## 1.0.0 — 2026-12-07: the first release (animspec 1.0.0)
 
 Everything so far, from #16 to #83. Every skill pins animspec 1.0.0, the release that exports the stickman's pose
@@ -53,5 +65,6 @@ Everything so far, from #16 to #83. Every skill pins animspec 1.0.0, the release
 ### Known limits
 
 - Rig packs lay out sprite-sheet cells with no gap between them, so a drawing that touches the page edge (a
-  waist-up framing) can bleed into the next cell when scaled. Keep the drawing a few units inside the page.
+  waist-up framing) can bleed into the next cell when scaled. Keep the drawing a few units inside the page. (Fixed
+  after 1.0.0: see Unreleased.)
 - `body.mjs` has no `sit` and no `spin` (that needs a back view).
