@@ -12,6 +12,7 @@ Plain text. A header, then pages (`# `) holding panels (`## `). Lines starting `
 | `direction: direction.md` | Needed for a final motion comic: the user's answer, quoted |
 | `accent: #e8452c` | Sound-effect fill, and the stick figure's `accent` colour |
 | `paper: #fbf7ee` | The page colour; panel backgrounds are tinted from it |
+| `style: manga` | How `art: face` panels are drawn: `manga` (screentone, thin ink) or `pop` (Ben-Day dots, heavy outline) |
 
 ## Pages
 
@@ -29,6 +30,7 @@ to bottom; it must add up to the page's panel count. Without it: 1 → one, 2 �
 | `art: pack <dir> <part> [cell] [x] [height]` | A part from a character pack (animspec-character, pixel-sprite): `cell` of its sheet (0), standing at x (0.5), `height` of the panel (0.85) |
 | `art: image <file> [contain]` | A picture (a trace, or one the user owns), cropped to fill, or whole with `contain` |
 | `art: spec <spec.json> [frame]` | Any animspec spec, drawn at one frame (12) |
+| `art: face <Name>[@expression] [x], ...` | Up to 3 faces from the bible (each character's `face:` line), head and shoulders on the panel's bottom edge. expression: neutral, happy, angry, surprised (the bible's). x: 0–1 (evenly spaced). Each balloon sits over its speaker, and its tail points at their mouth. The header's `style: manga` or `pop` picks the drawing (manga). See [faces.md](faces.md) |
 | `art: blank` | No art: a caption-only or establishing panel |
 | `bg: #2b3350` | The panel's background (default: the paper tinted with the accent) |
 | `tone: flat` | No halftone (default `halftone`) |

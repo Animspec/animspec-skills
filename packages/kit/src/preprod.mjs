@@ -22,8 +22,9 @@ import fs from "node:fs"; import os from "node:os"; import path from "node:path"
 import { pathToFileURL } from "node:url";
 import { KNOWN } from "./story.mjs";
 import { die, readJson, sha256 } from "./lib.mjs";
+import { parseFace } from "./face.mjs";
 
-export const FIELDS = ["who", "silhouette", "colour", "prop", "style", "voice", "never"];
+export const FIELDS = ["who", "silhouette", "colour", "prop", "style", "voice", "never", "face", "look"];
 export const REQUIRED = ["who", "silhouette", "colour", "style", "voice", "never"];
 export const BOARD_METHODS = ["character", "pixel", "stickman", "diagram", "trace", "comic", "slide", "chart", "card", "shot", "title"];
 const SYSTEM_VOICE = /\b(say|samantha|espeak|sapi|speechsynthesis|system voice)\b/i;
@@ -42,12 +43,14 @@ export function parseBible(text) {
     if (/^the user's answer$/i.test(name)) continue;
     const c = { name };
     for (const line of body.split("\n")) { const m = /^\s*[-*]?\s*\**(\w+)\**\s*:\s*(.*)$/.exec(line); if (m && FIELDS.includes(m[1].toLowerCase()) && m[2].trim()) c[m[1].toLowerCase()] = m[2].trim(); }
+    if (!c.face && c.look) { const m = /\bface\s*:\s*([^;]+)/i.exec(c.look); if (m) c.face = m[1].trim(); }   // "Look: face: ...; ..."
     cast.push(c);
   }
   if (!cast.length) problems.push('the bible has no characters: add a "## Name" block for each one');
   for (const c of cast) {
     const missing = REQUIRED.filter((k) => !c[k]);
     if (missing.length) problems.push(`${c.name}: missing ${missing.join(", ")}`);
+    if (c.face) { const fp = parseFace(c.face).problems; if (fp.length) problems.push(`${c.name}: face: ${fp.join("; ")}`); }
     if (c.voice && SYSTEM_VOICE.test(c.voice)) problems.push(`${c.name}: voice "${c.voice}" is a system voice; use Kokoro (kokoro af_heart 0.95) or a recording`);
   }
   if (KNOWN.test(text)) problems.push(`the bible names an existing character or studio (${KNOWN.exec(text)[0]}): characters must be original`);

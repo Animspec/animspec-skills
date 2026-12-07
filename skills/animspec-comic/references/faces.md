@@ -22,14 +22,19 @@ Missing parts take the defaults (oval, bob hair, almond eyes, neutral). An unkno
 
 ## In a bible
 
-Write the face in the character's `Look` line, in the same words, so every panel draws the same person:
+Give the character a `face:` line in the same words, so every panel draws the same person (a `face:` inside a `look:`
+line works too). `preprod.mjs bible check` names any unknown face word:
 
 ```md
 ## Kiri
-- Look: face: oval, bob hair, large eyes, blush; signature colour yellow
+face: oval, bob hair, large eyes, blush
 ```
 
-Change only the expression from panel to panel.
+In the comic script, `art: face Kiri@happy` draws that face with the panel's expression, and
+`art: face Kiri@neutral 0.28, Rook@neutral 0.72` puts two side by side. Each balloon sits over its speaker and its
+tail points at their mouth, stopping short of the head. The header's `style: manga` or `style: pop` picks the
+drawing. When two faces share a panel, keep each line short: a long second balloon can come down onto a head, and
+then it has no room for a tail. Example: `examples/faces/` (one bible, a manga and a pop script).
 
 ## Styles
 
