@@ -223,7 +223,9 @@ function turnGeometry(g, f, yaw) {
   const hairTop = Math.min(...ys), backBottom = Math.max(...flatten(h.back ?? h.front, 32).flatMap((sp) => sp.pts.map((q) => q[1])));
   const fringe = flatten(h.edge, 32).flatMap((sp) => sp.pts), fringeLow = Math.max(...fringe.map((q) => q[1]));
   const rows = [];
-  for (let y = hairTop; y <= backBottom + 0.01; y += 6) rows.push([y, Math.max(reachF(y), reachB(y), y <= H.cy ? H.widthAt(y) : 0)]);
+  // short hair still covers the back of the skull down to the nape (below the ear), not just the crown
+  const nape = g.mouthY + 20, hairEnd = Math.max(backBottom, nape);
+  for (let y = hairTop; y <= hairEnd + 0.01; y += 6) rows.push([y, Math.max(reachF(y), reachB(y), y <= H.cy ? H.widthAt(y) : 0)]);
   const sm = rows.map(([y], i) => { const w = rows.slice(Math.max(0, i - 3), i + 4); return [y, w.reduce((a, q) => a + q[1], 0) / w.length]; });   // smooth the steps
   const vr = [], vl = [];
   for (const [y, R] of sm) {
@@ -260,7 +262,7 @@ function turnGeometry(g, f, yaw) {
   }
   const volume = poly(outline, true);
   // the hairline: the fringe across the face (turned with it), then down the side of the head to the back hair's end
-  const hairY = Math.max(H.top, Math.min(1000, backBottom));
+  const hairY = Math.max(H.top, Math.min(1000, hairEnd));
   let fr = fringe.map(([x, y]) => onFaceHair(x, y));
   if (yaw > 50) fr = fr.map((_, i) => { const w = fr.slice(Math.max(0, i - 4), i + 5); return [w.reduce((a, q) => a + q[0], 0) / w.length, w.reduce((a, q) => a + q[1], 0) / w.length]; });   // a zigzag fringe folds up seen side-on
   function onFaceHair(x, y) { return turn(x, y, Math.max(reachF(y), H.widthAt(y), Math.abs(x - 500)), H.zfBase(clampY(y)) + pad); }
@@ -288,7 +290,7 @@ function turnGeometry(g, f, yaw) {
   return {
     ...g, yaw, contour, contourLine, F, M, facing, nose: yaw <= 65, ear, cap: { region },
     hair: { ...h, back: volume, backLine: volume, front: null, lines: [], edge: poly(fr, false), side: sideLine.length > 1 ? poly(sideLine.filter(([, y]) => y <= H.cy), false) : null, strands, shine: false },
-    foreheadShadow: F(g.foreheadShadow),
+    foreheadShadow: yaw < 30 ? F(g.foreheadShadow) : null,   // past three-quarter the fringe's shadow would band the side of the head
     eye: { ...e, vis, cx, sx },
   };
 }
@@ -405,14 +407,14 @@ export function faceScreens(f, style) {
     if (g.hair.back) hair.push({ layer: dots(0.42), ink, add: [g.hair.back], minus: under });
     const cap = g.cap ? { add: [g.contour], within: [g.cap.region] } : { add: [g.hair.front] }, capShape = g.cap ? g.cap.region : g.hair.front;
     hair.push({ layer: dots(0.42), ink, ...cap });
-    if (g.hair.shadow) hair.push({ layer: dots(0.22, 0.008), ink, add: [g.foreheadShadow], within: [g.contour], minus: [capShape] });
+    if (g.hair.shadow && g.foreheadShadow) hair.push({ layer: dots(0.22, 0.008), ink, add: [g.foreheadShadow], within: [g.contour], minus: [capShape] });
     if (bust) hair.push({ layer: { mode: "screen-lines", cell: 0.008, angle: 45, level: 0.35 }, ink, add: [g.neckShadow, g.body] });
     return hair;
   }
   const hairDots = f.colours.hair ? INK : POP.hairDots, hairLevel = f.colours.hair ? 0.25 : 0.6;
-  hair.push({ layer: { colors: "ink", cell: 0.012, level: 0.22 }, ink: POP.dots, add: bust ? [g.contour, g.neck] : [g.contour], minus: [...(bust ? [g.body] : []), ...features] });
+  hair.push({ layer: { colors: "ink", cell: 0.012, level: 0.22 }, ink: POP.dots, add: bust ? [g.contour, g.neck] : [g.contour], minus: [...(bust ? [g.body] : []), ...features, ...(g.cap ? [g.cap.region] : [])] });
   const capP = g.cap ? { add: [g.contour], within: [g.cap.region] } : { add: [g.hair.front] }, capShapeP = g.cap ? g.cap.region : g.hair.front;
-  if (g.hair.shadow) hair.push({ layer: { colors: "ink", cell: 0.012, level: 0.5 }, ink: POP.dots, add: [g.foreheadShadow], within: [g.contour], minus: [capShapeP, ...features] });
+  if (g.hair.shadow && g.foreheadShadow) hair.push({ layer: { colors: "ink", cell: 0.012, level: 0.5 }, ink: POP.dots, add: [g.foreheadShadow], within: [g.contour], minus: [capShapeP, ...features] });
   if (g.hair.back) hair.push({ layer: { mode: "tone", colors: "ink", cell: 0.012, level: hairLevel, direction: "vertical" }, ink: hairDots, add: [g.hair.back], minus: under });
   hair.push({ layer: { mode: "tone", colors: "ink", cell: 0.012, level: hairLevel, direction: "vertical" }, ink: hairDots, ...capP });
   return hair;

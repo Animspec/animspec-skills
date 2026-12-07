@@ -176,8 +176,18 @@ export function bodyBones(pose, { x, ground, size, face = 1, build = "standard",
     // side is up turned a quarter clockwise, so turning by +r leans toward +side; sgn picks this limb's own side.
     const open = (v) => rotate(v, (1 - tw) * sgn * (build === "chibi" ? 0.45 : 0.25) * Math.max(0, dot(v, up)));
     ua = open(ua); fa = open(fa);
+    // A relaxed arm is never quite straight: bend the elbow a little (more when hanging), the hand towards the front
+    // when turned and towards the body from the front.
+    const bendNow = Math.acos(Math.max(-1, Math.min(1, dot(ua, fa)))), want = (dot(ua, up) < -0.5 ? 14 : 6) * Math.PI / 180;
+    if (bendNow < want) { const toward = tw > 0.5 ? face : -sgn, r = (want - bendNow) * (dot(ua, up) < 0 ? 1 : -1) * toward; fa = rotate(fa, -r * (dot(side, [1, 0]) >= 0 ? 1 : -1)); }
     const elbow = add(shoulder, mul(ua, B.upper * hh));
-    const hand = add(elbow, mul(fa, B.fore * hh));
+    let hand = add(elbow, mul(fa, B.fore * hh));
+    // Turned, the near arm swinging up must not cross the face: lower the forearm until the hand clears the head.
+    if (tw > 0.5 && i === 1) {
+      const headC = add(neck, mul(up, (B.neck + 0.45) * hh)), clear = 0.6 * hh;
+      const hits = () => [0.35, 0.7, 1].some((k) => Math.hypot(...sub(add(elbow, mul(fa, k * B.fore * hh)), headC)) < clear + (k === 1 ? B.hand * hh : 0));
+      for (let k = 0; k < 9 && hits(); k++) { fa = rotate(fa, face * 0.17 * (dot(side, [1, 0]) >= 0 ? 1 : -1)); hand = add(elbow, mul(fa, B.fore * hh)); }
+    }
     const root = add(hip, mul(side, sgn * (B.hip - B.leg / 2) * (1 - 0.85 * tw) * hh));
     let knee = add(root, mul(view(dir(3 + 4 * i), TURN.leg), B.thigh * hh));
     let foot = add(knee, mul(view(dir(4 + 4 * i), TURN.leg), B.shin * hh));
@@ -369,6 +379,7 @@ export function drawBody(g, character, pose, { x, ground, size, face = 1, turn =
   g.save(); g.globalAlpha = 0.25; g.strokeStyle = INK; g.lineCap = "butt"; g.lineWidth = 0.24 * b.hh;   // the chin's shadow on the neck
   poly(g, [b.chin, add(b.chin, mul(sub(b.neck, b.chin), 0.45))]); g.stroke(); g.restore();
   g.save(); g.translate(b.chin[0], b.chin[1]); g.rotate(b.headAngle); g.scale(sc, sc);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";   // the cached head is drawn large and scaled down
   g.drawImage(head.canvas, -500, -head.chin + 30); g.restore();
   for (const l of [back, front]) if (l.front) drawLimbSet(g, b, l, "arm", c, character.body, ink, far(l));
   return b;
