@@ -124,6 +124,9 @@ physics stepping; the springs are solved in closed form, `motion-math.mjs`).
   as heavy. The torso has a shadow side away from the light (wider as it turns), the chin shades the neck, a top's hem
   shades the skirt or trousers, and a skirt shades the top of the legs. Turned, the far arm and leg are a little darker,
   so the overlaps read as depth.
+- **Relaxed arms.** An arm hanging at the side angles about 7° out from the shoulder and bends back in at the elbow, a
+  gentle S that clears the hips. Every arm keeps a slight bend. The sleeve's top flows into the shoulder of the top,
+  with no seam line across it.
 - **Proportions come from the build.** The skeleton is the stickman's, scaled about the feet, so a jump rises in
   proportion. Each limb then gets the build's own lengths.
 - **A lean bends towards the viewer.** The stickman bows side-on; from the front most of a lean shortens the torso

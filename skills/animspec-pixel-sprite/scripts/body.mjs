@@ -179,8 +179,15 @@ export function bodyBones(pose, { x, ground, size, face = 1, build = "standard",
     ua = open(ua); fa = open(fa);
     // A relaxed arm is never quite straight: bend the elbow a little (more when hanging), the hand towards the front
     // when turned and towards the body from the front.
-    const bendNow = Math.acos(Math.max(-1, Math.min(1, dot(ua, fa)))), want = (dot(ua, up) < -0.5 ? 14 : 6) * Math.PI / 180;
-    if (bendNow < want) { const toward = tw > 0.5 ? face : -sgn, r = (want - bendNow) * (dot(ua, up) < 0 ? 1 : -1) * toward; fa = rotate(fa, -r * (dot(side, [1, 0]) >= 0 ? 1 : -1)); }
+    // A relaxed hanging arm angles out from the shoulder (about 7°, clearing the hips) and the forearm bends back in,
+    // so the arm is a gentle S, not a rod. sgn·side points away from the body.
+    const hanging = dot(ua, up) < -0.7, outK = Math.tan((7 * Math.PI) / 180) * (1 - tw);
+    if (hanging) ua = norm(add(ua, mul(side, sgn * outK)));
+    const bendNow = Math.acos(Math.max(-1, Math.min(1, dot(ua, fa)))), want = ((hanging ? 15 : 6) * Math.PI) / 180;
+    if (bendNow < want) {   // the hand towards the front when turned, back towards the hip from the front
+      const toward = tw > 0.5 ? mul(side, face) : mul(side, -sgn);
+      fa = norm(add(fa, mul(toward, Math.tan(want - bendNow))));
+    }
     const elbow = add(shoulder, mul(ua, B.upper * hh));
     let hand = add(elbow, mul(fa, B.fore * hh));
     // Turned, the near arm swinging up must not cross the face: lower the forearm until the hand clears the head.
@@ -315,13 +322,22 @@ function drawLimbSet(g, b, l, kind, c0, body, ink, far = 0) {
     const n = norm(sub(hand, el)), p = [-n[1], n[0]], cf = add(hand, mul(n, -0.2 * B.fore * hh));
     g.strokeStyle = INK; g.lineWidth = ink * 0.5; poly(g, [add(cf, mul(p, ws[2] * 0.55)), add(cf, mul(p, -ws[2] * 0.55))]); g.stroke();
   }
-  // the hand: a mitt along the forearm with a thumb on the side towards the body
+  drawHand(g, b, l, c, ink);
+}
+/** The hand: a mitt along the forearm with a thumb on the side towards the body. */
+function drawHand(g, b, l, c, ink) {
+  const B = BUILD[b.build], hh = b.hh, [, el, hand] = l.arm;
   const n = norm(sub(hand, el)), q = [-n[1], n[0]], r = B.hand * hh, hc = add(hand, mul(n, r * 0.35));
   const inSide = l.side > 0 ? -1 : 1;
   g.fillStyle = c.skin; g.strokeStyle = INK; g.lineWidth = ink;
   g.beginPath(); g.ellipse(hc[0], hc[1], r * 1.08, r * 0.86, Math.atan2(n[1], n[0]), 0, Math.PI * 2); g.fill(); g.stroke();
   const thumb = add(hc, add(mul(q, inSide * r * 0.55), mul(n, -r * 0.2)));
   g.lineWidth = ink * 0.55; g.beginPath(); g.ellipse(thumb[0], thumb[1], r * 0.38, r * 0.24, Math.atan2(n[1], n[0]) - 0.5 * inSide, 0, Math.PI * 2); g.fill(); g.stroke();
+}
+/** The top's outline (shoulders to hem), in screen points. */
+function torsoOutline(b, body = {}) {
+  const B = BUILD[b.build], T = B.torso, sh = B.shoulder * b.width, hp = B.hip * b.width, hem = body.top === "dress" ? 0.4 * T : 0.06 * T;
+  return [at(b, -hp * 1.02, hem), at(b, -sh * 0.98, T - 0.22), at(b, -sh * 0.7, T - 0.04), at(b, sh * 0.7, T - 0.04), at(b, sh * 0.98, T - 0.22), at(b, hp * 1.02, hem)];
 }
 function drawTorso(g, b, c, body, ink) {
   const B = BUILD[b.build], T = B.torso, sh = B.shoulder * b.width, hp = B.hip * b.width;
@@ -334,8 +350,7 @@ function drawTorso(g, b, c, body, ink) {
     const sway = [b.hem, 0];
     shape(g, [at(b, -hp * 0.95, 0.42 * T), at(b, hp * 0.95, 0.42 * T), add(at(b, hp * 1.6, -B.thigh * 0.95), sway), add(at(b, -hp * 1.6, -B.thigh * 0.95), sway)], c.top, ink);
   }
-  const hem = body.top === "dress" ? 0.4 * T : 0.06 * T;
-  const pts = [at(b, -hp * 1.02, hem), at(b, -sh * 0.98, T - 0.22), at(b, -sh * 0.7, T - 0.04), at(b, sh * 0.7, T - 0.04), at(b, sh * 0.98, T - 0.22), at(b, hp * 1.02, hem)];
+  const hem = body.top === "dress" ? 0.4 * T : 0.06 * T, pts = torsoOutline(b, body);
   shape(g, pts, c.top, ink);
   // shadow: the side away from the light (upper left), wider as the body turns, and under the collar
   g.save(); poly(g, pts); g.closePath(); g.clip();
@@ -373,7 +388,9 @@ export function drawBody(g, character, pose, { x, ground, size, face = 1, turn =
   // Draw order follows the pose: an arm swung behind the body plane goes under the torso, otherwise over it. Turned
   // side-on (walking), the far arm is behind the body and the near arm in front of it.
   if (b.turn > 0.5) { back.front = false; front.front = true; }
-  else for (const l of [back, front]) if (dot(norm(sub(l.arm[1], l.arm[0])), b.up) < -0.7) l.front = true;   // arms hanging at the sides: both over the clothes, alike
+  // From the front, arms hanging at the sides are both drawn over the clothes, alike; then the top's shoulder is
+  // drawn again over the inner edge of each sleeve top, so the shoulder doesn't look bolted on.
+  else for (const l of [back, front]) if (dot(norm(sub(l.arm[1], l.arm[0])), b.up) < -0.6) { l.front = true; l.seam = true; }
   const far = (l) => (l === back ? Math.min(1, b.turn * 1.4) : 0);
   for (const l of [back, front]) if (!l.front) drawLimbSet(g, b, l, "arm", c, character.body, ink, far(l));
   for (const l of [back, front]) drawLimbSet(g, b, l, "leg", c, character.body, ink, far(l));
@@ -385,6 +402,12 @@ export function drawBody(g, character, pose, { x, ground, size, face = 1, turn =
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";   // the cached head is drawn large and scaled down
   g.drawImage(head.canvas, -500, -head.chin + 30); g.restore();
   for (const l of [back, front]) if (l.front) drawLimbSet(g, b, l, "arm", c, character.body, ink, far(l));
+  if (character.body.top !== "dress") for (const l of [back, front]) if (l.seam) {
+    // the sleeve's top repainted without its outline inside the torso, so the sleeve flows out of the shoulder
+    const B = BUILD[b.build], [sh, el] = l.arm, w = B.arm * b.hh;
+    g.save(); poly(g, torsoOutline(b)); g.closePath(); g.clip();
+    taper(g, [sh, add(sh, mul(sub(el, sh), 0.45))], [w * 1.1 - ink * 0.2, w * 1.0 - ink * 0.2], c.top, 0); g.restore();
+  }
   return b;
 }
 
