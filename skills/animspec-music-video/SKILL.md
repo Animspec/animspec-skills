@@ -96,6 +96,8 @@ are **absolute song frames**; animation inside a clip, `startFrame` and camera f
 start from the clip's first frame. The renderer refuses anything else. Binds, camera,
 transitions, colour and the known traps are in
 [references/spec-grammar.md](references/spec-grammar.md): read it before the first spec.
+For 3D sections (`mesh3d`: a terrain curtain or a spinning globe), use the tested recipes in
+[references/3d.md](references/3d.md); it also says what mesh3d can't do.
 
 Select primitives and read their params first. `contrib` types such as
 `type-reveal` and `line-chart` appear only when named:
