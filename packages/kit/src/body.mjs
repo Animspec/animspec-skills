@@ -313,8 +313,12 @@ function drawLimbSet(g, b, l, kind, c0, body, ink, far = 0) {
   taper(g, [sh, el, hand], ws, fore, ink);
   if (body.top === "tshirt") {   // a short sleeve: skin from the cuff down, the cuff inked across
     const e = add(sh, mul(sub(el, sh), 0.55)), n = norm(sub(el, sh)), p = [-n[1], n[0]], we = ws[0] + (ws[1] - ws[0]) * 0.55;
-    taper(g, [sh, e], [ws[0] * 1.08, we * 1.1], upper, 0);
-    g.strokeStyle = INK; g.lineWidth = ink * 0.6; poly(g, [add(e, mul(p, we * 0.55)), add(e, mul(p, -we * 0.55))]); g.stroke();
+    // the sleeve, cut square at its hem (no round end spilling past it), then the hem inked as a slight curve
+    g.save(); g.beginPath(); const far = 4 * w, back = mul(n, -far);
+    poly(g, [add(add(e, mul(p, far)), [0, 0]), add(add(e, mul(p, -far)), [0, 0]), add(add(e, mul(p, -far)), back), add(add(e, mul(p, far)), back)]); g.closePath(); g.clip();
+    taper(g, [sh, add(e, mul(n, w * 0.3))], [ws[0] * 1.08, we * 1.12], upper, 0); g.restore();
+    const h0 = add(e, mul(p, we * 0.58)), h1 = add(e, mul(p, -we * 0.58)), hc = add(e, mul(n, w * 0.12));
+    g.strokeStyle = INK; g.lineWidth = ink * 0.75; g.lineCap = "round"; g.beginPath(); g.moveTo(h0[0], h0[1]); g.quadraticCurveTo(hc[0], hc[1], h1[0], h1[1]); g.stroke();
   } else if (upper !== fore) taper(g, [sh, el], [ws[0], ws[1]], upper, 0);
   else { crease(g, el, sub(el, sh), w, ink); }
   if (body.top === "jacket" || body.top === "longsleeve") {   // a cuff at the wrist
@@ -337,9 +341,16 @@ function drawHand(g, b, l, c, ink) {
 function torsoOutline(b, body = {}) {
   const B = BUILD[b.build], T = B.torso, sh = B.shoulder * b.width, hp = B.hip * b.width, hem = body.top === "dress" ? 0.4 * T : 0.06 * T;
   // from the hem up the side to the armpit, out over the shoulder, then sloping up (about 14°) to the base of the neck
-  const nk = 0.13, sy = T - 0.04 - Math.tan((14 * Math.PI) / 180) * (sh * 0.9 - nk);
-  const side = (s) => [at(b, s * sh * 0.97, T - 0.34), at(b, s * sh * 0.99, sy - 0.08), at(b, s * sh * 0.9, sy), at(b, s * nk, T - 0.04)];
-  return [at(b, -hp * 1.02, hem), ...side(-1), ...side(1).reverse(), at(b, hp * 1.02, hem)];
+  // the corner where the slope turns down the arm is a curve, not a kink
+  const nk = 0.13, slope = (x) => T - 0.04 - Math.tan((14 * Math.PI) / 180) * (x - nk);
+  const corner = (s) => {   // quadratic from the slope (0.72 sh) round to the side (0.99 sh, 0.12 below)
+    const P0 = [0.72 * sh, slope(0.72 * sh)], C = [0.99 * sh, slope(0.99 * sh)], P1 = [0.99 * sh, slope(0.99 * sh) - 0.12];
+    return [0, 0.25, 0.5, 0.75, 1].map((t) => { const a = (1 - t) ** 2, m = 2 * t * (1 - t), z = t * t; return at(b, s * (a * P0[0] + m * C[0] + z * P1[0]), a * P0[1] + m * C[1] + z * P1[1]); });
+  };
+  const side = (s) => [at(b, s * sh * 0.97, T - 0.34), ...corner(s).reverse(), at(b, s * nk, T - 0.04)];
+  const L = side(-1), R = side(1).reverse(), out = [at(b, -hp * 1.02, hem), ...L, ...R, at(b, hp * 1.02, hem)];
+  out.shoulders = { [-1]: L.slice(3), [1]: R.slice(0, 4) };   // the neck to halfway round the corner, each side
+  return out;
 }
 function drawTorso(g, b, c, body, ink) {
   const B = BUILD[b.build], T = B.torso, sh = B.shoulder * b.width, hp = B.hip * b.width;
@@ -358,7 +369,7 @@ function drawTorso(g, b, c, body, ink) {
   g.save(); poly(g, pts); g.closePath(); g.clip();
   const away = b.turn > 0.3 ? -b.face : 1, k = 0.28 + 0.25 * b.turn;
   g.fillStyle = shade(c.top, 0.3);
-  poly(g, [at(b, away * sh * (1 - 2 * k), T - 0.34), at(b, away * sh * 1.3, T - 0.34), at(b, away * hp * 1.3, hem - 0.1), at(b, away * hp * (1 - 2 * k), hem - 0.1)]); g.closePath(); g.fill();
+  poly(g, [at(b, away * sh * (1 - 2 * k), T - 0.42), at(b, away * sh * 1.3, T - 0.42), at(b, away * hp * 1.3, hem - 0.1), at(b, away * hp * (1 - 2 * k), hem - 0.1)]); g.closePath(); g.fill();
   g.restore();
   if (body.top !== "dress") {   // the top's hem throws a shadow on the skirt or trousers
     g.save(); g.globalAlpha = 0.25; g.fillStyle = INK; poly(g, [at(b, -hp * 1.05, hem), at(b, hp * 1.05, hem), at(b, hp * 1.08, hem - 0.08), at(b, -hp * 1.08, hem - 0.08)]); g.closePath(); g.fill(); g.restore();
@@ -409,10 +420,10 @@ export function drawBody(g, character, pose, { x, ground, size, face = 1, turn =
     // the sleeve's top repainted without its outline inside the torso, so the sleeve flows out of the shoulder
     const B = BUILD[b.build], [sh, el] = l.arm, w = B.arm * b.hh;
     g.save(); poly(g, torsoOutline(b)); g.closePath(); g.clip();
-    const pit = add(sh, mul(sub(el, sh), 0.6));
+    const pit = add(sh, mul(sub(el, sh), character.body.top === "tshirt" ? 0.22 : 0.6));   // its round end stays short of a short sleeve's hem
     taper(g, [sh, pit], [w * 1.1 + ink * 1.6, w * 0.97 + ink * 1.6], c.top, 0); g.restore();
     const o = torsoOutline(b, character.body);   // the shoulder slope (outer corner to the neck) inked again over it
-    g.strokeStyle = INK; g.lineWidth = ink; g.lineJoin = "round"; g.lineCap = "round"; poly(g, l.side * Math.sign(b.side[0] || 1) < 0 ? o.slice(3, 5) : o.slice(5, 7)); g.stroke();
+    g.strokeStyle = INK; g.lineWidth = ink; g.lineJoin = "round"; g.lineCap = "round"; poly(g, o.shoulders[l.side * Math.sign(b.side[0] || 1) < 0 ? -1 : 1]); g.stroke();
     const n = norm(sub(el, sh)), q = mul([-n[1], n[0]], -l.side * Math.sign(b.side[0] || 1)), top = add(sh, mul(q, 0.1 * w));   // a fine crease from the shoulder towards the armpit
     g.strokeStyle = INK; g.lineWidth = ink * 0.45; g.lineCap = "round"; poly(g, [add(top, mul(n, -0.1 * w)), add(add(pit, mul(q, w * 0.42)), mul(n, -0.25 * w))]); g.stroke();
   }
