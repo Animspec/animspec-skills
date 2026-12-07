@@ -6,12 +6,12 @@ compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux.
 metadata:
   author: tosin2013
   version: "0.1"
-  animspec: "0.17.0"
+  animspec: "0.18.0"
 ---
 
 # animspec podcast
 
-A conversation, on screen. Set up a project like the other skills: `npm init -y`, `npm install animspec@0.17.0 @napi-rs/canvas@1.0.11`, then
+A conversation, on screen. Set up a project like the other skills: `npm init -y`, `npm install animspec@0.18.0 @napi-rs/canvas@1.0.11`, then
 `cp -R "$S/scripts" ./scripts` (Node finds packages from the script's own folder, so the scripts must sit beside
 `node_modules`) and `node scripts/doctor.mjs`. Commands below run from the project folder.
 

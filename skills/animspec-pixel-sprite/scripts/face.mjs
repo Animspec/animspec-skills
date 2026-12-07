@@ -8,10 +8,13 @@
 // The same words always draw the same face. Print screens (screentone, Ben-Day dots) need animspec 0.18.0 or later
 // (vocabulary 33); on older versions the shading is flat and a note says so. Front view only: run the head-model
 // turnaround (animspec-character, references/head-model.md) before drawing a face turned.
+import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { createCanvas } from "@napi-rs/canvas";
 import { drawSpec, getPrimitive, resolveFontFamily, sanitizeLayer, validateAnimSpec, VOCABULARY_VERSION } from "animspec";
 import { Pen, oval, mirror } from "./pen.mjs";
+import { checkFlash } from "./check-flash.mjs";
+import { visemeAt } from "./track.mjs";
 
 export const FACE_PARTS = {
   shape: ["oval", "round", "square"],
@@ -23,6 +26,11 @@ export const FACE_PARTS = {
 };
 export const FACE_STYLES = ["manga", "pop"];
 export const DEFAULT_FACE = { shape: "oval", hair: "bob", eyes: "almond", expression: "neutral", extras: [], colours: {} };
+/** Mouth shapes for speech. "rest" keeps the expression's own mouth. */
+export const MOUTHS = ["rest", "closed", "small", "a", "e", "i", "o", "u"];
+/** animspec's 15 visemes (0 silence, 1 PP, 2 FF, 3 TH, 4 DD, 5 kk, 6 CH, 7 SS, 8 nn, 9 RR, 10 aa, 11 E, 12 ih, 13 oh,
+ *  14 ou) to a mouth shape. */
+export const VISEME_MOUTH = ["rest", "closed", "small", "small", "small", "small", "e", "e", "small", "o", "a", "e", "i", "o", "u"];
 /** Screens need halftone (animspec vocabulary 33). */
 export const HAS_SCREENS = VOCABULARY_VERSION >= 33;
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -107,7 +115,7 @@ export function faceGeometry(f) {
   const s = SHAPE[f.shape], L = 500 - s.hw, R = 500 + s.hw, k = s.hw / 228;
   const contourLine = `M ${L} 430 C ${L} ${s.jy} ${500 - s.jw} ${s.cy - 12} 500 ${s.cy} C ${500 + s.jw} ${s.cy - 12} ${R} ${s.jy} ${R} 430`;
   const h = HAIR[f.hair], w = (d) => (d ? widen(d, k) : null);
-  const e = EYE[f.eyes], lid = LID[f.expression], eh = Math.round(e.eh * lid);
+  const e = EYE[f.eyes], lid = LID[f.expression], blink = Math.min(1, Math.max(0, f.blink ?? 0)), eh = Math.max(2, Math.round(e.eh * lid * (1 - blink)));
   return {
     k, L, R, cy: s.cy, contourLine, contour: `${contourLine} C ${R} 240 ${L} 240 ${L} 430 Z`,
     neck: `M 438 ${s.cy - 80} L 438 900 L 562 900 L 562 ${s.cy - 80} Z`,
@@ -115,13 +123,22 @@ export function faceGeometry(f) {
     neckShadow: `M 430 ${s.cy - 60} C 470 ${s.cy} 530 ${s.cy} 570 ${s.cy - 60} L 570 860 L 430 860 Z`,
     hair: { back: w(h.back), backLine: w(h.backLine), front: w(h.front), lines: h.lines.map(w), edge: w(h.edge), strands: h.strands.map(w), shadow: h.shadow, shine: h.shine },
     foreheadShadow: widen("M 262 440 C 330 500 670 500 738 440 L 738 380 L 262 380 Z", k),
-    eye: { x: [398, 602], y: 548, ew: e.ew, eh, ir: Math.round(e.ir * (f.expression === "surprised" ? 0.8 : 1)) },
+    eye: { x: [398, 602], y: 548, ew: e.ew, eh, open: e.eh * lid, closed: eh <= 6, ir: Math.round(e.ir * (f.expression === "surprised" ? 0.8 : 1)) },
     mouthY: s.cy - 100,
   };
 }
 
 function mouth(f, g) {
   const y = g.mouthY;
+  if (f.mouth && f.mouth !== "rest") return {
+    closed: { line: `M 462 ${y + 4} C 484 ${y + 8} 516 ${y + 8} 538 ${y + 4}` },
+    small: { shape: oval(500, y + 6, 22, 9) },
+    a: { shape: `M 452 ${y - 6} C 474 ${y - 12} 526 ${y - 12} 548 ${y - 6} C 554 ${y + 60} 446 ${y + 60} 452 ${y - 6} Z` },
+    e: { shape: `M 446 ${y - 2} C 474 ${y - 8} 526 ${y - 8} 554 ${y - 2} C 540 ${y + 22} 460 ${y + 22} 446 ${y - 2} Z` },
+    i: { shape: `M 450 ${y - 6} C 476 ${y + 2} 524 ${y + 2} 550 ${y - 6} C 540 ${y + 24} 460 ${y + 24} 450 ${y - 6} Z` },
+    o: { shape: oval(500, y + 10, 26, 32) },
+    u: { shape: oval(500, y + 6, 13, 15) },
+  }[f.mouth];
   return {
     neutral: { line: `M 466 ${y} C 488 ${y + 8} 512 ${y + 8} 534 ${y}`, lips: `M 442 ${y} C 470 ${y - 16} 488 ${y - 10} 500 ${y - 2} C 512 ${y - 10} 530 ${y - 16} 558 ${y} C 532 ${y + 40} 468 ${y + 40} 442 ${y} Z` },
     happy: { shape: `M 438 ${y - 10} C 470 ${y + 4} 530 ${y + 4} 562 ${y - 10} C 552 ${y + 50} 448 ${y + 50} 438 ${y - 10} Z` },
@@ -150,7 +167,7 @@ export function drawFills(p, f, style, { screens = HAS_SCREENS } = {}) {
   if (g.hair.back) { p.fill(g.hair.back, c.hair); p.stroke(g.hair.backLine, manga ? 10 : 16, { outline: true, swell: 0.45, wobble: 0.3, taper: [0, 0] }); }
   p.fill(g.neck, c.skin); p.fill(g.body, c.body); p.fill(g.contour, c.skin);
   if (!manga && f.extras.includes("blush")) for (const x of [352, 648]) p.fill(oval(x, 650, 44, 22), "#f6a0a8");
-  for (const x of e.x) {
+  for (const x of e.closed ? [] : e.x) {
     const white = oval(x, e.y, e.ew, e.eh), ix = x + (x < 500 ? 6 : -6);
     p.fill(white, "#ffffff");
     p.fill(oval(ix, e.y + 4, e.ir, e.ir * 1.2), c.iris, white);
@@ -177,10 +194,15 @@ export function drawInk(p, f, style) {
   for (const d of brows(f, g)) p.stroke(d, w(f.expression === "angry" ? 8 : 5, 12), { taper: [0.3, 0.6], ...flat });
   // eyes: an upper lash with a flick at the outer corner, a lower lid, the iris ring
   const top = e.eh + 9;
+  if (e.closed) {   // a shut eye: one lash curve, bowed down, with the flick at the outer corner
+    for (const d of both(`M ${ex - e.ew} ${e.y - 6} C ${ex - e.ew + 26} ${e.y + 12} ${ex + e.ew - 24} ${e.y + 12} ${ex + e.ew} ${e.y - 6}`)) p.stroke(d, w(14, 16), { taper: [0.1, 0.4], ...flat });
+    for (const d of both(`M ${ex - e.ew} ${e.y - 6} L ${ex - e.ew - 18} ${e.y - 16}`)) p.stroke(d, w(8, 12), { taper: [0, 0.9], ...flat });
+  } else {
   for (const d of both(`M ${ex - e.ew} ${e.y - 4} C ${ex - e.ew + 24} ${e.y - top} ${ex + e.ew - 22} ${e.y - top - 2} ${ex + e.ew} ${e.y - 10}`)) p.stroke(d, w(16, 18), { taper: [0.05, 0.5], ...flat });
   for (const d of both(`M ${ex - e.ew} ${e.y - 4} L ${ex - e.ew - 18} ${e.y - 20}`)) p.stroke(d, w(8, 12), { taper: [0, 0.9], ...flat });
   if (!manga) for (const i of [0, 1, 2]) for (const d of both(`M ${ex - e.ew + 10 + i * 18} ${e.y - e.eh - 2 - i * 3} L ${ex - e.ew + 2 + i * 18} ${e.y - e.eh - 26 - i * 3}`)) p.stroke(d, 6, { taper: [0, 0.9], ...flat });
   for (const d of both(`M ${ex - e.ew + 14} ${e.y + e.eh - 6} C ${ex - 10} ${e.y + e.eh + 6} ${ex + 20} ${e.y + e.eh + 6} ${ex + e.ew - 10} ${e.y + e.eh - 10}`)) p.stroke(d, 4.5, { taper: [0.35, 0.35], ...flat });
+  }
   // nose and mouth
   if (manga) p.stroke(`M 506 ${g.mouthY - 92} L 494 ${g.mouthY - 68}`, 4.5, { taper: [0.2, 0.2], ...flat });
   else p.stroke(`M 500 ${g.mouthY - 128} C 490 ${g.mouthY - 92} 482 ${g.mouthY - 68} 500 ${g.mouthY - 56} C 512 ${g.mouthY - 50} 524 ${g.mouthY - 56} 530 ${g.mouthY - 64}`, 8, { taper: [0.2, 0.3], ...flat });
@@ -201,7 +223,7 @@ export function drawInk(p, f, style) {
 /** The print screens for a style: each a halftone layer, its ink, and the shapes it is cut to. */
 export function faceScreens(f, style) {
   const g = faceGeometry(f), under = [g.contour, g.neck, g.body], hair = [], m = mouth(f, g);
-  const features = [...g.eye.x.map((x) => oval(x, g.eye.y, g.eye.ew, g.eye.eh)), ...(m.shape ? [m.shape] : []), ...(style === "pop" && m.lips ? [m.lips] : [])];
+  const features = [...(g.eye.closed ? [] : g.eye.x.map((x) => oval(x, g.eye.y, g.eye.ew, g.eye.eh))), ...(m.shape ? [m.shape] : []), ...(style === "pop" && m.lips ? [m.lips] : [])];
   if (style === "manga") {
     const dots = (level, cell = 0.009) => ({ mode: "screen-dots", cell, level }), ink = INK;
     if (g.hair.back) hair.push({ layer: dots(0.42), ink, add: [g.hair.back], minus: under });
@@ -247,9 +269,13 @@ function screenCanvas(sc, seed) {
 }
 
 /** Draw a face. Returns { canvas, notes }. background: "auto" (focus lines for manga, a starburst for pop), "plain" or "none". */
-export function drawPortrait(input, { style = "manga", size = S, background = "auto", seed = 7, screens = HAS_SCREENS } = {}) {
+/** state: { mouth (MOUTHS), blink (0 open .. 1 shut), expression } for one frame of animation. */
+export function drawPortrait(input, { style = "manga", size = S, background = "auto", seed = 7, screens = HAS_SCREENS, state = {} } = {}) {
   if (!FACE_STYLES.includes(style)) throw new Error(`unknown style "${style}" (known: ${FACE_STYLES.join(", ")})`);
-  const { face: f } = typeof input === "string" ? parseFace(input) : normalizeFace(input), notes = [];
+  const { face: base } = typeof input === "string" ? parseFace(input) : normalizeFace(input), notes = [];
+  if (state.mouth != null && !MOUTHS.includes(state.mouth)) throw new Error(`unknown mouth "${state.mouth}" (known: ${MOUTHS.join(", ")})`);
+  if (state.expression != null && !FACE_PARTS.expression.includes(state.expression)) throw new Error(`unknown expression "${state.expression}"`);
+  const f = { ...base, ...(state.expression ? { expression: state.expression } : {}), mouth: state.mouth ?? "rest", blink: state.blink ?? 0 };
   if (!screens) notes.push(`flat shading: print screens need animspec 0.18.0 or later (this is vocabulary ${VOCABULARY_VERSION})`);
   const manga = style === "manga", out = createCanvas(S, S), g = out.getContext("2d");
   if (background === "none") { /* transparent: the caller's page shows through */ }
@@ -263,7 +289,7 @@ export function drawPortrait(input, { style = "manga", size = S, background = "a
   g.drawImage(penCanvas((p) => drawInk(p, f, style), seed), 0, 0);
   // catchlights on top; manga adds a second one and a shine band on round hair
   g.fillStyle = "#ffffff";
-  for (const x of geo.eye.x) {
+  for (const x of geo.eye.eh >= 12 ? geo.eye.x : []) {
     const r = geo.eye.ir * (manga ? 0.36 : 0.3);
     g.beginPath(); g.arc(x - 6, geo.eye.y - Math.min(14, geo.eye.eh * 0.4), r, 0, Math.PI * 2); g.fill();
     if (manga && geo.eye.eh >= 30) { g.beginPath(); g.arc(x + 14, geo.eye.y + geo.eye.eh * 0.45, r * 0.42, 0, Math.PI * 2); g.fill(); }
@@ -272,10 +298,10 @@ export function drawPortrait(input, { style = "manga", size = S, background = "a
     g.strokeStyle = "#ffffff"; g.lineCap = "round"; g.lineWidth = 9;
     for (let i = 0; i < 7; i++) { const a = Math.PI * (1.18 + i * 0.095); g.beginPath(); g.ellipse(500, 470, 226 * geo.k, 238, 0, a, a + Math.PI * 0.06); g.stroke(); }
   }
-  if (size === S) return { canvas: out, face: f, notes };
+  if (size === S) return { canvas: out, face: base, notes };
   const small = createCanvas(size, size);
   small.getContext("2d").drawImage(out, 0, 0, size, size);
-  return { canvas: small, face: f, notes };
+  return { canvas: small, face: base, notes };
 }
 
 /** Twelve faces that between them use every part. */
@@ -310,6 +336,56 @@ export function faceSheet({ style = "manga", faces = SAMPLE_FACES, tile = 300, s
   return c;
 }
 
+// ---- animation -------------------------------------------------------------------------------------------------
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+/** Blink times: every 2.2-5 s, seeded, so the same face blinks the same way every render. */
+export function blinkTimes(duration, seed = 7) { const r = rng(seed), out = []; for (let t = 0.8 + r() * 1.5; t < duration - 0.3; t += 2.2 + r() * 2.8) out.push(+t.toFixed(3)); return out; }
+/** How shut the eyes are at t: a blink closes over 2 frames, holds 1, opens over 2 (about 0.2 s at 24 fps). */
+export function blinkAt(times, t, fps = 24) {
+  const d = 1 / fps;
+  for (const b of times) { const k = (t - b) / d; if (k >= 0 && k < 5) return [0.5, 1, 1, 0.5, 0.2][Math.floor(k)]; }
+  return 0;
+}
+/** expressions: [{ t, expression }] (sorted or not); the last one at or before t wins, else the face's own. */
+export function expressionAt(expressions = [], t) { let e = null; for (const x of [...expressions].sort((a, b) => a.t - b.t)) if (x.t <= t) e = x.expression; return e; }
+/** Each frame's state, from word timings (speech), expression changes and blinks. */
+export function faceTimeline({ words = [], expressions = [], duration, fps = 24, seed = 7 }) {
+  const end = duration ?? Math.max(1, ...words.map((w) => w.t1 + 0.8)), blinks = blinkTimes(end, seed), frames = [];
+  for (let i = 0, n = Math.round(end * fps); i < n; i++) {
+    const t = i / fps;
+    frames.push({ mouth: VISEME_MOUTH[visemeAt(words, t)] ?? "rest", blink: blinkAt(blinks, t, fps), expression: expressionAt(expressions, t) });
+  }
+  return frames;
+}
+/** Parse "0:neutral, 2.5:happy" into [{ t, expression }]. */
+export function parseExpressions(text = "") {
+  return String(text).split(",").map((x) => x.trim()).filter(Boolean).map((x) => {
+    const m = x.match(/^([\d.]+)\s*:\s*(\w+)$/); if (!m) throw new Error(`expression change "${x}" should be seconds:expression`);
+    if (!FACE_PARTS.expression.includes(m[2])) throw new Error(`unknown expression "${m[2]}" (known: ${FACE_PARTS.expression.join(", ")})`);
+    return { t: Number(m[1]), expression: m[2] };
+  });
+}
+/** A talking, blinking face as an MP4 (square). Frames are cached by state, so only distinct states are drawn.
+ *  Kept under its name only if it passes the flash check. */
+export async function renderTalk(input, out, { words = [], expressions = [], audio, style = "manga", size = 720, fps = 24, seed = 7, background = "auto" } = {}) {
+  const duration = audio ? Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", audio]).toString()) : undefined;
+  const frames = faceTimeline({ words, expressions, duration, fps, seed }), cache = new Map();
+  const unchecked = out.replace(/\.mp4$/i, "") + ".unchecked.mp4", audioIn = audio ? ["-i", audio] : ["-f", "lavfi", "-t", String(frames.length / fps), "-i", "anullsrc=r=48000:cl=stereo"];
+  const ff = spawn("ffmpeg", ["-nostdin", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${size}x${size}`, "-r", String(fps), "-i", "-", ...audioIn, "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest", unchecked]);
+  let err = ""; ff.stderr.on("data", (d) => (err += d));
+  const done = new Promise((ok, no) => { ff.on("error", no); ff.on("close", (c) => (c ? no(new Error(`ffmpeg exited ${c}: ${err.slice(-300)}`)) : ok())); });
+  for (const st of frames) {
+    const key = `${st.expression}|${st.mouth}|${st.blink}`;
+    if (!cache.has(key)) { const c = drawPortrait(input, { style, size, seed, background, state: st }).canvas; cache.set(key, Buffer.from(c.getContext("2d").getImageData(0, 0, size, size).data.buffer)); }
+    if (!ff.stdin.write(cache.get(key))) await new Promise((r) => ff.stdin.once("drain", r));
+  }
+  ff.stdin.end(); await done;
+  const flash = await checkFlash(unchecked);
+  if (!flash.pass) return { video: unchecked, pass: false, hits: flash.hits.slice(0, 5) };
+  fs.renameSync(unchecked, out);
+  return { video: out, pass: true, frames: frames.length, seconds: +(frames.length / fps).toFixed(3), drawn: cache.size };
+}
+
 // ---- command line -----------------------------------------------------------------------------------------------
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [cmd, ...rest] = process.argv.slice(2), flag = (n, d) => { const i = rest.indexOf(`--${n}`); return i < 0 ? d : rest[i + 1]; };
@@ -335,5 +411,17 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(out);
     process.exit(0);
   }
-  fail('usage: face.mjs parts | draw "<face>" <out.png> [--style manga|pop] [--size N] [--plain] | sheet <out.png> [--style manga|pop]', 2);
+  if (cmd === "talk") {
+    const [text, wordsFile, out] = rest;
+    if (!text || !wordsFile || !out) fail('usage: face.mjs talk "<face>" <words.json> <out.mp4> [--audio voice.wav] [--expressions "0:neutral,2.5:happy"] [--style manga|pop] [--size 720] [--plain]', 2);
+    const { face, problems } = parseFace(text);
+    if (problems.length) fail(problems.join("\n       "), 2);
+    const w = JSON.parse(fs.readFileSync(wordsFile, "utf8")), words = Array.isArray(w) ? w : w.words ?? [];
+    let expressions; try { expressions = parseExpressions(flag("expressions", "")); } catch (e) { fail(e.message, 2); }
+    const r = await renderTalk(face, out, { words, expressions, audio: flag("audio"), style, size: Number(flag("size", 720)), background: rest.includes("--plain") ? "plain" : "auto" });
+    if (!r.pass) fail(`flash check failed; kept as ${r.video}: ${JSON.stringify(r.hits)}`, 3);
+    console.log(`${out}: ${r.seconds} s, ${r.frames} frames (${r.drawn} distinct drawn), flash check passed`);
+    process.exit(0);
+  }
+  fail('usage: face.mjs parts | draw "<face>" <out.png> [--style manga|pop] [--size N] [--plain] | sheet <out.png> [--style manga|pop] | talk "<face>" <words.json> <out.mp4> [--audio voice.wav] [--expressions ...]', 2);
 }

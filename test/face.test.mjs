@@ -61,3 +61,48 @@ test("face sheet and command line", () => {
   assert.equal(bad.status, 2); assert.match(bad.stderr, /curly/);
   assert.equal(spawnSync("node", [CLI, "draw", "oval", out, "--style", "noir"]).status, 2);
 });
+
+import { MOUTHS, VISEME_MOUTH, faceTimeline, parseExpressions, blinkTimes, renderTalk } from "../packages/kit/src/face.mjs";
+
+test("talking faces: every mouth shape and a shut eye draw differently from the resting face", () => {
+  const rest = png(drawPortrait("oval, bob hair, large eyes", { size: 200, background: "plain", screens: false }));
+  const seen = new Set([rest.toString("base64")]);
+  for (const mouth of MOUTHS.slice(1)) {
+    const b = png(drawPortrait("oval, bob hair, large eyes", { size: 200, background: "plain", screens: false, state: { mouth } })).toString("base64");
+    assert.ok(!seen.has(b), `mouth ${mouth} looks like another`); seen.add(b);
+  }
+  assert.ok(!seen.has(png(drawPortrait("oval, bob hair, large eyes", { size: 200, background: "plain", screens: false, state: { blink: 1 } })).toString("base64")));
+  assert.throws(() => drawPortrait("oval", { state: { mouth: "q" } }), /unknown mouth/);
+  assert.equal(VISEME_MOUTH.length, 15);
+  for (const m of VISEME_MOUTH) assert.ok(MOUTHS.includes(m));
+});
+
+test("faces: animation state works with a transparent background", () => {
+  for (const style of ["manga", "pop"]) {
+    const options = { style, size: 200, background: "none", screens: false };
+    const rest = drawPortrait("oval, bob hair, large eyes", options);
+    const talking = drawPortrait("oval, bob hair, large eyes", { ...options, state: { mouth: "a", blink: 1, expression: "happy" } });
+    assert.equal(talking.canvas.getContext("2d").getImageData(0, 0, 1, 1).data[3], 0);
+    assert.ok(!png(rest).equals(png(talking)));
+  }
+});
+
+test("talking faces: the timeline follows words, expressions and seeded blinks", () => {
+  const words = [{ t0: 0.5, t1: 0.9, text: "hello" }, { t0: 1.0, t1: 1.4, text: "moon" }];
+  const f = faceTimeline({ words, expressions: parseExpressions("0:neutral, 1.2:happy"), duration: 6, fps: 24 });
+  assert.equal(f.length, 144);
+  assert.equal(f[0].mouth, "rest"); assert.equal(f[14].mouth, "e"); assert.equal(f[26].mouth, "o");
+  assert.equal(f[10].expression, "neutral"); assert.equal(f[30].expression, "happy");
+  assert.ok(f.some((x) => x.blink === 1), "no blink in six seconds");
+  assert.deepEqual(blinkTimes(20, 3), blinkTimes(20, 3));
+  assert.notDeepEqual(blinkTimes(20, 3), blinkTimes(20, 4));
+  assert.throws(() => parseExpressions("1:smug"), /unknown expression/);
+  assert.throws(() => parseExpressions("happy"), /seconds:expression/);
+});
+
+test("talking faces: renderTalk writes a checked video, drawing each state once", { skip: spawnSync("ffmpeg", ["-version"]).status !== 0 && "needs ffmpeg" }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "talk-")), out = path.join(dir, "t.mp4");
+  const r = await renderTalk("round, spiky hair", out, { words: [{ t0: 0.2, t1: 0.6, text: "hi" }], size: 160, fps: 12, screens: false });
+  assert.ok(r.pass); assert.ok(fs.existsSync(out));
+  assert.equal(r.frames, 17); assert.ok(r.drawn < r.frames);
+});

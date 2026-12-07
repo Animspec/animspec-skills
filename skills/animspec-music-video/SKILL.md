@@ -6,7 +6,7 @@ compatibility: Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux. 
 metadata:
   author: tosin2013
   version: "0.1"
-  animspec: "0.17.0"
+  animspec: "0.18.0"
 ---
 
 # animspec music video
@@ -34,7 +34,7 @@ project's dependencies, so create one first:
 
 ```bash
 mkdir ~/videos/my-project && cd ~/videos/my-project && npm init -y
-npm install animspec@0.17.0 @napi-rs/canvas@1.0.11
+npm install animspec@0.18.0 @napi-rs/canvas@1.0.11
 node --version; ffmpeg -version | head -1; ffprobe -version | head -1
 S=/path/to/animspec-music-video          # this skill's folder
 cp -R "$S/scripts" ./scripts           # the scripts beside node_modules (copy again after updating the skill)
@@ -96,6 +96,8 @@ are **absolute song frames**; animation inside a clip, `startFrame` and camera f
 start from the clip's first frame. The renderer refuses anything else. Binds, camera,
 transitions, colour and the known traps are in
 [references/spec-grammar.md](references/spec-grammar.md): read it before the first spec.
+For 3D sections (`mesh3d`: a terrain curtain or a spinning globe), use the tested recipes in
+[references/3d.md](references/3d.md); it also says what mesh3d can't do.
 
 Select primitives and read their params first. `contrib` types such as
 `type-reveal` and `line-chart` appear only when named:

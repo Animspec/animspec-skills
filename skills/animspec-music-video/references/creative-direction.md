@@ -18,7 +18,7 @@ Not one idea in three colours. Take each from a different family:
 |---|---|---|
 | Object or place | one thing that changes | `image` with your art, `led`, `dither`, `gridhorizon` |
 | Words | type, scale, rhythm, silence | `type-reveal`, `quote-card`, `chapter-card`, `text` |
-| Abstract space | shape, light, depth | `tunnel`, `plasma`, `mesh3d`, `rings`, `emitter` |
+| Abstract space | shape, light, depth | `tunnel`, `plasma`, `mesh3d` ([3d.md](3d.md)), `rings`, `emitter` |
 | Data or machine | a system watching or failing | `barcode`, `scan`, `crosshair`, `noise`, `graph` |
 | Drawn pixels | anything you can draw at 64 × 36, animated | `grid` patterns ([pixel-art.md](pixel-art.md)) |
 | Characters | someone who acts | `stickman`, `sprite`, `rig`, or your own in pixels |
