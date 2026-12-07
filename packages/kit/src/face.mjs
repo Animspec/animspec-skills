@@ -313,8 +313,18 @@ function mouth(f, g) {
   }[f.expression];
 }
 
+/** Where the fringe ends above the eye, or -Infinity with no fringe there. */
+function fringeAbove(g) {
+  if (!g.hair.edge) return -Infinity;
+  const pts = flatten(g.hair.edge, 32).flatMap((sp) => sp.pts).filter(([x]) => Math.abs(x - 398) < 60);
+  return pts.length ? Math.max(...pts.map((q) => q[1])) : -Infinity;
+}
 function brows(f, g) {
-  const by = g.eye.y - g.eye.eh - 30;
+  // above the eye; if the fringe would hide them, just below its edge (never closer than 14 to the lash line)
+  const base = g.eye.y - g.eye.eh - 30, lowest = g.eye.y - g.eye.eh - 14, fr = fringeAbove(g);
+  return browPaths(f, fr + 22 > base ? Math.min(fr + 22, lowest) : base);
+}
+function browPaths(f, by) {
   const d = {
     neutral: `M 340 ${by} C 370 ${by - 14} 410 ${by - 16} 446 ${by - 6}`,
     happy: `M 338 ${by - 6} C 366 ${by - 26} 412 ${by - 28} 446 ${by - 14}`,
@@ -367,7 +377,12 @@ export function drawInk(p, f, style) {
   p.stroke(g.hair.edge, w(8, 12), { taper: [0.05, 0.05], wobble: 0.3 });
   if (g.hair.side) p.stroke(g.hair.side, w(8, 12), { taper: [0.05, 0.05], wobble: 0.3 });
   for (const d of g.hair.strands) p.stroke(d, w(6, 8), { taper: [0.15, 0.85], wobble: 0.3 });
-  for (const d of brows(f, g).filter((_, i) => e.vis[i]).map(F)) p.stroke(d, w(f.expression === "angry" ? 8 : 5, 12), { taper: [0.3, 0.6], ...flat });
+  // brows still under the fringe (no room below it) are drawn over the hair, with a thin skin-coloured edge
+  const browW = w(f.expression === "angry" ? 10 : 8, f.expression === "angry" ? 22 : 18), overHair = fringeAbove(g) + 22 > g.eye.y - g.eye.eh - 14;
+  for (const d of brows(f, g).filter((_, i) => e.vis[i]).map(F)) {
+    if (overHair) p.stroke(d, browW + 10, { taper: [0.3, 0.6], ...flat, color: style === "manga" ? "#ffffff" : f.colours.skin ?? POP.skin });
+    p.stroke(d, browW, { taper: [0.3, 0.6], ...flat });
+  }
   // eyes: an upper lash with a flick at the outer corner, a lower lid, the iris ring
   const top = e.eh + 9;
   if (e.closed) {   // a shut eye: one lash curve, bowed down, with the flick at the outer corner

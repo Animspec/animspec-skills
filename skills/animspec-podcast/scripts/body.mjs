@@ -165,7 +165,7 @@ export function bodyBones(pose, { x, ground, size, face = 1, build = "standard",
   const limbs = [];
   for (const i of [0, 1]) {
     const sgn = i === 1 ? face : -face;   // the front limb (1) on the side the figure faces
-    const shoulder = add(add(neck, mul(up, -0.14 * hh)), mul(side, sgn * (B.shoulder - B.arm / 2) * (1 - 0.92 * tw) * hh));   // side-on both shoulders meet near the middle
+    const shoulder = add(add(neck, mul(up, -0.19 * hh)), mul(side, sgn * (B.shoulder - B.arm / 2) * (1 - 0.92 * tw) * hh));   // side-on both shoulders meet near the middle
     let ua = view(dir(1 + 4 * i), TURN.arm), fa = view(dir(2 + 4 * i), TURN.arm);
     // A raised arm that folds back over the head (right in profile) would cover the face from the front: swing that
     // part out to the figure's own side instead, so a wave or a cheer happens beside the head.
@@ -317,10 +317,11 @@ function drawLimbSet(g, b, l, kind, c0, body, ink, far = 0) {
   }
   // the hand: a mitt along the forearm with a thumb on the side towards the body
   const n = norm(sub(hand, el)), q = [-n[1], n[0]], r = B.hand * hh, hc = add(hand, mul(n, r * 0.35));
-  const inSide = l.side > 0 ? -1 : 1, th = add(hc, add(mul(q, inSide * r * 0.75), mul(n, -r * 0.15)));
+  const inSide = l.side > 0 ? -1 : 1;
   g.fillStyle = c.skin; g.strokeStyle = INK; g.lineWidth = ink;
-  g.beginPath(); g.ellipse(th[0], th[1], r * 0.42, r * 0.28, Math.atan2(n[1], n[0]) - 0.6 * inSide, 0, Math.PI * 2); g.fill(); g.stroke();
   g.beginPath(); g.ellipse(hc[0], hc[1], r * 1.08, r * 0.86, Math.atan2(n[1], n[0]), 0, Math.PI * 2); g.fill(); g.stroke();
+  const thumb = add(hc, add(mul(q, inSide * r * 0.55), mul(n, -r * 0.2)));
+  g.lineWidth = ink * 0.55; g.beginPath(); g.ellipse(thumb[0], thumb[1], r * 0.38, r * 0.24, Math.atan2(n[1], n[0]) - 0.5 * inSide, 0, Math.PI * 2); g.fill(); g.stroke();
 }
 function drawTorso(g, b, c, body, ink) {
   const B = BUILD[b.build], T = B.torso, sh = B.shoulder * b.width, hp = B.hip * b.width;
@@ -372,12 +373,13 @@ export function drawBody(g, character, pose, { x, ground, size, face = 1, turn =
   // Draw order follows the pose: an arm swung behind the body plane goes under the torso, otherwise over it. Turned
   // side-on (walking), the far arm is behind the body and the near arm in front of it.
   if (b.turn > 0.5) { back.front = false; front.front = true; }
+  else for (const l of [back, front]) if (dot(norm(sub(l.arm[1], l.arm[0])), b.up) < -0.7) l.front = true;   // arms hanging at the sides: both over the clothes, alike
   const far = (l) => (l === back ? Math.min(1, b.turn * 1.4) : 0);
   for (const l of [back, front]) if (!l.front) drawLimbSet(g, b, l, "arm", c, character.body, ink, far(l));
   for (const l of [back, front]) drawLimbSet(g, b, l, "leg", c, character.body, ink, far(l));
   drawTorso(g, b, c, character.body, ink);
-  tube(g, [b.neck, b.chin], 0.24 * b.hh, c.skin, ink);
-  g.save(); g.globalAlpha = 0.25; g.strokeStyle = INK; g.lineCap = "butt"; g.lineWidth = 0.24 * b.hh;   // the chin's shadow on the neck
+  tube(g, [b.neck, b.chin], 0.2 * b.hh, c.skin, ink);
+  g.save(); g.globalAlpha = 0.25; g.strokeStyle = INK; g.lineCap = "butt"; g.lineWidth = 0.2 * b.hh;   // the chin's shadow on the neck
   poly(g, [b.chin, add(b.chin, mul(sub(b.neck, b.chin), 0.45))]); g.stroke(); g.restore();
   g.save(); g.translate(b.chin[0], b.chin[1]); g.rotate(b.headAngle); g.scale(sc, sc);
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";   // the cached head is drawn large and scaled down
