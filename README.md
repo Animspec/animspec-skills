@@ -8,7 +8,7 @@ kit they share.
 | `packages/kit/src` | the shared kit: timing, signal tracks, rendering, flash screening, look stills, 16-bit art (shading, palettes, lettering, tiling, stages), pixel sprites and tile maps, scenes, audio plans and mixing, a chip synth |
 | `skills/animspec-music-video` | long and short music videos |
 | `skills/animspec-documentary` | documentaries with sourced claims, narrated by one voice or several (a host and a guest, two presenters) |
-| `skills/animspec-character` | reusable characters: cartoon-era packs drawn with the pen (rigged to move on the beat and talk or sing), and anime-style stills from one head model |
+| `skills/animspec-character` | reusable characters, three ways: a **custom Pen rig** by default (a drawing in a cartoon era with named controls, keyed moves on the beat, talking or singing mouths, and walks that travel with planted feet); **characters from named parts** (`body.mjs`: a manga or pop face on a body that walks, waves, points, turns to profile and talks to Kokoro word timings, alone or as a cast); and **manga or anime close-ups** drawn with the Pen from one head model (turnaround checked, blinks, glances, tilts, mouth shapes) |
 | `skills/animspec-pixel-sprite` | original pixel-art characters and any 16-bit screen (puzzle, platformer, shmup, Mode 7 racing, RPG...): SNES-era palettes, a hi-res-to-quantize pipeline, beat-timed loops, tile maps, a scene renderer; mixes with vector character packs |
 | `skills/animspec-podcast` | a conversation as video: speakers lit and pulsing as they talk, spectrum bars, speaker-labelled captions, chapters, and vertical clips of the best moments; from a voiced script or a recorded episode with a transcript |
 | `skills/animspec-trace` | a picture (yours, AI-made for you, or openly licensed) traced into a pen drawing that draws itself on and comes alive on bones from its own shape, with hard limits (it copies the picture, flaws included); and the story loop: an idea built into a film scene by scene |
@@ -17,7 +17,7 @@ kit they share.
 | `skills/animspec-lesson` | lessons as a teacher-and-learner conversation: two voices, step-by-step diagrams, quizzes with a thinking pause and a reveal, vocabulary cards |
 | `skills/animspec-math` | math and science drawn exactly: n-dimensional cubes, plots, parametric curves, a simulated pendulum, sorting algorithms, equations |
 | `skills/animspec-slides` | **presentations** (PowerPoint or Google Slides style): an outline becomes an MP4 that looks like a presented deck, plus an optional PDF of still pages. Title slides, bullets that build, bar, line and pie charts, code, stats, tables, timelines, diagrams, pictures and quotes; fades, wipes or irises; 16:9 or 9:16; narrated from speaker notes with burned-in captions |
-| `skills/animspec-comic` | **comic books**: a comic script becomes comic pages (PNG, or one PDF) and a motion comic (MP4). Panels, speech, thought and shout balloons with tails to the speaker, captions, sound-effect lettering and halftone; the cast comes from an approved character bible, and balloons pop in as Kokoro speaks them |
+| `skills/animspec-comic` | **comic books**: a comic script becomes comic pages (PNG, or one PDF) and a motion comic (MP4). Panels, speech, thought and shout balloons with tails to the speaker, captions, sound-effect lettering and halftone; the cast comes from an approved character bible, faces from named parts in manga or pop (front, three-quarter or profile), and balloons pop in as Kokoro speaks them |
 | `skills/animspec-audio` | voice, music and sound effects as one cue sheet, with opinions: Kokoro for speech (never a robotic system voice in a final), and music always asked for (your track, Suno, a library, a built-in chip synth, or none): rights checks, mixing with ducking, loudness finishing re-measured on the delivered file, credits, word timings |
 
 To add one, see [docs/adding-a-skill.md](docs/adding-a-skill.md).
@@ -25,8 +25,8 @@ To add one, see [docs/adding-a-skill.md](docs/adding-a-skill.md).
 ## Ideas, and building them
 
 Skills we'd like but haven't built are open issues labelled
-[`skill idea`](https://github.com/tosin2013/animspec-skills/labels/skill%20idea) (a data story, a news desk, lessons,
-stickman stories, retro game trailers, ambient visualisers, stream overlays, localisation and more), and kit work every
+[`skill idea`](https://github.com/tosin2013/animspec-skills/labels/skill%20idea) (a news desk, stickman stories,
+ambient visualisers, stream overlays, localisation and more), and kit work every
 skill would share is labelled [`shared kit`](https://github.com/tosin2013/animspec-skills/labels/shared%20kit).
 
 - **Want to build one?** Comment on its issue first so two people don't build the same thing, then follow
@@ -40,5 +40,6 @@ Each skill folder installs on its own, so its `scripts/` are copies of the kit m
 the kit, then sync; `npm test` fails if a copy is stale.
 
 Setup: `npm install`, Node 22+ and ffmpeg. Tests: `npm test`. Test song: `node examples/make-song.mjs song.wav`.
+What changed in each release: [CHANGELOG.md](CHANGELOG.md).
 
 Apache-2.0.
