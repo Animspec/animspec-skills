@@ -1,0 +1,432 @@
+#!/usr/bin/env node
+// Generated from packages/kit/src by scripts/sync-skills.mjs: edit it there.
+// body.mjs: a body builder. A character is a face (face.mjs) on a body picked from named parts, posed and moved by
+// animspec's own stickman motion (stickPose / stickBones), so a dressed character walks, waves and points exactly as
+// the stick figure does. Front view, in manga or pop style, in a standard (4 heads) or chibi (2.5 heads) build.
+//   body.mjs parts                                                   list the parts and the actions
+//   body.mjs draw "<character>" <out.png> [--action wave] [--t 0.3] [--style manga|pop] [--size 900]
+//   body.mjs sheet <out.png> [--style manga|pop]                     sample characters in several poses
+//   body.mjs act "<character>" "<timeline>" <out.mp4> [--words words.json --audio voice.wav]
+//                [--expressions "0:neutral,2:happy"] [--style manga|pop] [--size 1280x720] [--fps 24] [--from 0.3]
+//   --from is where the character starts, as a fraction of the frame width.
+// "<character>" is "face: <face words>; body: <body words>", e.g.
+//   "face: round, bob hair, large eyes, blush; body: chibi, jacket, skirt, boots, top #c0392b"
+// "<timeline>" is "seconds:action" entries, e.g. "0:walk>0.7, 2.5:wave, 4:point@0.9,0.3":
+//   walk>0.7 walks (or runs) to x = 0.7 of the frame by the next entry; point@0.9,0.3 aims at that spot.
+// Pose changes blend over 0.3-0.7 s (longer for bigger moves), joint by joint, so in-betweens are smooth rather than swapped drawings.
+// Needs animspec 1.0.0 or later (the pose export). Turned views (side, three-quarter heads) come with #74.
+import { spawn, execFileSync } from "node:child_process";
+import fs from "node:fs";
+import { createCanvas } from "@napi-rs/canvas";
+import * as animspec from "animspec";
+import { FACE_STYLES, drawHead, faceTimeline, parseFace, describeFace } from "./face.mjs";
+import { checkFlash } from "./check-flash.mjs";
+
+const { stickPose, stickBones, STICK_ACTIONS, STICK_TARGET_ACTIONS, STICK_CYCLES } = animspec;
+/** The pose export arrived in animspec 1.0.0 (spec 034). */
+export const HAS_POSES = typeof stickPose === "function";
+const needPoses = () => { if (!HAS_POSES) throw new Error("bodies need animspec 1.0.0 or later (stickPose / stickBones are not in this version)"); };
+
+export const BODY_PARTS = {
+  build: ["standard", "chibi"],
+  top: ["tshirt", "longsleeve", "jacket", "dress"],
+  bottom: ["trousers", "shorts", "skirt"],
+  shoes: ["sneakers", "boots"],
+  colours: ["top", "bottom", "shoes", "skin", "inner"],
+};
+export const DEFAULT_BODY = { build: "standard", top: "tshirt", bottom: "trousers", shoes: "sneakers", colours: {} };
+/** Every stickman action except spin, which shows the back of the head (needs turned views, #74). */
+export const BODY_ACTIONS = (STICK_ACTIONS ?? []).filter((a) => a !== "spin");
+const HEX = /^#[0-9a-f]{6}$/i;
+const INK = "#111111";
+const WORDS = { "t-shirt": "tshirt", tee: "tshirt", "long sleeves": "longsleeve", "long sleeve": "longsleeve", "long-sleeve": "longsleeve", pants: "trousers", jeans: "trousers", shoes: "sneakers", trainers: "sneakers" };
+
+/** Read a body from plain words: "chibi, jacket, skirt, boots, top #c0392b". Unknown words are reported. */
+export function parseBody(text = "") {
+  const body = { ...DEFAULT_BODY, colours: {} }, problems = [], notes = [];
+  let bottomSaid = false;
+  for (const raw of String(text).split(",")) {
+    let t = raw.trim().toLowerCase().replace(/\s+/g, " ");
+    if (!t) continue;
+    t = WORDS[t] ?? t;
+    let m;
+    if ((m = t.match(/^(top|bottom|shoes|skin|inner) (#[0-9a-f]{6})$/))) body.colours[m[1]] = m[2];
+    else if ((m = t.match(/^(top|bottom|shoes|skin|inner) (.+)$/)) && !HEX.test(m[2])) problems.push(`${m[1]} colour must be #rrggbb, not "${m[2]}"`);
+    else if (BODY_PARTS.build.includes(t)) body.build = t;
+    else if (BODY_PARTS.top.includes(t)) body.top = t;
+    else if (BODY_PARTS.bottom.includes(t)) { body.bottom = t; bottomSaid = true; }
+    else if (BODY_PARTS.shoes.includes(t)) body.shoes = t;
+    else problems.push(`unknown body part "${raw.trim()}" (known: ${[...BODY_PARTS.build, ...BODY_PARTS.top, ...BODY_PARTS.bottom, ...BODY_PARTS.shoes].join(", ")}, or "<top|bottom|shoes|skin|inner> #rrggbb")`);
+  }
+  if (body.top === "dress" && bottomSaid) notes.push(`a dress covers the ${body.bottom}; it is not drawn`);
+  return { body, problems, notes };
+}
+
+/** The body as plain words; parseBody(describeBody(b)) gives b back. */
+export function describeBody(b) {
+  return [b.build, b.top, ...(b.top === "dress" ? [] : [b.bottom]), b.shoes, ...Object.entries(b.colours).map(([k, v]) => `${k} ${v}`)].join(", ");
+}
+
+/** Read a whole character: "face: ...; body: ..." (either part may be left out). */
+export function parseCharacter(text = "") {
+  const parts = {}, problems = [];
+  for (const seg of String(text).split(";")) {
+    const m = seg.match(/^\s*(face|body)\s*:\s*(.*)$/i);
+    if (m) parts[m[1].toLowerCase()] = m[2];
+    else if (seg.trim()) problems.push(`"${seg.trim()}" should start with face: or body:`);
+  }
+  const f = parseFace(parts.face ?? ""), b = parseBody(parts.body ?? "");
+  return { face: f.face, body: b.body, problems: [...problems, ...f.problems.map((p) => `face: ${p}`), ...b.problems.map((p) => `body: ${p}`)], notes: b.notes };
+}
+
+export function describeCharacter(c) { return `face: ${describeFace(c.face)}; body: ${describeBody(c.body)}`; }
+
+// ---- proportions, in head heights (hh: skull top to chin) ----------------------------------------------------
+// Heights add up to the build's head count: legs + torso + neck + head.
+const BUILD = {
+  standard: { heads: 4, thigh: 0.8, shin: 0.8, torso: 1.2, neck: 0.2, upper: 0.66, fore: 0.6, shoulder: 0.44, hip: 0.34, arm: 0.2, leg: 0.27, hand: 0.13, foot: 0.17 },
+  chibi: { heads: 2.5, thigh: 0.36, shin: 0.34, torso: 0.68, neck: 0.12, upper: 0.36, fore: 0.32, shoulder: 0.38, hip: 0.33, arm: 0.2, leg: 0.24, hand: 0.12, foot: 0.15 },
+};
+/**
+ * How much of the stickman's forward swing shows from the front. Arms held level or raised gesture fully in the
+ * picture plane (pointing reads sideways); hanging arms show about a tenth of it, rising steeply towards level, so a
+ * walking arm swing doesn't cross the body.
+ * Legs show 55%.
+ */
+const TURN = { arm: (d, up) => 0.1 + 0.9 * Math.min(1, Math.max(0, 1 + dot(d, up))) ** 2, leg: () => 0.55 };
+
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
+const mul = (a, k) => [a[0] * k, a[1] * k];
+const norm = (a) => { const l = Math.hypot(a[0], a[1]) || 1; return [a[0] / l, a[1] / l]; };
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
+/** Rotate v by r radians (screen coordinates, y down: positive r turns clockwise). */
+const rotate = (v, r) => [v[0] * Math.cos(r) - v[1] * Math.sin(r), v[0] * Math.sin(r) + v[1] * Math.cos(r)];
+
+/**
+ * The dressed skeleton for a pose: the stickman's bones (animspec), scaled to this build, with each limb seen from
+ * the front. size is the figure's height in pixels from the ground to the skull top; face +1 right, -1 left.
+ */
+export function bodyBones(pose, { x, ground, size, face = 1, build = "standard" }) {
+  needPoses();
+  if (pose.scaleX !== undefined && pose.scaleX !== 1) throw new Error("a turning pose (spin) needs turned views (#74)");
+  const B = BUILD[build], hh = size / B.heads, sb = stickBones(pose, x, ground, size, face, 1), L = size / 6;
+  // The stick figure stands on legs 2 L long; ours are (thigh + shin) hh. Scaling the hip about the foot point keeps
+  // the feet where the stickman's are, so planted feet stay planted and a jump rises in proportion.
+  const legLen = (B.thigh + B.shin) * hh, k = legLen / (2 * L);
+  const hip = [x + (sb.joints[0][0] - x) * k, ground + (sb.joints[0][1] - ground) * k];
+  const dir = (i) => norm(sub(sb.segs[i][1], sb.segs[i][0]));
+  const up = dir(0), side = [-up[1], up[0]];
+  const view = (d, turn) => add(mul(side, dot(d, side) * turn(d, up)), mul(up, dot(d, up)));   // foreshorten the forward swing
+  const neck = add(hip, mul(up, B.torso * hh));
+  const limbs = [];
+  for (const i of [0, 1]) {
+    const sgn = i === 1 ? face : -face;   // the front limb (1) on the side the figure faces
+    const shoulder = add(add(neck, mul(up, -0.14 * hh)), mul(side, sgn * (B.shoulder - B.arm / 2) * hh));
+    let ua = view(dir(1 + 4 * i), TURN.arm), fa = view(dir(2 + 4 * i), TURN.arm);
+    // A raised arm that folds back over the head (right in profile) would cover the face from the front: swing that
+    // part out to the figure's own side instead, so a wave or a cheer happens beside the head.
+    const inward = (v) => dot(v, side) * sgn < 0, raised = (v) => dot(v, up) > 0.2;
+    if (raised(ua) && inward(ua)) ua = sub(ua, mul(side, 2 * dot(ua, side)));
+    if (raised(norm(add(mul(ua, B.upper), mul(fa, B.fore)))) && inward(fa) && dot(ua, up) > 0) fa = sub(fa, mul(side, 2 * dot(fa, side)));
+    // Raised arms open outward a little more (most for big chibi heads), so the hand clears the hair.
+    // side is up turned a quarter clockwise, so turning by +r leans toward +side; sgn picks this limb's own side.
+    const open = (v) => rotate(v, sgn * (build === "chibi" ? 0.45 : 0.25) * Math.max(0, dot(v, up)));
+    ua = open(ua); fa = open(fa);
+    const elbow = add(shoulder, mul(ua, B.upper * hh));
+    const hand = add(elbow, mul(fa, B.fore * hh));
+    const root = add(hip, mul(side, sgn * (B.hip - B.leg / 2) * hh));
+    const knee = add(root, mul(view(dir(3 + 4 * i), TURN.leg), B.thigh * hh));
+    const foot = add(knee, mul(view(dir(4 + 4 * i), TURN.leg), B.shin * hh));
+    limbs.push({ arm: [shoulder, elbow, hand], leg: [root, knee, foot], front: (pose.A[i] ?? 0) > 0, side: sgn });
+  }
+  const headDir = norm(sub(sb.head, sb.neck)), chin = add(neck, mul(up, B.neck * hh));
+  let out = { hh, up, side, hip, neck, chin, headAngle: Math.atan2(headDir[0], -headDir[1]), limbs, face, build };
+  if (pose.rot) {   // lying down: rest the lowest point on the ground, as the stickman does
+    let low = -Infinity;
+    for (const l of limbs) for (const p of [...l.arm, ...l.leg]) low = Math.max(low, p[1]);
+    const headBottom = chin[1] - Math.cos(out.headAngle) * 0.5 * hh + 0.5 * hh;   // the head as a circle of 0.5 hh
+    low = Math.max(low, hip[1] + 0.15 * hh, headBottom);
+    out = shift(out, [0, ground - low]);
+  }
+  return out;
+}
+function shift(b, d) {
+  const s = (p) => add(p, d);
+  return { ...b, hip: s(b.hip), neck: s(b.neck), chin: s(b.chin), limbs: b.limbs.map((l) => ({ ...l, arm: l.arm.map(s), leg: l.leg.map(s) })) };
+}
+
+// ---- drawing --------------------------------------------------------------------------------------------------
+const PALETTE = {
+  manga: { skin: "#ffffff", top: "#ffffff", bottom: "#c4c4c4", shoes: "#2a2a2a", inner: "#e8e8e8", paper: "#ffffff", shadow: "rgba(0,0,0,0.12)" },
+  pop: { skin: "#fff8e7", top: "#1f5fd1", bottom: "#e4202a", shoes: "#111111", inner: "#ffd400", paper: "#fff8e7", shadow: "rgba(17,17,17,0.15)" },
+};
+/** Manga is black and white: a chosen colour becomes a grey of the same lightness, in four steps. */
+function grey(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return ["#3a3a3a", "#8a8a8a", "#c4c4c4", "#ffffff"][Math.min(3, Math.floor(l / 64))];
+}
+function colours(c, style) {
+  const p = { ...PALETTE[style] };
+  if (style === "pop") return { ...p, ...(c.face.colours.skin ? { skin: c.face.colours.skin } : {}), ...c.body.colours };
+  for (const [k, v] of Object.entries(c.body.colours)) if (k !== "skin") p[k] = grey(v);
+  return p;
+}
+function tube(g, pts, w, colour, ink) {
+  g.lineCap = "round"; g.lineJoin = "round";
+  g.strokeStyle = INK; g.lineWidth = w + 2 * ink; poly(g, pts); g.stroke();
+  g.strokeStyle = colour; g.lineWidth = w; poly(g, pts); g.stroke();
+}
+function poly(g, pts) { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) g.lineTo(p[0], p[1]); }
+function shape(g, pts, colour, ink, close = true) {
+  poly(g, pts); if (close) g.closePath();
+  g.fillStyle = colour; g.fill();
+  g.strokeStyle = INK; g.lineWidth = ink; g.lineJoin = "round"; g.stroke();
+}
+/** A point in the torso's frame: s across (screen right when upright), u up from the hip, in head heights. */
+const at = (b, s, u) => add(add(b.hip, mul(b.side, s * b.hh)), mul(b.up, u * b.hh));
+
+function drawLimbSet(g, b, l, kind, c, body, ink) {
+  const B = BUILD[b.build], hh = b.hh;
+  if (kind === "leg") {
+    const [root, knee, foot] = l.leg, w = B.leg * hh;
+    const legTop = body.top === "dress" || body.bottom !== "trousers" ? c.skin : c.bottom;
+    tube(g, [root, knee, foot], w, legTop, ink);
+    if (body.bottom === "shorts" && body.top !== "dress") { g.lineCap = "round"; g.strokeStyle = c.bottom; g.lineWidth = w * 1.08; poly(g, [root, add(root, mul(sub(knee, root), 0.75))]); g.stroke(); }
+    if (body.shoes === "boots") { g.lineCap = "butt"; g.strokeStyle = c.shoes; g.lineWidth = w * 1.06; poly(g, [add(knee, mul(sub(foot, knee), 0.5)), foot]); g.stroke(); }
+    const toe = add(foot, [b.face * B.foot * 0.35 * hh, 0]);
+    g.beginPath(); g.ellipse(toe[0], toe[1] + 0.02 * hh, B.foot * hh, B.foot * 0.5 * hh, 0, 0, Math.PI * 2);
+    g.fillStyle = c.shoes; g.fill(); g.strokeStyle = INK; g.lineWidth = ink; g.stroke();
+    return;
+  }
+  const [sh, el, hand] = l.arm, w = B.arm * hh;
+  const upper = body.top === "dress" ? c.skin : c.top, fore = body.top === "longsleeve" || body.top === "jacket" ? c.top : c.skin;
+  g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = INK; g.lineWidth = w + 2 * ink; poly(g, [sh, el, hand]); g.stroke();
+  g.strokeStyle = fore; g.lineWidth = w; poly(g, [el, hand]); g.stroke();
+  if (body.top === "tshirt") {   // a short sleeve: skin from the cuff down, the cuff inked across
+    const e = add(sh, mul(sub(el, sh), 0.55)), n = norm(sub(el, sh)), p = [-n[1], n[0]];
+    g.strokeStyle = c.skin; g.lineWidth = w; poly(g, [e, el]); g.stroke();
+    g.lineCap = "butt"; g.strokeStyle = upper; g.lineWidth = w; poly(g, [sh, e]); g.stroke();
+    g.beginPath(); g.arc(sh[0], sh[1], w / 2, 0, Math.PI * 2); g.fillStyle = upper; g.fill();
+    g.strokeStyle = INK; g.lineWidth = ink * 0.8; poly(g, [add(e, mul(p, w * 0.5)), add(e, mul(p, -w * 0.5))]); g.stroke();
+  } else { g.strokeStyle = upper; g.lineWidth = w; poly(g, [sh, el]); g.stroke(); }
+  g.beginPath(); g.arc(hand[0], hand[1], B.hand * hh, 0, Math.PI * 2); g.fillStyle = c.skin; g.fill(); g.strokeStyle = INK; g.lineWidth = ink; g.stroke();
+}
+
+function drawTorso(g, b, c, body, ink) {
+  const B = BUILD[b.build], T = B.torso, sh = B.shoulder, hp = B.hip;
+  if (body.top !== "dress") {   // the seat of the trousers, shorts or skirt
+    const flare = body.bottom === "skirt" ? 1.35 : 1, drop = body.bottom === "skirt" ? B.thigh * 0.62 : 0.16;
+    shape(g, [at(b, -hp, 0.3), at(b, hp, 0.3), at(b, hp * flare, -drop), at(b, -hp * flare, -drop)], c.bottom, ink);
+  } else {
+    shape(g, [at(b, -hp * 0.95, 0.42 * T), at(b, hp * 0.95, 0.42 * T), at(b, hp * 1.6, -B.thigh * 0.95), at(b, -hp * 1.6, -B.thigh * 0.95)], c.top, ink);
+  }
+  const hem = body.top === "dress" ? 0.4 * T : 0.06 * T;
+  const pts = [at(b, -hp * 1.02, hem), at(b, -sh * 0.98, T - 0.22), at(b, -sh * 0.7, T - 0.04), at(b, sh * 0.7, T - 0.04), at(b, sh * 0.98, T - 0.22), at(b, hp * 1.02, hem)];
+  shape(g, pts, c.top, ink);
+  if (body.top === "jacket") {   // the shirt underneath, and lapels
+    shape(g, [at(b, -0.11, T - 0.05), at(b, 0.11, T - 0.05), at(b, 0.08, hem + 0.02), at(b, -0.08, hem + 0.02)], c.inner, ink);
+    for (const s of [-1, 1]) { g.strokeStyle = INK; g.lineWidth = ink; poly(g, [at(b, s * 0.11, T - 0.05), at(b, s * 0.2, T - 0.3), at(b, s * 0.1, T - 0.5)]); g.stroke(); }
+  }
+  if (body.top === "tshirt" || body.top === "longsleeve" || body.top === "dress") {   // a round neckline
+    g.strokeStyle = INK; g.lineWidth = ink * 0.8; g.beginPath();
+    const a = at(b, -0.13, T - 0.04), m = at(b, 0, T - 0.16), e = at(b, 0.13, T - 0.04);
+    g.moveTo(a[0], a[1]); g.quadraticCurveTo(m[0], m[1], e[0], e[1]); g.stroke();
+  }
+}
+
+/** Draw a posed character onto a 2D context. heads: a Map cache of drawn heads, keyed by face state. */
+export function drawBody(g, character, pose, { x, ground, size, face = 1, style = "manga", state = {}, heads = new Map(), seed = 7, shadow = true } = {}) {
+  if (!FACE_STYLES.includes(style)) throw new Error(`unknown style "${style}" (known: ${FACE_STYLES.join(", ")})`);
+  const b = bodyBones(pose, { x, ground, size, face, build: character.body.build }), c = colours(character, style);
+  const key = `${style}|${state.expression ?? ""}|${state.mouth ?? "rest"}|${state.blink ?? 0}`;
+  if (!heads.has(key)) heads.set(key, drawHead(character.face, { style, seed, state }));
+  const head = heads.get(key), sc = b.hh / (head.chin - head.skull), ink = (style === "manga" ? 10 : 16) * sc;
+  if (shadow) { g.beginPath(); g.ellipse(x, ground + 0.03 * b.hh, BUILD[b.build].shoulder * 1.6 * b.hh, 0.1 * b.hh, 0, 0, Math.PI * 2); g.fillStyle = c.shadow; g.fill(); }
+  const [back, front] = b.limbs[0].side === -face ? [b.limbs[0], b.limbs[1]] : [b.limbs[1], b.limbs[0]];
+  // Draw order follows the pose: an arm swung behind the body plane goes under the torso, otherwise over it.
+  for (const l of [back, front]) if (!l.front) drawLimbSet(g, b, l, "arm", c, character.body, ink);
+  for (const l of [back, front]) drawLimbSet(g, b, l, "leg", c, character.body, ink);
+  drawTorso(g, b, c, character.body, ink);
+  tube(g, [b.neck, b.chin], 0.24 * b.hh, c.skin, ink);
+  g.save(); g.translate(b.chin[0], b.chin[1]); g.rotate(b.headAngle); g.scale(sc, sc);
+  g.drawImage(head.canvas, -500, -head.chin + 30); g.restore();
+  for (const l of [back, front]) if (l.front) drawLimbSet(g, b, l, "arm", c, character.body, ink);
+  return b;
+}
+
+// ---- motion: a timeline of actions, blended joint by joint -------------------------------------------------------
+/** A pose change blends over 0.3-0.7 s, longer for bigger moves (about 0.25 s per 60° of the largest joint change). */
+const blendTime = (p, q) => Math.min(0.7, Math.max(0.3, Math.max(...["A", "E", "T", "K"].flatMap((k) => [0, 1].map((i) => Math.abs(p[k][i] - q[k][i]))), Math.abs(p.lean - q.lean), Math.abs(p.rot - q.rot)) / 240));
+const smooth = (u) => { const v = Math.min(1, Math.max(0, u)); return v * v * (3 - 2 * v); };
+const lerp = (a, b, k) => a + (b - a) * k;
+function mix(p, q, k) {
+  const two = (u, v) => [lerp(u[0], v[0], k), lerp(u[1], v[1], k)];
+  return { dx: lerp(p.dx, q.dx, k), dy: lerp(p.dy, q.dy, k), lean: lerp(p.lean, q.lean, k), tilt: lerp(p.tilt, q.tilt, k), rot: lerp(p.rot, q.rot, k), A: two(p.A, q.A), E: two(p.E, q.E), T: two(p.T, q.T), K: two(p.K, q.K) };
+}
+
+/** Parse "0:walk>0.7, 2.5:wave, 4:point@0.9,0.3" into [{ t, action, to?, target? }], sorted by time. */
+export function parseTimeline(text = "") {
+  const ENTRY = /\s*([\d.]+)\s*:\s*([a-z]+)(?:\s*>\s*([\d.]+))?(?:\s*@\s*([\d.]+)\s*,\s*([\d.]+))?\s*(?:,|$)/giy;
+  const src = String(text).trim(), out = [];
+  let m;
+  while (ENTRY.lastIndex < src.length && (m = ENTRY.exec(src))) {
+    const action = m[2].toLowerCase();
+    if (!BODY_ACTIONS.includes(action)) throw new Error(`unknown action "${action}" (known: ${BODY_ACTIONS.join(", ")})`);
+    if (m[3] && !["walk", "run"].includes(action)) throw new Error(`only walk and run can go somewhere (>x), not ${action}`);
+    if (m[4] && !STICK_TARGET_ACTIONS.includes(action)) throw new Error(`only ${STICK_TARGET_ACTIONS.join(", ")} aim (@x,y), not ${action}`);
+    out.push({ t: Number(m[1]), action, ...(m[3] ? { to: Number(m[3]) } : {}), ...(m[4] ? { target: [Number(m[4]), Number(m[5])] } : {}) });
+  }
+  if (ENTRY.lastIndex < src.length || (src && !out.length)) throw new Error(`timeline "${src.slice(ENTRY.lastIndex)}" should be seconds:action entries, with >x to walk somewhere or @x,y to aim`);
+  return out.sort((a, b) => a.t - b.t);
+}
+
+/**
+ * Where the figure is and how it stands at time t: { pose, x, face }. x is a 0..1 frame fraction. Walks and runs with
+ * a destination move at a steady pace until the next entry, their step rate matched to the pace (within 0.6-1.6x).
+ */
+export function motionAt(timeline, t, { x0 = 0.5, face0 = 1, width = 1280, height = 720, ground = 600, size = 480, build = "standard" } = {}) {
+  needPoses();
+  const tl = timeline.length ? timeline : [{ t: 0, action: "idle" }];
+  let x = x0, face = face0, prev = null, cur = null;
+  const B = BUILD[build], hh = size / B.heads, stride = 4 * (B.thigh + B.shin) * hh * Math.sin(Math.PI / 6) * TURN.leg();
+  const segs = tl.map((e, i) => ({ ...e, end: tl[i + 1]?.t ?? Infinity }));
+  for (const e of segs) {
+    if (e.t > t) break;
+    e.x0 = x; e.face = face;
+    if (e.to != null) {
+      const span = Math.max(0.1, (e.end === Infinity ? e.t + 2 : e.end) - e.t), v = ((e.to - x) * width) / span;
+      if (v) face = Math.sign(v);
+      e.face = face; e.rate = Math.min(1.6, Math.max(0.6, Math.abs(v) / (stride / STICK_CYCLES[e.action])));
+      e.v = v / width;
+      x = e.to;
+      if (t < e.end) x = e.x0 + e.v * Math.min(t - e.t, span);
+    } else if (e.target) { face = e.target[0] >= x ? 1 : -1; e.face = face; }
+    prev = cur; cur = e;
+  }
+  if (!cur) cur = { ...segs[0], x0, face: face0 };
+  const poseOf = (e) => {
+    const local = (t - e.t) * (e.rate ?? 1);
+    let aim = 90;
+    if (e.target) {
+      const xs = e.x0 * width, neck = stickBones(stickPose("idle", local, 90), xs, ground, size, e.face, 1).neck;
+      aim = (Math.atan2((e.target[0] * width - neck[0]) * e.face, e.target[1] * height - neck[1]) * 180) / Math.PI;
+    }
+    return stickPose(e.action, local, aim);
+  };
+  let pose = poseOf(cur);
+  if (prev) {   // the blend length is fixed by the two poses at the moment of the change, so it doesn't wobble
+    const at = (e, time) => stickPose(e.action, (time - e.t) * (e.rate ?? 1), 90), B = blendTime(at(prev, cur.t), at(cur, cur.t));
+    const k = smooth((t - cur.t) / B);
+    if (k < 1) pose = mix(poseOf(prev), pose, k);
+  }
+  return { pose, x, face: cur.face ?? face, action: cur.action };
+}
+
+// ---- outputs ----------------------------------------------------------------------------------------------------
+/** One posed character as a canvas. */
+export function drawCharacter(text, { action = "idle", t = 0.3, aim = 90, style = "manga", size = 900, face = 1 } = {}) {
+  const c = typeof text === "string" ? parseCharacter(text) : text;
+  if (c.problems?.length) throw new Error(c.problems.join("; "));
+  if (!BODY_ACTIONS.includes(action)) throw new Error(`unknown action "${action}" (known: ${BODY_ACTIONS.join(", ")})`);
+  const canvas = createCanvas(size, size), g = canvas.getContext("2d");
+  g.fillStyle = PALETTE[style].paper; g.fillRect(0, 0, size, size);
+  drawBody(g, c, stickPose(action, t, aim), { x: size / 2, ground: size * 0.93, size: size * 0.78, face, style });
+  return canvas;
+}
+
+/** Characters that between them use every part. */
+export const SAMPLE_CHARACTERS = [
+  "face: oval, bob hair, large eyes, happy, blush; body: standard, jacket, skirt, boots, top #c0392b, inner #ffffff",
+  "face: square, spiky hair, narrow eyes, neutral, glasses, hair #222222; body: standard, tshirt, trousers, sneakers, top #27ae60, bottom #2c3e50",
+  "face: round, long hair, almond eyes, surprised, freckles; body: chibi, dress, sneakers, top #8e44ad",
+  "face: round, buzz hair, large eyes, angry; body: chibi, longsleeve, shorts, boots, top #f39c12, bottom #34495e",
+];
+const SHEET_POSES = [["idle", 0.3], ["wave", 0.2], ["point", 0.5], ["walk", 0.18], ["run", 0.1], ["jump", 0.3]];
+
+/** A sheet: every sample character (rows) in six poses (columns). */
+export function bodySheet({ style = "manga", characters = SAMPLE_CHARACTERS, tile = 300 } = {}) {
+  needPoses();
+  const W = tile * SHEET_POSES.length, H = tile * characters.length, canvas = createCanvas(W, H), g = canvas.getContext("2d"), heads = new Map();
+  g.fillStyle = PALETTE[style].paper; g.fillRect(0, 0, W, H);
+  characters.forEach((text, r) => {
+    const c = parseCharacter(text); heads.clear();
+    if (c.problems.length) throw new Error(c.problems.join("; "));
+    SHEET_POSES.forEach(([action, t], col) => {
+      g.save(); g.beginPath(); g.rect(col * tile, r * tile, tile, tile); g.clip();
+      drawBody(g, c, stickPose(action, t, 90), { x: col * tile + tile / 2, ground: r * tile + tile * 0.93, size: tile * 0.74, style, heads });
+      g.restore();
+    });
+  });
+  return canvas;
+}
+
+/**
+ * A character acting out a timeline, optionally talking (word timings and audio) and changing expression, as an MP4.
+ * Heads are cached by face state. Kept under its name only if it passes the flash check.
+ */
+export async function renderAct(text, timeline, out, { words = [], expressions = [], audio, style = "manga", width = 1280, height = 720, fps = 24, seed = 7, x0 = 0.3, duration } = {}) {
+  needPoses();
+  const c = typeof text === "string" ? parseCharacter(text) : text;
+  if (c.problems?.length) throw new Error(c.problems.join("; "));
+  const tl = typeof timeline === "string" ? parseTimeline(timeline) : timeline;
+  const audioLen = audio ? Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", audio]).toString()) : undefined;
+  const end = duration ?? audioLen ?? Math.max(3, (tl[tl.length - 1]?.t ?? 0) + 2, ...words.map((w) => w.t1 + 0.8));
+  const faces = faceTimeline({ words, expressions, duration: end, fps, seed }), heads = new Map();
+  const ground = height * 0.9, size = height * 0.72;
+  const unchecked = out.replace(/\.mp4$/i, "") + ".unchecked.mp4", audioIn = audio ? ["-i", audio] : ["-f", "lavfi", "-t", String(faces.length / fps), "-i", "anullsrc=r=48000:cl=stereo"];
+  const ff = spawn("ffmpeg", ["-nostdin", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${width}x${height}`, "-r", String(fps), "-i", "-", ...audioIn, "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest", unchecked]);
+  let err = ""; ff.stderr.on("data", (d) => (err += d));
+  const done = new Promise((ok, no) => { ff.on("error", no); ff.on("close", (code) => (code ? no(new Error(`ffmpeg exited ${code}: ${err.slice(-300)}`)) : ok())); });
+  const canvas = createCanvas(width, height), g = canvas.getContext("2d");
+  for (let i = 0; i < faces.length; i++) {
+    const t = i / fps, m = motionAt(tl, t, { x0, width, height, ground, size, build: c.body.build });
+    g.fillStyle = PALETTE[style].paper; g.fillRect(0, 0, width, height);
+    g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.moveTo(0, ground + 2); g.lineTo(width, ground + 2); g.stroke();
+    drawBody(g, c, m.pose, { x: m.x * width, ground, size, face: m.face, style, state: faces[i], heads, seed });
+    if (!ff.stdin.write(Buffer.from(g.getImageData(0, 0, width, height).data.buffer))) await new Promise((r) => ff.stdin.once("drain", r));
+  }
+  ff.stdin.end(); await done;
+  const flash = await checkFlash(unchecked);
+  if (!flash.pass) return { video: unchecked, pass: false, hits: flash.hits.slice(0, 5) };
+  fs.renameSync(unchecked, out);
+  return { video: out, pass: true, frames: faces.length, seconds: +(faces.length / fps).toFixed(3), heads: heads.size };
+}
+
+// ---- command line -----------------------------------------------------------------------------------------------
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const [cmd, ...rest] = process.argv.slice(2), flag = (n, d) => { const i = rest.indexOf(`--${n}`); return i < 0 ? d : rest[i + 1]; };
+  const style = flag("style", "manga"), fail = (m, code = 1) => { console.error(`error: ${m}`); process.exit(code); };
+  if (!FACE_STYLES.includes(style)) fail(`unknown style "${style}" (known: ${FACE_STYLES.join(", ")})`, 2);
+  if (!HAS_POSES && cmd !== "parts") fail("bodies need animspec 1.0.0 or later (the pose export)", 2);
+  try {
+    if (cmd === "parts") {
+      for (const [k, v] of Object.entries(BODY_PARTS)) console.log(`${k.padEnd(9)} ${v.join(", ")}`);
+      console.log(`${"actions".padEnd(9)} ${BODY_ACTIONS.join(", ") || "(needs animspec 1.0.0)"}`);
+    } else if (cmd === "draw") {
+      const [text, out] = rest;
+      if (!text || !out) fail('usage: body.mjs draw "<character>" <out.png> [--action wave] [--t 0.3] [--style manga|pop] [--size 900]', 2);
+      const c = parseCharacter(text);
+      if (c.problems.length) fail(c.problems.join("\n       "), 2);
+      for (const n of c.notes) console.error(`note: ${n}`);
+      fs.writeFileSync(out, await drawCharacter(c, { action: flag("action", "idle"), t: Number(flag("t", 0.3)), style, size: Number(flag("size", 900)) }).encode("png"));
+      console.log(`${out}: ${describeCharacter(c)} (${style})`);
+    } else if (cmd === "sheet") {
+      const [out] = rest;
+      if (!out) fail("usage: body.mjs sheet <out.png> [--style manga|pop]", 2);
+      fs.writeFileSync(out, await bodySheet({ style }).encode("png"));
+      console.log(out);
+    } else if (cmd === "act") {
+      const [text, timeline, out] = rest;
+      if (!text || !timeline || !out) fail('usage: body.mjs act "<character>" "<timeline>" <out.mp4> [--words words.json --audio voice.wav] [--expressions "0:neutral,2:happy"] [--style manga|pop] [--size 1280x720] [--fps 24] [--from 0.3]', 2);
+      const c = parseCharacter(text);
+      if (c.problems.length) fail(c.problems.join("\n       "), 2);
+      const wf = flag("words"), w = wf ? JSON.parse(fs.readFileSync(wf, "utf8")) : [], words = Array.isArray(w) ? w : w.words ?? [];
+      const { parseExpressions } = await import("./face.mjs");
+      const [width, height] = flag("size", "1280x720").split("x").map(Number);
+      const r = await renderAct(c, timeline, out, { words, expressions: parseExpressions(flag("expressions", "")), audio: flag("audio"), style, width, height, fps: Number(flag("fps", 24)), x0: Number(flag("from", 0.3)) });
+      if (!r.pass) fail(`flash check failed; kept as ${r.video}: ${JSON.stringify(r.hits)}`, 3);
+      console.log(`${r.video}: ${r.frames} frames, ${r.seconds} s, ${r.heads} head drawings (flash check passed)`);
+    } else fail("usage: body.mjs parts | draw | sheet | act (see the top of body.mjs)", 2);
+  } catch (e) { fail(e.message, 2); }
+}

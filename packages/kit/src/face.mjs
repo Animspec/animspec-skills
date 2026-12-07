@@ -164,7 +164,8 @@ export function drawFills(p, f, style, { screens = HAS_SCREENS } = {}) {
     ? { skin: "#ffffff", hair: screens ? "#ffffff" : "#b4b4b4", iris: f.colours.eyes ?? "#1c1424", body: screens ? "#ffffff" : "#d2d2d2", mouth: INK }
     : { skin: f.colours.skin ?? POP.skin, hair: f.colours.hair ?? POP.hair, iris: f.colours.eyes ?? POP.eyes, body: POP.shirt, mouth: POP.lips };
   if (g.hair.back) { p.fill(g.hair.back, c.hair); p.stroke(g.hair.backLine, manga ? 10 : 16, { outline: true, swell: 0.45, wobble: 0.3, taper: [0, 0] }); }
-  p.fill(g.neck, c.skin); p.fill(g.body, c.body); p.fill(g.contour, c.skin);
+  if (f.bust !== false) { p.fill(g.neck, c.skin); p.fill(g.body, c.body); }
+  p.fill(g.contour, c.skin);
   if (!manga && f.extras.includes("blush")) for (const x of [352, 648]) p.fill(oval(x, 650, 44, 22), "#f6a0a8");
   for (const x of e.closed ? [] : e.x) {
     const white = oval(x, e.y, e.ew, e.eh), ix = x + (x < 500 ? 6 : -6);
@@ -184,8 +185,10 @@ export function drawFills(p, f, style, { screens = HAS_SCREENS } = {}) {
 export function drawInk(p, f, style) {
   const g = faceGeometry(f), manga = style === "manga", e = g.eye, [ex] = e.x, w = (a, b) => (manga ? a : b);
   const flat = { wobble: 0 };
-  p.stroke(g.body, w(10, 16), { outline: true, swell: 0.45, wobble: 0.3, taper: [0, 0] });
-  for (const x of [438, 562]) p.stroke(`M ${x} ${g.cy - 40} L ${x} 880`, w(6, 10), { taper: [0, 0.3], ...flat });
+  if (f.bust !== false) {
+    p.stroke(g.body, w(10, 16), { outline: true, swell: 0.45, wobble: 0.3, taper: [0, 0] });
+    for (const x of [438, 562]) p.stroke(`M ${x} ${g.cy - 40} L ${x} 880`, w(6, 10), { taper: [0, 0.3], ...flat });
+  }
   p.stroke(g.contourLine, w(11, 16), { outline: true, swell: 0.45, wobble: 0.3, taper: [0, 0] });
   for (const d of g.hair.lines) p.stroke(d, w(10, 16), { outline: true, swell: 0.45, wobble: 0.3, taper: [0, 0] });
   p.stroke(g.hair.edge, w(8, 12), { taper: [0.05, 0.05], wobble: 0.3 });
@@ -221,18 +224,18 @@ export function drawInk(p, f, style) {
 
 /** The print screens for a style: each a halftone layer, its ink, and the shapes it is cut to. */
 export function faceScreens(f, style) {
-  const g = faceGeometry(f), under = [g.contour, g.neck, g.body], hair = [], m = mouth(f, g);
+  const g = faceGeometry(f), bust = f.bust !== false, under = bust ? [g.contour, g.neck, g.body] : [g.contour], hair = [], m = mouth(f, g);
   const features = [...(g.eye.closed ? [] : g.eye.x.map((x) => oval(x, g.eye.y, g.eye.ew, g.eye.eh))), ...(m.shape ? [m.shape] : []), ...(style === "pop" && m.lips ? [m.lips] : [])];
   if (style === "manga") {
     const dots = (level, cell = 0.009) => ({ mode: "screen-dots", cell, level }), ink = INK;
     if (g.hair.back) hair.push({ layer: dots(0.42), ink, add: [g.hair.back], minus: under });
     hair.push({ layer: dots(0.42), ink, add: [g.hair.front] });
     if (g.hair.shadow) hair.push({ layer: dots(0.22, 0.008), ink, add: [g.foreheadShadow], within: [g.contour], minus: [g.hair.front] });
-    hair.push({ layer: { mode: "screen-lines", cell: 0.008, angle: 45, level: 0.35 }, ink, add: [g.neckShadow, g.body] });
+    if (bust) hair.push({ layer: { mode: "screen-lines", cell: 0.008, angle: 45, level: 0.35 }, ink, add: [g.neckShadow, g.body] });
     return hair;
   }
   const hairDots = f.colours.hair ? INK : POP.hairDots, hairLevel = f.colours.hair ? 0.25 : 0.6;
-  hair.push({ layer: { colors: "ink", cell: 0.012, level: 0.22 }, ink: POP.dots, add: [g.contour, g.neck], minus: [g.body, ...features] });
+  hair.push({ layer: { colors: "ink", cell: 0.012, level: 0.22 }, ink: POP.dots, add: bust ? [g.contour, g.neck] : [g.contour], minus: [...(bust ? [g.body] : []), ...features] });
   if (g.hair.shadow) hair.push({ layer: { colors: "ink", cell: 0.012, level: 0.5 }, ink: POP.dots, add: [g.foreheadShadow], within: [g.contour], minus: [g.hair.front, ...features] });
   if (g.hair.back) hair.push({ layer: { mode: "tone", colors: "ink", cell: 0.012, level: hairLevel, direction: "vertical" }, ink: hairDots, add: [g.hair.back], minus: under });
   hair.push({ layer: { mode: "tone", colors: "ink", cell: 0.012, level: hairLevel, direction: "vertical" }, ink: hairDots, add: [g.hair.front] });
@@ -267,20 +270,9 @@ function screenCanvas(sc, seed) {
   return c;
 }
 
-/** Draw a face. Returns { canvas, notes }. background: "auto" (focus lines for manga, a starburst for pop) or "plain". */
-/** state: { mouth (MOUTHS), blink (0 open .. 1 shut), expression } for one frame of animation. */
-export function drawPortrait(input, { style = "manga", size = S, background = "auto", seed = 7, screens = HAS_SCREENS, state = {} } = {}) {
-  if (!FACE_STYLES.includes(style)) throw new Error(`unknown style "${style}" (known: ${FACE_STYLES.join(", ")})`);
-  const { face: base } = typeof input === "string" ? parseFace(input) : normalizeFace(input), notes = [];
-  if (state.mouth != null && !MOUTHS.includes(state.mouth)) throw new Error(`unknown mouth "${state.mouth}" (known: ${MOUTHS.join(", ")})`);
-  if (state.expression != null && !FACE_PARTS.expression.includes(state.expression)) throw new Error(`unknown expression "${state.expression}"`);
-  const f = { ...base, ...(state.expression ? { expression: state.expression } : {}), mouth: state.mouth ?? "rest", blink: state.blink ?? 0 };
-  if (!screens) notes.push(`flat shading: print screens need animspec 0.18.0 or later (this is vocabulary ${VOCABULARY_VERSION})`);
-  const manga = style === "manga", out = createCanvas(S, S), g = out.getContext("2d");
-  if (background === "plain") { g.fillStyle = manga ? "#ffffff" : POP.paper; g.fillRect(0, 0, S, S); }
-  else if (manga) g.drawImage(spec({ background: "white", layers: [{ type: "speed-lines", mode: "focus", y: 0.5, inner: 0.42, drive: "none" }] }, seed), 0, 0);
-  else if (screens) g.drawImage(spec({ profile: "pop", background: "white", layers: [{ type: "halftone", colors: "cyan,yellow", level: 0.42, cell: 0.03, drive: "none" }, { type: "burst", y: 0.52, size: 1.25, spikes: 24, jag: 0.22, fill: "yellow", drive: "none" }] }, seed), 0, 0);
-  else { g.fillStyle = POP.hair; g.fillRect(0, 0, S, S); }
+/** The face itself (fills, screens, ink, catchlights) onto a 1000 x 1000 context. */
+function paintFace(g, f, style, seed, screens) {
+  const manga = style === "manga";
   g.drawImage(penCanvas((p) => drawFills(p, f, style, { screens }), seed), 0, 0);
   if (screens) for (const sc of faceScreens(f, style)) g.drawImage(screenCanvas(sc, seed), 0, 0);
   const geo = faceGeometry(f);
@@ -296,6 +288,41 @@ export function drawPortrait(input, { style = "manga", size = S, background = "a
     g.strokeStyle = "#ffffff"; g.lineCap = "round"; g.lineWidth = 9;
     for (let i = 0; i < 7; i++) { const a = Math.PI * (1.18 + i * 0.095); g.beginPath(); g.ellipse(500, 470, 226 * geo.k, 238, 0, a, a + Math.PI * 0.06); g.stroke(); }
   }
+  return geo;
+}
+
+/** Skull top on the page: the head contour's highest point (hair goes above it). */
+export const SKULL_TOP = 288;
+
+/**
+ * A head alone, for a body to wear: no neck or shoulders, on a transparent 1000 x 1000 canvas.
+ * Returns { canvas, face, chin, skull, hw }: the chin and skull top y and the half width, in page units.
+ */
+export function drawHead(input, { style = "manga", seed = 7, screens = HAS_SCREENS, state = {} } = {}) {
+  if (!FACE_STYLES.includes(style)) throw new Error(`unknown style "${style}" (known: ${FACE_STYLES.join(", ")})`);
+  const { face: base } = typeof input === "string" ? parseFace(input) : normalizeFace(input);
+  if (state.mouth != null && !MOUTHS.includes(state.mouth)) throw new Error(`unknown mouth "${state.mouth}" (known: ${MOUTHS.join(", ")})`);
+  if (state.expression != null && !FACE_PARTS.expression.includes(state.expression)) throw new Error(`unknown expression "${state.expression}"`);
+  const f = { ...base, ...(state.expression ? { expression: state.expression } : {}), mouth: state.mouth ?? "rest", blink: state.blink ?? 0, bust: false };
+  const canvas = createCanvas(S, S), geo = paintFace(canvas.getContext("2d"), f, style, seed, screens);
+  return { canvas, face: base, chin: geo.cy, skull: SKULL_TOP, hw: 500 - geo.L };
+}
+
+/** Draw a face. Returns { canvas, notes }. background: "auto" (focus lines for manga, a starburst for pop) or "plain". */
+/** state: { mouth (MOUTHS), blink (0 open .. 1 shut), expression } for one frame of animation. */
+export function drawPortrait(input, { style = "manga", size = S, background = "auto", seed = 7, screens = HAS_SCREENS, state = {} } = {}) {
+  if (!FACE_STYLES.includes(style)) throw new Error(`unknown style "${style}" (known: ${FACE_STYLES.join(", ")})`);
+  const { face: base } = typeof input === "string" ? parseFace(input) : normalizeFace(input), notes = [];
+  if (state.mouth != null && !MOUTHS.includes(state.mouth)) throw new Error(`unknown mouth "${state.mouth}" (known: ${MOUTHS.join(", ")})`);
+  if (state.expression != null && !FACE_PARTS.expression.includes(state.expression)) throw new Error(`unknown expression "${state.expression}"`);
+  const f = { ...base, ...(state.expression ? { expression: state.expression } : {}), mouth: state.mouth ?? "rest", blink: state.blink ?? 0 };
+  if (!screens) notes.push(`flat shading: print screens need animspec 0.18.0 or later (this is vocabulary ${VOCABULARY_VERSION})`);
+  const manga = style === "manga", out = createCanvas(S, S), g = out.getContext("2d");
+  if (background === "plain") { g.fillStyle = manga ? "#ffffff" : POP.paper; g.fillRect(0, 0, S, S); }
+  else if (manga) g.drawImage(spec({ background: "white", layers: [{ type: "speed-lines", mode: "focus", y: 0.5, inner: 0.42, drive: "none" }] }, seed), 0, 0);
+  else if (screens) g.drawImage(spec({ profile: "pop", background: "white", layers: [{ type: "halftone", colors: "cyan,yellow", level: 0.42, cell: 0.03, drive: "none" }, { type: "burst", y: 0.52, size: 1.25, spikes: 24, jag: 0.22, fill: "yellow", drive: "none" }] }, seed), 0, 0);
+  else { g.fillStyle = POP.hair; g.fillRect(0, 0, S, S); }
+  paintFace(g, f, style, seed, screens);
   if (size === S) return { canvas: out, face: base, notes };
   const small = createCanvas(size, size);
   small.getContext("2d").drawImage(out, 0, 0, size, size);

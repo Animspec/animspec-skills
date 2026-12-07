@@ -1,0 +1,86 @@
+# Characters from named parts: face and body
+
+`body.mjs` builds a whole character from plain words, a face on a body, and moves it with animspec's own stickman
+motion. It walks, waves, points, jumps and bows exactly as the stick figure does, and it talks and blinks with the face
+builder's timing. It needs animspec 1.0.0 or later (the exported `stickPose` and `stickBones`).
+
+It's the quick road: no drawing module, no era rulebook, no pack. Use it when a production needs a presenter, a
+narrator or a small cast that talks and gestures, in the manga or pop style the face builder already draws. For a
+cartoon in one of the eras, with its own look and moves on beats, build a drawing module and a rig instead
+([drawing.md](drawing.md), [animation.md](animation.md)).
+
+## A character
+
+```text
+face: round, bob hair, large eyes, happy, blush; body: chibi, jacket, skirt, boots, top #c0392b, inner #ffffff
+```
+
+- **The face**: the face builder's words ([the comic skill's faces.md](../../animspec-comic/references/faces.md)): a
+  shape, hair, eyes, an expression, extras, and colours for skin, hair and eyes.
+- **The body**:
+
+  | Part | Choices |
+  |---|---|
+  | build | `standard` (4 heads tall), `chibi` (2.5 heads tall) |
+  | top | `tshirt`, `longsleeve`, `jacket`, `dress` |
+  | bottom | `trousers`, `shorts`, `skirt` (a dress covers it) |
+  | shoes | `sneakers`, `boots` |
+  | colours | `top`, `bottom`, `shoes`, `skin`, `inner` (the shirt under a jacket), each `#rrggbb` |
+
+  Synonyms are understood: `t-shirt`, `jeans`, `pants`, `trainers`. In pop the colours are drawn as given. Manga is
+  black and white, so each colour becomes a grey of the same lightness, which keeps two characters apart.
+
+```bash
+node scripts/body.mjs parts                                              # parts and actions
+node scripts/body.mjs draw "<character>" kiri.png --action wave --style pop
+node scripts/body.mjs sheet sheet.png --style manga                     # four samples in six poses
+```
+
+## Acting: a timeline, a voice, expressions
+
+```bash
+node scripts/body.mjs act "<character>" "0:walk>0.45, 2.3:idle, 3.7:wave, 4.5:point@0.9,0.35, 5.8:idle" kiri.mp4 \
+  --words voice.wav.words.json --audio voice.wav --expressions "0:happy, 4.5:surprised" --style pop --from 0.08
+```
+
+- **The timeline** is `seconds:action` entries. The actions are the stickman's, except `spin`:
+  `idle, walk, run, jump, punch, kick, hit, fall, ko, wave, dance, point, present, reach, look, bow`.
+  - `walk>0.45` (or `run>…`) goes to that fraction of the frame width by the next entry, facing the way it goes. The
+    step rate follows the pace, between 0.6 and 1.6 times normal.
+  - `point@0.9,0.35` aims at that spot in the frame. So do `present`, `reach` and `look`.
+  - `--from` is where the character starts, as a fraction of the width (0.3 by default).
+- **Changes blend joint by joint** over 0.3–0.7 s, longer for bigger moves, so in-betweens are smooth rather than
+  swapped drawings.
+- **The voice** is Kokoro by default (animspec-audio's `kokoro_say.py` writes the `.words.json` beside the WAV). The
+  mouth follows the words; the eyes blink on a seeded rhythm; `--expressions` changes the face at the times given.
+- **The output** is an MP4 that is kept under its name only if it passes the flash check. Each face state is drawn
+  once and reused, so a 6 s clip at 1280x720 renders in about 2 s.
+
+Look at the clip as a strip of stills before showing it (`ffmpeg -i kiri.mp4 -vf "fps=2,scale=480:-1,tile=4x3"
+-frames:v 1 strip.png`). Check:
+- the feet stay on the ground line while standing;
+- a waving hand is beside the head, not over the face;
+- the character arrives where the timeline says before the next action starts.
+
+## How it's drawn
+
+- **Front view, with a three-quarter cheat.** The stickman's poses are side-on, so the forward swing is shown in
+  part. A level or raised arm shows all of it, so pointing reads sideways. A hanging arm shows about a tenth, so a
+  walking arm stays at the side. Legs show 55%. A raised arm that would fold over the face swings out to the
+  character's own side instead.
+- **Draw order follows the pose.** An arm swung behind the body plane goes under the torso; otherwise it goes over.
+  The head goes over the torso, and the arms in front go last.
+- **Proportions come from the build.** The skeleton is the stickman's, scaled about the feet, so planted feet stay
+  planted and a jump rises in proportion. Each limb then gets the build's own lengths.
+
+## Limits, said plainly
+
+- **Front view only.** `spin` is refused, because it would show the back of the head; turning, side and
+  three-quarter heads come with the turned views (#74).
+- **No `sit` yet.** The stickman has no sitting action. It would be an animspec change to the stickman, with its
+  reference frames.
+- **Big moves can be quick.** A blend can still move an arm quickly in a big change (walk straight to a raised wave).
+  Put an `idle` between them for a calmer change.
+- **Loops:** `fall` plays once, `ko` lies still, and `wave` repeats in full every 5 s (see animspec's user guide,
+  "Pose your own figures").
+- **Hands are simple mitts and feet simple shoes.** No fingers, no props in hand yet.
