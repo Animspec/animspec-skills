@@ -503,7 +503,7 @@ export function drawHead(input, { style = "manga", seed = 7, screens = HAS_SCREE
   return { canvas, face: base, chin: geo.cy, skull: SKULL_TOP, hw: 500 - geo.L };
 }
 
-/** Draw a face. Returns { canvas, notes }. background: "auto" (focus lines for manga, a starburst for pop) or "plain". */
+/** Draw a face. Returns { canvas, face, notes }. background: "auto" (focus lines for manga, a starburst for pop), "plain" or "none". */
 /** state: { mouth (MOUTHS), blink (0 open .. 1 shut), expression } for one frame of animation. */
 export function drawPortrait(input, { style = "manga", size = S, background = "auto", seed = 7, screens = HAS_SCREENS, state = {}, yaw = 0 } = {}) {
   if (!FACE_STYLES.includes(style)) throw new Error(`unknown style "${style}" (known: ${FACE_STYLES.join(", ")})`);
@@ -513,7 +513,8 @@ export function drawPortrait(input, { style = "manga", size = S, background = "a
   const f = { ...base, ...(state.expression ? { expression: state.expression } : {}), mouth: state.mouth ?? "rest", blink: state.blink ?? 0, yaw };
   if (!screens) notes.push(`flat shading: print screens need animspec 0.18.0 or later (this is vocabulary ${VOCABULARY_VERSION})`);
   const manga = style === "manga", out = createCanvas(S, S), g = out.getContext("2d");
-  if (background === "plain") { g.fillStyle = manga ? "#ffffff" : POP.paper; g.fillRect(0, 0, S, S); }
+  if (background === "none") { /* transparent: the caller's page shows through */ }
+  else if (background === "plain") { g.fillStyle = manga ? "#ffffff" : POP.paper; g.fillRect(0, 0, S, S); }
   else if (manga) g.drawImage(spec({ background: "white", layers: [{ type: "speed-lines", mode: "focus", y: 0.5, inner: 0.42, drive: "none" }] }, seed), 0, 0);
   else if (screens) g.drawImage(spec({ profile: "pop", background: "white", layers: [{ type: "halftone", colors: "cyan,yellow", level: 0.42, cell: 0.03, drive: "none" }, { type: "burst", y: 0.52, size: 1.25, spikes: 24, jag: 0.22, fill: "yellow", drive: "none" }] }, seed), 0, 0);
   else { g.fillStyle = POP.hair; g.fillRect(0, 0, S, S); }

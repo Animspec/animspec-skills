@@ -77,6 +77,16 @@ test("talking faces: every mouth shape and a shut eye draw differently from the 
   for (const m of VISEME_MOUTH) assert.ok(MOUTHS.includes(m));
 });
 
+test("faces: animation state works with a transparent background", () => {
+  for (const style of ["manga", "pop"]) {
+    const options = { style, size: 200, background: "none", screens: false };
+    const rest = drawPortrait("oval, bob hair, large eyes", options);
+    const talking = drawPortrait("oval, bob hair, large eyes", { ...options, state: { mouth: "a", blink: 1, expression: "happy" } });
+    assert.equal(talking.canvas.getContext("2d").getImageData(0, 0, 1, 1).data[3], 0);
+    assert.ok(!png(rest).equals(png(talking)));
+  }
+});
+
 test("talking faces: the timeline follows words, expressions and seeded blinks", () => {
   const words = [{ t0: 0.5, t1: 0.9, text: "hello" }, { t0: 1.0, t1: 1.4, text: "moon" }];
   const f = faceTimeline({ words, expressions: parseExpressions("0:neutral, 1.2:happy"), duration: 6, fps: 24 });
