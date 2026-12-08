@@ -92,3 +92,29 @@ test("character preview: the draw-on then a move over the set, a flash-checked M
   assert.deepEqual([...g.getImageData(2, 2, 1, 1).data.slice(0, 3)], [0xf2, 0xef, 0xe8], "a light ground");
 });
 
+test("#87 oval: numbers given as strings draw the same path; anything else is an error, not shards", async () => {
+  const { oval } = await import("../packages/kit/src/pen.mjs");
+  assert.equal(oval("10.0", "20", 5, "6"), oval(10, 20, 5, 6)); assert.match(oval(10, 20, 5, 6), /^M 10 14 C 16\.65 14 /);
+  assert.throws(() => oval(10, 20, 5), /four numbers/); assert.throws(() => oval(10, "x", 5, 5), /four numbers/);
+});
+test("#86 angle check: a hold at the last beat has no wrap back to the first key, and positions can be named", async () => {
+  const { angleJumps } = await import("../packages/kit/src/animate.mjs");
+  const once = { beats: 2, keys: [{ at: 0, c: { x: 300 } }, { at: 1, c: { x: 450 } }, { at: 2, c: { x: 600 } }] };
+  const looped = { beats: 2, keys: [{ at: 0, c: { x: 300 } }, { at: 1, c: { x: 450 } }, { at: 1.5, c: { x: 600 } }] };
+  assert.equal(angleJumps({ once }).length, 0, "played once: the end hold is not a swing");
+  assert.deepEqual(angleJumps({ looped }).map((j) => [j.from, j.to]), [[600, 300]], "a looping move still reports its wrap");
+  assert.equal(angleJumps({ looped }, ["x"]).length, 0, "a control named as an angle or a position is skipped");
+});
+test("#85 rig sheets: a full-bleed drawing does not bleed into its neighbour's frame when scaled", async () => {
+  const { gridSheet } = await import("../packages/kit/src/animate.mjs"), S = 256, cell = (fill) => { const c = createCanvas(S, S), g = c.getContext("2d"); if (fill) { g.fillStyle = "#ff0000"; g.fillRect(0, 0, S, S); } return c; };
+  const sheet = gridSheet([cell(false), cell(true), cell(true), cell(true)], S); assert.equal(sheet.canvas.width, 4 * S);
+  const g0 = sheet.canvas.getContext("2d"); assert.equal(g0.getImageData(S + S / 2, S / 2, 1, 1).data[3], 255, "the inside of a cell is kept");
+  let worst = 0;
+  for (const scale of [0.37, 0.8, 1.3, 3.7]) for (const y of [0.3, 0.5013]) {
+    const v = validateAnimSpec({ background: "black", assets: { a: { sha256: "0".repeat(64), width: 4 * S, height: S } }, layers: [{ type: "image", asset: "a", fit: "contain", scale, anchor: "center", x: 0.5, y, drive: "none", smoothing: "smooth", sheetCols: 4, sheetRows: 1, fps: 0, frameStart: 0 }] });
+    assert.deepEqual(v.errors, []); const c = createCanvas(640, 360), z = new Float64Array(64);
+    drawSpec(c.getContext("2d"), { width: 640, height: 360 }, { index: 0, t: 0, values: z, spectrum: z, amplitude: 0, energy: 0 }, v.spec, { creative: true, seed: 1, assets: { a: sheet.canvas } });
+    const d = c.getContext("2d").getImageData(0, 0, 640, 360).data; for (let i = 0; i < d.length; i += 4) worst = Math.max(worst, d[i]);
+  }
+  assert.equal(worst, 0, "no red from the next cell reaches the empty frame");
+});

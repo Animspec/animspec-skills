@@ -30,13 +30,20 @@ export function timing(move, bpm, rate = 12) {
 export function angleJumps(moves, angles = []) {
   const out = [];
   for (const [name, mv] of Object.entries(moves ?? {})) { const ctl = new Set(mv.keys.flatMap((k) => Object.keys(k.c)));
-    for (const c of ctl) { if (angles.includes(c)) continue; const ks = mv.keys.filter((k) => c in k.c), loop = [...ks, ks[0]];
+    for (const c of ctl) { if (angles.includes(c)) continue; const ks = mv.keys.filter((k) => c in k.c);
+      // A last key at the move's final beat is a hold (a move played once): there is no ease from it back to the first.
+      const loop = ks.length && ks[ks.length - 1].at >= mv.beats ? ks : [...ks, ks[0]];
       for (let i = 0; i + 1 < loop.length; i++) if (ks.length > 1 && Math.abs(loop[i + 1].c[c] - loop[i].c[c]) > 180) out.push({ move: name, control: c, from: loop[i].c[c], to: loop[i + 1].c[c], at: loop[i].at }); } }
   return out;
 }
-/** Cells (canvases) in a grid sheet no wider than 8192 px. */
-export function gridSheet(cells, size) {
+/** Cells (canvases) in a grid sheet no wider than 8192 px. With more than one cell, a transparent ring `gutter` px
+ *  wide is cleared inside every cell: smooth scaling samples a little past a cell's edge, and without the ring a
+ *  drawing that reaches its page edge bleeds into the frame of its neighbour. */
+export function gridSheet(cells, size, { gutter = 2 } = {}) {
   const cols = Math.min(cells.length, Math.floor(8192 / size)), rows = Math.ceil(cells.length / cols);
   if (rows * size > 8192) throw new Error(`${cells.length} cells of ${size} px don't fit in 8192 x 8192: use a smaller size`);
-  const c = createCanvas(cols * size, rows * size), g = c.getContext("2d"); cells.forEach((x, i) => g.drawImage(x, (i % cols) * size, Math.floor(i / cols) * size)); return { canvas: c, cols, rows, count: cells.length };
+  const c = createCanvas(cols * size, rows * size), g = c.getContext("2d");
+  cells.forEach((x, i) => { const cx = (i % cols) * size, cy = Math.floor(i / cols) * size; g.drawImage(x, cx, cy);
+    if (cells.length > 1 && gutter > 0) { g.clearRect(cx, cy, size, gutter); g.clearRect(cx, cy + size - gutter, size, gutter); g.clearRect(cx, cy, gutter, size); g.clearRect(cx + size - gutter, cy, gutter, size); } });
+  return { canvas: c, cols, rows, count: cells.length };
 }
