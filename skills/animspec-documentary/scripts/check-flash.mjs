@@ -2,7 +2,7 @@
 // Generated from packages/kit/src by scripts/sync-skills.mjs: edit it there.
 // check-flash.mjs <video>: screens for general and red flashes (WCAG 2.2 SC 2.3.1).
 // Exit 0 = none found, 3 = over threshold. A screening check, not a certification.
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process"; import { ffprobeSync } from "./ff.mjs";
 import { pathToFileURL } from "node:url";
 import { die } from "./lib.mjs";
 
@@ -78,7 +78,7 @@ export class FlashScreen {
 }
 
 export async function checkFlash(file) {
-  const p = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate", "-of", "json", file])).streams[0];
+  const p = JSON.parse(ffprobeSync(["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate", "-of", "json", file])).streams[0];
   const [a, b] = p.r_frame_rate.split("/").map(Number), fps = a / b, long = 96, k = long / Math.max(p.width, p.height);
   const w = Math.max(6, Math.round(p.width * k)), h = Math.max(6, Math.round(p.height * k)), s = new FlashScreen(w, h, fps), size = w * h * 3;
   const ff = spawn("ffmpeg", ["-v", "error", "-i", file, "-map", "0:v:0", "-vf", `scale=${w}:${h}:flags=area`, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { stdio: ["ignore", "pipe", "inherit"] });

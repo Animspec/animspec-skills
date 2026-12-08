@@ -3,7 +3,7 @@
 // usage: sprite-preview.mjs <pack-dir> <out.mp4> [--loops idle,walk,attack] [--bars 1] [--scale 8] [--bg "#2b2838"] [--fps 60] [--par 8:7] [--click] [--gif out.gif]
 //   Each loop plays for whole bars (default 1 bar = 4 beats, so a 2-beat loop plays twice). The MP4 is kept only if check-flash passes:
 //   until then it is called <out>.unchecked.mp4, and a failure exits 3.
-import fs from "node:fs"; import path from "node:path"; import { execFileSync } from "node:child_process";
+import fs from "node:fs"; import path from "node:path"; import { ffmpegSync } from "./ff.mjs";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { readPack } from "./pack.mjs";
 import { exactScale } from "./sprite-lib.mjs";
@@ -34,10 +34,10 @@ for (let f = 0; f < n; f++) {
 }
 const unchecked = out.replace(/\.mp4$/, "") + ".unchecked.mp4", inp = ["-v", "error", "-y", "-framerate", String(fps), "-i", path.join(tmp, "f%05d.png")];
 if (flag("click", false)) inp.push("-f", "lavfi", "-i", `aevalsrc=0.5*sin(2*PI*1200*t)*exp(-70*mod(t\\,${beatS})):s=44100:d=${duration}`);
-execFileSync("ffmpeg", [...inp, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "16", ...(flag("click", false) ? ["-c:a", "aac", "-shortest"] : []), unchecked]);
+ffmpegSync([...inp, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "16", ...(flag("click", false) ? ["-c:a", "aac", "-shortest"] : []), unchecked]);
 const r = await checkFlash(unchecked);
 console.log(JSON.stringify({ video: out, seconds: +duration.toFixed(2), bars, loops: segs.map((s) => `${s.id} x${s.total / s.beats}`), flash: { pass: r.pass, frames: r.frames, hits: r.hits } }));
 if (!r.pass) { fs.rmSync(tmp, { recursive: true }); die(`flash check failed; kept ${unchecked}`, 3); }
 fs.renameSync(unchecked, out);
-if (flag("gif", false)) { const gif = String(flag("gif")), pal = path.join(tmp, "pal.png"), vf = `fps=${Math.min(30, fps)}`; execFileSync("ffmpeg", ["-v", "error", "-y", "-i", out, "-vf", `${vf},palettegen=max_colors=32`, pal]); execFileSync("ffmpeg", ["-v", "error", "-y", "-i", out, "-i", pal, "-lavfi", `${vf}[x];[x][1:v]paletteuse=dither=none`, gif]); console.log(`wrote ${gif}`); }
+if (flag("gif", false)) { const gif = String(flag("gif")), pal = path.join(tmp, "pal.png"), vf = `fps=${Math.min(30, fps)}`; ffmpegSync(["-v", "error", "-y", "-i", out, "-vf", `${vf},palettegen=max_colors=32`, pal]); ffmpegSync(["-v", "error", "-y", "-i", out, "-i", pal, "-lavfi", `${vf}[x];[x][1:v]paletteuse=dither=none`, gif]); console.log(`wrote ${gif}`); }
 fs.rmSync(tmp, { recursive: true }); console.log(`wrote ${out}`);

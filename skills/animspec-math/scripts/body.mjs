@@ -17,7 +17,7 @@
 // Pose changes keep their momentum (inertialization) over 0.3-0.7 s; gestures wind up and overshoot; hems and heads follow
 // through; walks have weight. All closed form (motion-math.mjs), so any frame renders on its own. See planMotion.
 // Needs animspec 1.0.0 or later (the pose export). Turned views (side, three-quarter heads) come with #74.
-import { spawn, execFileSync } from "node:child_process";
+import { spawn } from "node:child_process"; import { ffprobeSync } from "./ff.mjs";
 import fs from "node:fs";
 import { createCanvas } from "@napi-rs/canvas";
 import * as animspec from "animspec";
@@ -705,7 +705,7 @@ export async function renderScene(cast, out, { audio, style = "manga", width = 1
     const expressions = typeof m.expressions === "string" ? parseExpressions(m.expressions) : m.expressions ?? [];
     return { c, tl, size, words: m.words ?? [], expressions, plan: planMotion(tl, { x0: from, width, height, ground, size, build: c.body.build, walk: c.body.walk, seed: seed + 101 * i }), heads: new Map(), seed: seed + 101 * i };
   });
-  const audioLen = audio ? Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", audio]).toString()) : undefined;
+  const audioLen = audio ? Number(ffprobeSync(["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", audio]).toString()) : undefined;
   const end = duration ?? audioLen ?? Math.max(3, ...members.flatMap((m) => [(m.tl[m.tl.length - 1]?.t ?? 0) + 2, ...m.words.map((w) => w.t1 + 0.8)]));
   for (const m of members) {
     m.faces = faceTimeline({ words: m.words, expressions: m.expressions, duration: end, fps, seed: m.seed });

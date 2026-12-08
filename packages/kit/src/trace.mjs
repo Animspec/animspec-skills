@@ -9,7 +9,7 @@
 //       big shapes first. Edit it like any drawing; animspec-character can build it into a pack.
 //   trace.mjs animate <drawing.mjs> <out.mp4> [--seconds 6] [--hold 2] [--fps 30] [--paper "#f4ecdc"] [--still out.png]
 //       the draw-on as a video (kept only if check-flash passes, else <out>.unchecked.mp4 and exit 3)
-import fs from "node:fs"; import os from "node:os"; import path from "node:path"; import { execFileSync } from "node:child_process"; import { fileURLToPath, pathToFileURL } from "node:url";
+import fs from "node:fs"; import os from "node:os"; import path from "node:path"; import { ffmpegSync } from "./ff.mjs"; import { fileURLToPath, pathToFileURL } from "node:url";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { Pen } from "./pen.mjs";
 
@@ -210,7 +210,7 @@ export async function animate(file, out, { seconds = 6, hold = 2, fps = 30, pape
   try {
     let last; for (let f = 0; f < total; f++) { const t = Math.min(1, f / (seconds * fps)); if (t < 1 || !last) last = p.render({ paper, progress: ease(t), pencilAlpha: 0.35, recipe, inkEnd: mod.meta.inkEnd ?? 0.6 }); fs.writeFileSync(path.join(tmp, `f${String(f).padStart(5, "0")}.png`), last.toBuffer("image/png")); }
     if (still) fs.writeFileSync(still, last.toBuffer("image/png"));
-    const unchecked = out.replace(/\.mp4$/, "") + ".unchecked.mp4"; execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-framerate", String(fps), "-i", path.join(tmp, "f%05d.png"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "16", unchecked]);
+    const unchecked = out.replace(/\.mp4$/, "") + ".unchecked.mp4"; ffmpegSync(["-nostdin", "-v", "error", "-y", "-framerate", String(fps), "-i", path.join(tmp, "f%05d.png"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "16", unchecked]);
     const { checkFlash } = await import("./check-flash.mjs"), r = await checkFlash(unchecked); if (!r.pass) return { pass: false, video: unchecked, hits: r.hits };
     fs.renameSync(unchecked, out); return { pass: true, video: out, frames: total, seconds: total / fps };
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }

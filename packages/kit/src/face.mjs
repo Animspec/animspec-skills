@@ -9,7 +9,7 @@
 // (vocabulary 33); on older versions the shading is flat and a note says so. Heads turn (yaw): one head model, each
 // part placed by its height and its place around the head (animspec-character, references/head-model.md), so the
 // front, three-quarter and side views are the same face. Look at the turnaround sheet before using a turned face.
-import { spawn, execFileSync } from "node:child_process";
+import { spawn } from "node:child_process"; import { ffprobeSync } from "./ff.mjs";
 import fs from "node:fs";
 import { createCanvas } from "@napi-rs/canvas";
 import { drawSpec, getPrimitive, resolveFontFamily, sanitizeLayer, validateAnimSpec, VOCABULARY_VERSION } from "animspec";
@@ -597,7 +597,7 @@ export function parseExpressions(text = "") {
 /** A talking, blinking face as an MP4 (square). Frames are cached by state, so only distinct states are drawn.
  *  Kept under its name only if it passes the flash check. */
 export async function renderTalk(input, out, { words = [], expressions = [], audio, style = "manga", size = 720, fps = 24, seed = 7, background = "auto" } = {}) {
-  const duration = audio ? Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", audio]).toString()) : undefined;
+  const duration = audio ? Number(ffprobeSync(["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", audio]).toString()) : undefined;
   const frames = faceTimeline({ words, expressions, duration, fps, seed }), cache = new Map();
   const unchecked = out.replace(/\.mp4$/i, "") + ".unchecked.mp4", audioIn = audio ? ["-i", audio] : ["-f", "lavfi", "-t", String(frames.length / fps), "-i", "anullsrc=r=48000:cl=stereo"];
   const ff = spawn("ffmpeg", ["-nostdin", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${size}x${size}`, "-r", String(fps), "-i", "-", ...audioIn, "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest", unchecked]);

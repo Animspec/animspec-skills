@@ -1,5 +1,5 @@
 // Shared helpers: ffmpeg decode, FFT, timing validation. No dependencies.
-import { execFileSync } from "node:child_process";
+import { ffmpegSync } from "./ff.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
 
@@ -11,7 +11,7 @@ export const die = (msg, code = 1) => { console.error(`error: ${msg}`); process.
 
 export function decodePcm(file) {
   if (!fs.existsSync(file)) throw new Error(`no such audio file: ${file}`);
-  const buf = execFileSync("ffmpeg", ["-v", "error", "-i", file, "-map", "0:a:0", "-ac", "1", "-ar", String(SR), "-f", "f32le", "-"], { maxBuffer: 2 ** 31 - 1 });
+  const buf = ffmpegSync(["-v", "error", "-i", file, "-map", "0:a:0", "-ac", "1", "-ar", String(SR), "-f", "f32le", "-"], { maxBuffer: 2 ** 31 - 1 });
   return new Float32Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + (buf.byteLength & ~3)));
 }
 

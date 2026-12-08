@@ -12,7 +12,7 @@
 //       voice while they speak; they hold still, mouth closed, while they listen. --page: your own backdrop instead of the drawn one.
 //       writes art/ (backdrop, speaker badges), timing.json, track.asft, specs/, project.json, captions.srt/.vtt and
 //       chapters.txt; then render with:  node render.mjs <out-dir>/project.json episode.mp4 [--draft]
-import fs from "node:fs"; import path from "node:path"; import crypto from "node:crypto"; import { execFileSync } from "node:child_process"; import { fileURLToPath } from "node:url";
+import fs from "node:fs"; import path from "node:path"; import crypto from "node:crypto"; import { ffmpegSync, ffprobeSync } from "./ff.mjs"; import { fileURLToPath } from "node:url";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { encodeSignalTrack } from "animspec";
 import { checkTiming, decodePcm, sha256, writeJson } from "./lib.mjs";
@@ -22,7 +22,7 @@ import { readPack, useParts, partLayer } from "./pack.mjs";
 import { feetFraction } from "./sprite-lib.mjs";
 
 export const COLOURS = ["#e0407c", "#8cc040", "#40a8e0", "#f0b040", "#a070e0", "#40c0a0"];
-const probe = (f) => Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f], { encoding: "utf8" }).trim());
+const probe = (f) => Number(ffprobeSync(["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f], { encoding: "utf8" }).trim());
 const hms = (t) => { const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = Math.floor(t % 60); return `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(s).padStart(2, "0")}`; };
 
 /** A transcript with speakers -> dialogue.json. VTT voice tags (<v Name>) or "Name: text" at the start of a cue. */
@@ -89,7 +89,7 @@ export async function build(d, audio, out, { title = d.title || "", show = "", f
   let song = path.resolve(audio), segs = d.segments.map((g) => ({ ...g, name: g.name ?? d.speakers?.[g.speaker]?.name ?? g.speaker })), off = 0, dur = probe(song);
   if (from !== undefined || to !== undefined) {
     off = from ?? 0; const end = Math.min(to ?? dur, dur); song = path.resolve(out, "clip.wav");
-    execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-ss", String(off), "-to", String(end), "-i", path.resolve(audio), "-af", "afade=t=in:d=0.15,afade=t=out:st=" + Math.max(0, end - off - 0.4) + ":d=0.4", "-c:a", "pcm_s16le", song]);
+    ffmpegSync(["-nostdin", "-v", "error", "-y", "-ss", String(off), "-to", String(end), "-i", path.resolve(audio), "-af", "afade=t=in:d=0.15,afade=t=out:st=" + Math.max(0, end - off - 0.4) + ":d=0.4", "-c:a", "pcm_s16le", song]);
     dur = probe(song); segs = segs.filter((g) => g.t1 > off && g.t0 < end).map((g) => ({ ...g, t0: Math.max(0, +(g.t0 - off).toFixed(3)), t1: +(Math.min(end, g.t1) - off).toFixed(3), ...(g.words ? { words: g.words.filter((w) => w.t0 >= off && w.t1 <= end).map((w) => ({ ...w, t0: +(w.t0 - off).toFixed(3), t1: +(w.t1 - off).toFixed(3) })) } : {}) }));
   }
   const vertical = format === "9:16", W = vertical ? 1080 : 1920, H = vertical ? 1920 : 1080, ids = Object.keys(d.speakers).filter((id) => segs.some((g) => g.speaker === id));

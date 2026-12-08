@@ -10,7 +10,7 @@
 //                          frame(f, b) { const st = new Stage(256, 224); ...draw...; return st; } };
 // frame(f, b) gets the video frame and the beat (a fraction: b = f x bpm / 60 / fps) and returns a Stage of w x h flat colours.
 // The MP4 is kept only if check-flash passes; until then it is <out>.unchecked.mp4 and the run exits 3.
-import fs from "node:fs"; import os from "node:os"; import path from "node:path"; import { execFileSync } from "node:child_process";
+import fs from "node:fs"; import os from "node:os"; import path from "node:path"; import { ffmpegSync } from "./ff.mjs";
 import { fileURLToPath } from "node:url";
 import { createCanvas } from "@napi-rs/canvas";
 import { parScale } from "./sprite-lib.mjs";
@@ -37,11 +37,11 @@ export async function renderScene(scene, out, { par = "1:1", scale, size = scene
     }
     const unchecked = `${out}${tag}.unchecked.mp4`, video = `${out}${tag}.mp4`, secs = total / fps, inp = ["-v", "error", "-y", "-framerate", String(fps), "-i", path.join(tmp, "f%05d.png")];
     if (audio) inp.push("-i", audio); else if (click) inp.push("-f", "lavfi", "-i", `aevalsrc=0.5*sin(2*PI*1200*t)*exp(-70*mod(t\\,${60 / bpm})):s=44100:d=${secs}`);
-    execFileSync("ffmpeg", [...inp, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "14", ...(audio || click ? ["-c:a", "aac", "-shortest"] : []), unchecked]);
+    ffmpegSync([...inp, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "14", ...(audio || click ? ["-c:a", "aac", "-shortest"] : []), unchecked]);
     const r = await checkFlash(unchecked);
     if (!r.pass) return { video: unchecked, pass: false, hits: r.hits, frames: r.frames, seconds: secs, scale: sc };
     fs.renameSync(unchecked, video);
-    if (gif) { const pal = path.join(tmp, "pal.png"), vf = "fps=15"; execFileSync("ffmpeg", ["-v", "error", "-y", "-i", video, "-vf", `${vf},palettegen=max_colors=128:stats_mode=full`, pal]); execFileSync("ffmpeg", ["-v", "error", "-y", "-i", video, "-i", pal, "-lavfi", `${vf}[x];[x][1:v]paletteuse=dither=none`, `${out}${tag}.gif`]); }
+    if (gif) { const pal = path.join(tmp, "pal.png"), vf = "fps=15"; ffmpegSync(["-v", "error", "-y", "-i", video, "-vf", `${vf},palettegen=max_colors=128:stats_mode=full`, pal]); ffmpegSync(["-v", "error", "-y", "-i", video, "-i", pal, "-lavfi", `${vf}[x];[x][1:v]paletteuse=dither=none`, `${out}${tag}.gif`]); }
     return { video, pass: true, hits: r.hits, frames: r.frames, seconds: secs, scale: sc };
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
