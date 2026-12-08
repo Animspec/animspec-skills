@@ -3,7 +3,7 @@
 Each release names the animspec version every skill pins. Skills install one folder at a time, so each skill's
 `scripts/` is a copy of the shared kit made by `npm run sync`.
 
-## Unreleased
+## 1.0.1 — 2026-12-07: kit fixes (animspec 1.0.0)
 
 ### Fixed
 
@@ -70,5 +70,5 @@ Everything so far, from #16 to #83. Every skill pins animspec 1.0.0, the release
 
 - Rig packs lay out sprite-sheet cells with no gap between them, so a drawing that touches the page edge (a
   waist-up framing) can bleed into the next cell when scaled. Keep the drawing a few units inside the page. (Fixed
-  after 1.0.0: see Unreleased.)
+  in 1.0.1.)
 - `body.mjs` has no `sit` and no `spin` (that needs a back view).
