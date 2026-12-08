@@ -11,7 +11,7 @@
 //   autorig.mjs pack    <trace.mjs> <rig.json> <pack-dir> [--size 640] [--bpm 100] [--beats 2]   still, draw-on and alive loop as a pack
 //   autorig.mjs animate <trace.mjs> <rig.json> <out.mp4> [--draw 4] [--alive 6] [--bpm 100] [--swing 1]
 //       draws the trace on (pencil, ink, colour), then brings it alive: a wave runs down each limb on the beat, tips lag
-import fs from "node:fs"; import os from "node:os"; import path from "node:path"; import { execFileSync } from "node:child_process"; import { fileURLToPath, pathToFileURL } from "node:url";
+import fs from "node:fs"; import os from "node:os"; import path from "node:path"; import { ffmpegSync } from "./ff.mjs"; import { fileURLToPath, pathToFileURL } from "node:url";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { skeletonize, traceImage } from "./trace.mjs";
 import { Pen } from "./pen.mjs";
@@ -310,7 +310,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2), save = (c) => fs.writeFileSync(path.join(tmp, `f${String(f++).padStart(5, "0")}.png`), c.toBuffer("image/png"));
       for (let i = 0; i < draw * fps; i++) save(still.render({ progress: ease(i / (draw * fps)), recipe: { grain: false } }));
       for (let i = 0; i < alive * fps; i++) { const beat = (i / fps) * (bpm / 60), m = motion(rig, beat, { swing: Math.min(1, i / fps) * swing }), P = pose(rig, m.angles, m.root); save(posedPen(mod, rig, P, cache).render({ progress: 1, recipe: { grain: false } })); }
-      const out = pos[2], unchecked = out.replace(/\.mp4$/, "") + ".unchecked.mp4"; execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-framerate", String(fps), "-i", path.join(tmp, "f%05d.png"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "16", unchecked]); fs.rmSync(tmp, { recursive: true, force: true });
+      const out = pos[2], unchecked = out.replace(/\.mp4$/, "") + ".unchecked.mp4"; ffmpegSync(["-nostdin", "-v", "error", "-y", "-framerate", String(fps), "-i", path.join(tmp, "f%05d.png"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "16", unchecked]); fs.rmSync(tmp, { recursive: true, force: true });
       const { checkFlash } = await import("./check-flash.mjs"), r = await checkFlash(unchecked); if (!r.pass) die(`flash check failed; kept ${unchecked}`, 3); fs.renameSync(unchecked, out); console.log(JSON.stringify({ video: out, seconds: f / fps, pass: true })); }
     else die("usage:\n  autorig.mjs analyze <image>\n  autorig.mjs rig <image> <trace.mjs> <rig.json> [--level 1|2|3]\n  autorig.mjs rigid <rig.json> <x,y>\n  autorig.mjs pack <trace.mjs> <rig.json> <pack-dir> [--size 640] [--bpm 100] [--beats 2]\n  autorig.mjs show <trace.mjs> <rig.json> <out.png>\n  autorig.mjs animate <trace.mjs> <rig.json> <out.mp4> [--draw 4] [--alive 6] [--bpm 100] [--swing 1]", 2);
   } catch (e) { die(e.stack ?? e.message); }

@@ -10,7 +10,7 @@
 //                                                           repeat a checked loop to a length; flash check + loudness on the result
 //
 // In scene code, use cyc/wave with a whole number of repeats per loop, so every motion returns to its start on the last frame.
-import fs from "node:fs"; import path from "node:path"; import { execFileSync, spawnSync } from "node:child_process"; import { pathToFileURL } from "node:url";
+import fs from "node:fs"; import path from "node:path"; import { ffmpegSync, ffmpegRun, ffprobeSync } from "./ff.mjs"; import { pathToFileURL } from "node:url";
 import { fft } from "./lib.mjs";
 import { checkFlash } from "./check-flash.mjs";
 import { measure } from "./audio.mjs";
@@ -27,7 +27,7 @@ const median = (a) => { const s = [...a].sort((p, q) => p - q); return s.length 
 /** Picture seam: the change from the last frame to the first against the loop's typical frame-to-frame change.
  *  pass when the wrap is no bigger than 2.5x the median step (or under 1 grey level for a nearly still loop). */
 export function seamVideo(file, { w = 64, h = 36 } = {}) {
-  const raw = execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-i", file, "-map", "0:v:0", "-vf", `scale=${w}:${h}:flags=area`, "-f", "rawvideo", "-pix_fmt", "gray", "-"], { maxBuffer: 2 ** 31 - 1 }), n = Math.floor(raw.length / (w * h));
+  const raw = ffmpegSync(["-nostdin", "-v", "error", "-i", file, "-map", "0:v:0", "-vf", `scale=${w}:${h}:flags=area`, "-f", "rawvideo", "-pix_fmt", "gray", "-"], { maxBuffer: 2 ** 31 - 1 }), n = Math.floor(raw.length / (w * h));
   if (n < 3) throw new Error(`${file}: need at least 3 frames for a seam check`);
   const fr = (i) => raw.subarray(i * w * h, (i + 1) * w * h), diff = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
   const steps = []; for (let i = 1; i < n; i++) steps.push(diff(fr(i - 1), fr(i)));
@@ -36,7 +36,7 @@ export function seamVideo(file, { w = 64, h = 36 } = {}) {
 }
 
 function pcm(file, { rate = 48000, ch = 1 } = {}) {
-  const b = execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-i", file, "-map", "0:a:0", "-ac", String(ch), "-ar", String(rate), "-f", "f32le", "-"], { maxBuffer: 2 ** 31 - 1 });
+  const b = ffmpegSync(["-nostdin", "-v", "error", "-i", file, "-map", "0:a:0", "-ac", String(ch), "-ar", String(rate), "-f", "f32le", "-"], { maxBuffer: 2 ** 31 - 1 });
   return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + (b.byteLength & ~3)));
 }
 const W = 2048;
@@ -92,7 +92,7 @@ export function cutLoop(track, out, { bpm, bars, offset = 0, xfade = 0.02, rate 
   return { out, startBar: best.bar, start: +(best.start / rate).toFixed(4), seconds: +(len / rate).toFixed(4), score: +best.score.toFixed(3), candidates: cands.length };
 }
 
-const probeDur = (f) => Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f], { encoding: "utf8" }).trim());
+const probeDur = (f) => Number(ffprobeSync(["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f], { encoding: "utf8" }).trim());
 /** Repeat a loop video to `to` seconds without re-rendering (picture stream-copied). With `audio`, that loop is repeated
  *  under it and encoded once, with a short fade at the file's start and end. The result is flash-checked (named `out` only
  *  if it passes) and its loudness measured against `lufs` and a -1 dBTP peak (loudness.ok; normalise the loop first). */
@@ -104,7 +104,7 @@ export async function extend(video, out, { to, audio, fadeOut = 1.5, lufs = -14 
   if (audio) args.push("-stream_loop", "-1", "-i", audio, "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-af", `afade=t=in:d=0.03,afade=t=out:st=${Math.max(0, to - fadeOut)}:d=${fadeOut}`, "-c:a", "aac", "-b:a", "192k");
   else args.push("-map", "0", "-c", "copy");
   args.push("-t", String(to), unchecked);
-  const r = spawnSync("ffmpeg", args, { encoding: "utf8", timeout: 600000 }); if (r.status !== 0) throw new Error(`ffmpeg: ${(r.stderr ?? "").trim().split("\n").slice(-2).join(" ")}`);
+  const r = ffmpegRun(args, { encoding: "utf8", timeout: 600000 }); if (r.status !== 0) throw new Error(`ffmpeg: ${(r.stderr ?? "").trim().split("\n").slice(-2).join(" ")}`);
   const flash = await checkFlash(unchecked); if (!flash.pass) return { video: unchecked, pass: false, hits: flash.hits.slice(0, 5) };
   fs.renameSync(unchecked, out); let loud = null; try { loud = measure(out); loud.ok = Math.abs(loud.lufs - lufs) <= 1 && loud.truePeak <= -1; if (!loud.ok) loud.fix = "run audio.mjs finish on the loop audio first (normalise one loop, then extend)"; } catch { /* no audio */ }
   return { video: out, pass: true, loops: times, seconds: +probeDur(out).toFixed(3), frames: flash.frames, loudness: loud };

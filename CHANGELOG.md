@@ -12,6 +12,10 @@ Each release names the animspec version every skill pins. Skills install one fol
 - `character.mjs check` no longer reports position controls: a move whose last key sits at its final beat (a hold,
   played once) has no wrap back to its first key, and `export const positions` names controls that aren't angles
   (#86).
+- Every blocking ffmpeg and ffprobe call in the kit goes through `ff.mjs`: `-nostdin`, a timeout (30 minutes for
+  ffmpeg and 2 for ffprobe by default; `ANIMSPEC_FF_TIMEOUT_MS` overrides it), and SIGKILL at the timeout, because a
+  stuck filter graph ignored SIGTERM and ran for five days after its test ended. The silence trim no longer goes
+  through `sh -c`. A test fails on any direct call (#90).
 - `oval()` converts numbers given as strings and throws on anything that isn't a number, instead of joining text
   and drawing shards (#87).
 

@@ -17,7 +17,7 @@
 // then "## The user's answer" with the user's own words as a > quote.
 // storyboard.md: an optional "runtime: 60" line, a table | # | length | what we see | who | sound / line | method |,
 // then "## The user's answer" with a > quote. "who" names bible characters (comma-separated), or "-" for nobody.
-import { execFileSync } from "node:child_process";
+import { ffmpegSync, ffprobeSync } from "./ff.mjs";
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { KNOWN } from "./story.mjs";
@@ -152,13 +152,13 @@ export async function boardSheet(boardFile, video, out) {
   const { createCanvas, loadImage } = await import("@napi-rs/canvas");
   const board = parseBoard(fs.readFileSync(boardFile, "utf8"), { cast: [] });
   if (!board.shots.length) throw new Error("the storyboard has no shots");
-  const dur = Number(execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration", "-of", "csv=p=0", video]));
+  const dur = Number(ffprobeSync(["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration", "-of", "csv=p=0", video]));
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "board-")), W = 480, cols = Math.min(4, board.shots.length);
   try {
     let t0 = 0; const imgs = [];
     for (const [i, s] of board.shots.entries()) {
       const mid = Math.min(dur - 0.05, Math.max(0, t0 + (s.seconds > 0 ? s.seconds : 0) / 2)); t0 += s.seconds > 0 ? s.seconds : 0;
-      const f = path.join(tmp, `${i}.png`); execFileSync("ffmpeg", ["-v", "error", "-y", "-ss", String(mid), "-i", video, "-frames:v", "1", "-vf", `scale=${W}:-2`, f]);
+      const f = path.join(tmp, `${i}.png`); ffmpegSync(["-v", "error", "-y", "-ss", String(mid), "-i", video, "-frames:v", "1", "-vf", `scale=${W}:-2`, f]);
       imgs.push(await loadImage(fs.readFileSync(f)));
     }
     const H = imgs[0].height, cap = 64, rows = Math.ceil(imgs.length / cols), c = createCanvas(cols * W, rows * (H + cap)), g = c.getContext("2d");

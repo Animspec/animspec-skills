@@ -7,7 +7,7 @@
 // character.mjs check <drawing.mjs> [--bpm N]: the era rules a machine can check, angle keys, beat frames; what to eye.
 // character.mjs preview <drawing.mjs> <pack-dir> <out.mp4> [--move name] [--size 0.6] [--gif]: draw-on then a move over the set,
 //   the character at size x the frame height, flash-checked (kept only if it passes).
-import fs from "node:fs"; import path from "node:path"; import { spawn, execFileSync } from "node:child_process"; import { pathToFileURL } from "node:url";
+import fs from "node:fs"; import path from "node:path"; import { spawn } from "node:child_process"; import { ffmpegSync } from "./ff.mjs"; import { pathToFileURL } from "node:url";
 import { die } from "./lib.mjs";
 import { createCanvas } from "@napi-rs/canvas";
 import { ERAS, RECIPE_FIELDS, Pen, mirror, oval, shift } from "./pen.mjs";
@@ -106,7 +106,7 @@ export async function previewCharacter(file, packDir, out, { move, seconds = 6, 
   ff.stdin.end(); await done;
   const flash = await checkFlash(tmp); if (!flash.pass) return { video: tmp, pass: false, hits: flash.hits.slice(0, 5), fix: "shrink the move, the character, or the contrast of its largest dark area; never turn the check off" };
   fs.renameSync(tmp, out); let g2 = null;
-  if (gif) { g2 = out.replace(/\.mp4$/i, ".gif"); const pal = out.replace(/\.mp4$/i, ".pal.png"); execFileSync("ffmpeg", ["-v", "error", "-y", "-i", out, "-vf", "fps=15,scale=640:-1:flags=lanczos,palettegen=max_colors=128", pal]); execFileSync("ffmpeg", ["-v", "error", "-y", "-i", out, "-i", pal, "-lavfi", "fps=15,scale=640:-1:flags=lanczos[x];[x][1:v]paletteuse", g2]); fs.rmSync(pal, { force: true }); }
+  if (gif) { g2 = out.replace(/\.mp4$/i, ".gif"); const pal = out.replace(/\.mp4$/i, ".pal.png"); ffmpegSync(["-v", "error", "-y", "-i", out, "-vf", "fps=15,scale=640:-1:flags=lanczos,palettegen=max_colors=128", pal]); ffmpegSync(["-v", "error", "-y", "-i", out, "-i", pal, "-lavfi", "fps=15,scale=640:-1:flags=lanczos[x];[x][1:v]paletteuse", g2]); fs.rmSync(pal, { force: true }); }
   return { video: out, pass: true, frames: flash.frames, seconds: +(total / fps).toFixed(2), part: id, ...(g2 ? { gif: g2 } : {}) };
 }
 

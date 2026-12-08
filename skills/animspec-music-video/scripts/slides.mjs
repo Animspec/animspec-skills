@@ -29,7 +29,7 @@
 //   - Q3: 2.6 *                     or quote: "Words" | Who said them. seconds: 8 sets that slide's length.
 //   unit: $M
 //   source: Finance report, Q3 2026
-import fs from "node:fs"; import path from "node:path"; import { execFileSync } from "node:child_process"; import { pathToFileURL } from "node:url";
+import fs from "node:fs"; import path from "node:path"; import { execFileSync } from "node:child_process"; import { ffmpegSync } from "./ff.mjs"; import { pathToFileURL } from "node:url";
 import { encodeSignalTrack, validateAnimSpec } from "animspec";
 import { checkTiming, decodePcm, pdfFromJpegs, sha256, writeJson } from "./lib.mjs";
 import { buildFrames } from "./track.mjs";
@@ -162,11 +162,11 @@ export async function buildDeck(file, out, { audio, dialogue: dlgFile, music } =
   fs.mkdirSync(out, { recursive: true }); const dlg = dlgFile ? JSON.parse(fs.readFileSync(dlgFile, "utf8")) : null, times = slideTimes(o, dlg), duration = times.at(-1)[1];
   let song = audio ? path.resolve(audio) : path.join(path.resolve(out), "deck.wav");
   if (!audio) { const args = ["-nostdin", "-v", "error", "-y"]; if (music) args.push("-stream_loop", "-1", "-i", path.resolve(music), "-af", `afade=t=in:d=1,afade=t=out:st=${Math.max(0, duration - 2)}:d=2,volume=0.6`); else args.push("-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo");
-    execFileSync("ffmpeg", [...args, "-t", duration.toFixed(3), "-ar", "48000", "-ac", "2", song]); }
+    ffmpegSync([...args, "-t", duration.toFixed(3), "-ar", "48000", "-ac", "2", song]); }
   // pictures: each becomes a PNG asset (<id>.png in assets/, as the CLI expects), declared with its sha256 and size
   const assets = {}, ids = {}, adir = path.join(out, "assets"); let n = 0;
   for (const sl of o.slides) if (sl.image && !ids[sl.image]) { const id = `img${++n}`, src = path.resolve(path.dirname(file), sl.image); if (!fs.existsSync(src)) throw new Error(`slide "${sl.title}": no image ${sl.image}`);
-    fs.mkdirSync(adir, { recursive: true }); const dst = path.join(adir, `${id}.png`); execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-i", src, "-vf", "scale='min(1600,iw)':-2", "-frames:v", "1", dst]);
+    fs.mkdirSync(adir, { recursive: true }); const dst = path.join(adir, `${id}.png`); ffmpegSync(["-nostdin", "-v", "error", "-y", "-i", src, "-vf", "scale='min(1600,iw)':-2", "-frames:v", "1", dst]);
     const b = fs.readFileSync(dst); assets[id] = { sha256: sha256(dst), width: b.readUInt32BE(16), height: b.readUInt32BE(20) }; ids[sl.image] = id; }
   const cl = slideClips(o, times, ids), words = dlg ? dlg.segments.map((g) => ({ t0: g.t0, t1: g.t1, text: g.text, line: true })) : [];
   const timing = checkTiming({ source: dlg ? "dialogue" : "slides", audioSha256: sha256(song), duration, beats: [], sections: o.slides.map((s, i) => ({ start: times[i][0], end: times[i][1], label: s.title, energy: 1 })), words, warnings: [] });
@@ -191,7 +191,7 @@ export async function buildDeck(file, out, { audio, dialogue: dlgFile, music } =
 export function slideStills(buildDir, video, outDir) {
   const t = JSON.parse(fs.readFileSync(path.join(buildDir, "timing.json"), "utf8")); fs.mkdirSync(outDir, { recursive: true });
   return t.sections.map((sec, i) => { const f = path.join(outDir, `slide-${String(i + 1).padStart(2, "0")}.png`), at = Math.max(sec.start, sec.end - 0.5);
-    execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-ss", at.toFixed(3), "-i", video, "-frames:v", "1", f]); return f; });
+    ffmpegSync(["-nostdin", "-v", "error", "-y", "-ss", at.toFixed(3), "-i", video, "-frames:v", "1", f]); return f; });
 }
 
 /** A PDF of the deck without animation: each slide as it finally stands (half a second before it ends), rendered
@@ -203,7 +203,7 @@ export function slidesPdf(buildDir, outPdf) {
     t.sections.forEach((sec, i) => {
       const f = Math.max(Math.round(sec.start * FPS), Math.round((sec.end - 0.5) * FPS)), seg = p.segments.find((s) => f >= s.from && f < s.to) ?? p.segments.at(-1), png = path.join(tmp, `p${i}`);
       execFileSync(process.execPath, [cliPath(), "render", path.join(dir, seg.spec), "--signal", path.join(dir, p.track), "--seed", String(p.seed), "--start", String(f), "--end", String(f + 1), "--width", String(p.width), "--height", String(p.height), "--strict", ...(p.creative ? ["--creative"] : []), ...(p.assets ? ["--assets", path.join(dir, p.assets)] : []), "--png", png], { stdio: ["ignore", "ignore", "pipe"] });
-      const jpg = path.join(tmp, `p${i}.jpg`); execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-i", path.join(png, `${String(f).padStart(6, "0")}.png`), "-q:v", "2", jpg]); pages.push(fs.readFileSync(jpg));
+      const jpg = path.join(tmp, `p${i}.jpg`); ffmpegSync(["-nostdin", "-v", "error", "-y", "-i", path.join(png, `${String(f).padStart(6, "0")}.png`), "-q:v", "2", jpg]); pages.push(fs.readFileSync(jpg));
     });
     const size = pdfFromJpegs(pages, p.width, p.height, outPdf); return { pdf: outPdf, pages: pages.length, size };
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }

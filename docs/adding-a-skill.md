@@ -43,6 +43,11 @@ What the kit has: timing (`analyze`, `suno-timing`, and for narration `align`, `
 `character`) asset packs (`pack`: `writePack`, `readPack`, `useParts`, `partLayer`, `modelSheet`), pixel sprites (`sprite-lib`, `sprite`, `sprite-preview`, `doctor`) and tile maps (`tiles-lib`, `tilemap`). Skills that make
 assets write packs; skills that make videos read them.
 
+Run ffmpeg and ffprobe through `ff` (`ffmpegSync`, `ffmpegRun`, `ffprobeSync`), never `execFileSync("ffmpeg", …)`:
+each call gets `-nostdin`, a timeout and SIGKILL when the timeout passes, so a stuck filter graph can't keep running
+after the job (or the test) is gone. A streaming encoder fed frames over a pipe may use `spawn` directly. `npm test`
+fails on a blocking call made anywhere else.
+
 ## 4. Test it
 
 `npm test` checks every skill: the frontmatter rules, links, script names, snippets, and that `scripts/` matches

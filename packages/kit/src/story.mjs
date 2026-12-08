@@ -19,7 +19,7 @@
 //                    the finished scenes joined (when every scene is done), sound under them, flash-checked
 // The agent writes the idea, the character bible and the scenes WITH the user; the script keeps them consistent.
 // Rights: the idea must be original: no existing characters, franchises, logos, or "in the style of" a named artist.
-import fs from "node:fs"; import path from "node:path"; import { execFileSync } from "node:child_process"; import { fileURLToPath, pathToFileURL } from "node:url";
+import fs from "node:fs"; import path from "node:path"; import { execFileSync } from "node:child_process"; import { ffmpegSync, ffprobeSync } from "./ff.mjs"; import { fileURLToPath, pathToFileURL } from "node:url";
 import { checkPreproduction } from "./preprod.mjs";
 
 export const STYLES = {
@@ -126,14 +126,14 @@ export async function filmStory(file, out, { transition = "fade", cuts = {}, aud
   const s = load(file), dir = path.dirname(path.resolve(file)); checkPreproduction({ storyboard: s.storyboard, bible: s.bible, story: true }, (f) => path.resolve(dir, f));   // the film is a final: bible and storyboard approved
   const left = s.scenes.filter((x) => x.status !== "done"); if (left.length) throw new Error(`not finished: scene ${left.map((x) => x.id).join(", ")}`);
   for (const t of [transition, ...Object.values(cuts)]) if (!TRANSITIONS.includes(t)) throw new Error(`transition "${t}": ${TRANSITIONS.join(", ")}`);
-  const vids = s.scenes.map((x) => path.join(dir, x.video)), d = (v) => Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", v], { encoding: "utf8" })), X = overlap;
-  const [FW, FH] = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", vids[0]], { encoding: "utf8" }).trim().split(",").map(Number);   // the first scene sets the frame
+  const vids = s.scenes.map((x) => path.join(dir, x.video)), d = (v) => Number(ffprobeSync(["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", v], { encoding: "utf8" })), X = overlap;
+  const [FW, FH] = ffprobeSync(["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", vids[0]], { encoding: "utf8" }).trim().split(",").map(Number);   // the first scene sets the frame
   const inputs = vids.flatMap((v) => ["-i", v]), norm = vids.map((_, i) => `[${i}:v]scale=${FW}:${FH}:force_original_aspect_ratio=decrease,pad=${FW}:${FH}:(ow-iw)/2:(oh-ih)/2:color=#f4ecdc,setsar=1,fps=30,format=yuv420p[v${i}]`);
   let chain = "[v0]", off = 0; const g = [...norm], used = [];
   for (let i = 1; i < vids.length; i++) { off += d(vids[i - 1]) - X; const t = cuts[s.scenes[i].id] ?? cuts[String(i + 1)] ?? transition; used.push(t); g.push(`${chain}[v${i}]xfade=transition=${t}:duration=${X}:offset=${off.toFixed(3)}[x${i}]`); chain = `[x${i}]`; }
   const length = vids.reduce((a, v) => a + d(v), 0) - X * (vids.length - 1), tmp = out.replace(/\.mp4$/i, "") + ".unchecked.mp4";
   const snd = audio ? ["-i", path.resolve(audio)] : [], amap = audio ? ["-map", `${vids.length}:a:0`, "-af", "apad", "-c:a", "aac", "-b:a", "192k", "-t", length.toFixed(3)] : [];
-  execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", ...inputs, ...snd, "-filter_complex", g.join(";"), "-map", vids.length > 1 ? chain : "[v0]", ...amap, "-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p", tmp]);
+  ffmpegSync(["-nostdin", "-v", "error", "-y", ...inputs, ...snd, "-filter_complex", g.join(";"), "-map", vids.length > 1 ? chain : "[v0]", ...amap, "-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p", tmp]);
   const { checkFlash } = await import("./check-flash.mjs"), r = await checkFlash(tmp); if (!r.pass) return { film: tmp, pass: false, hits: r.hits.slice(0, 5) };
   fs.renameSync(tmp, out); let loudness = null; if (audio) { const { measure } = await import("./audio.mjs"); loudness = measure(out); }
   return { film: out, pass: true, scenes: vids.length, seconds: +length.toFixed(3), transitions: used, ...(loudness ? { loudness } : {}) };

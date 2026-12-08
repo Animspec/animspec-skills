@@ -25,7 +25,7 @@
 //   PELL (quick): ...              a tight 0.1 s gap; (slow) a 0.8 s gap
 //   (header) gaps: turn 0.3 same 0.12 head 0.6 tail 1   seconds between speakers, the same speaker going on, before the first line, after the last
 //   # Chapter title                a chapter starts with the next line (podcast chapters); // starts a comment
-import fs from "node:fs"; import path from "node:path"; import { execFileSync, spawnSync } from "node:child_process"; import { fileURLToPath } from "node:url";
+import fs from "node:fs"; import path from "node:path"; import { ffmpegRun, ffprobeSync } from "./ff.mjs"; import { fileURLToPath } from "node:url";
 import { readPlan, measure } from "./audio.mjs";
 
 /** One "speaker <id>: <provider> <voice> [speed] [pan p] [name "Shown"]" line -> { id, speaker }, or null. Shared with
@@ -73,10 +73,10 @@ export function scriptToPlan(s) {
   return { format: "animspec-audio/1", title: s.title, duration: 1, rights: "", speakers: s.speakers, dialogue: { music: s.music, gaps: s.gaps }, cues };
 }
 
-const probe = (f) => Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f], { encoding: "utf8" }).trim());
+const probe = (f) => Number(ffprobeSync(["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f], { encoding: "utf8" }).trim());
 /** Where speech starts and ends inside a file (leading and trailing silence skipped). */
 export function speechSpan(f) {
-  const d = probe(f), log = spawnSync("ffmpeg", ["-nostdin", "-hide_banner", "-nostats", "-i", f, "-af", "silencedetect=n=-42dB:d=0.06", "-f", "null", "-"], { encoding: "utf8" }).stderr ?? "";
+  const d = probe(f), log = ffmpegRun(["-nostdin", "-hide_banner", "-nostats", "-i", f, "-af", "silencedetect=n=-42dB:d=0.06", "-f", "null", "-"], { encoding: "utf8" }).stderr ?? "";
   const st = [...log.matchAll(/silence_start: (-?[\d.]+)/g)].map((m) => Math.max(0, +m[1])), en = [...log.matchAll(/silence_end: ([\d.]+)/g)].map((m) => +m[1]);
   let s = 0, e = d; if (st.length && st[0] <= 0.01 && en.length) s = en[0]; const last = st.at(-1); if (last !== undefined && last > s && (en.length < st.length || en.at(-1) >= d - 0.02)) e = last;
   return { s, e, d };
