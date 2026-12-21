@@ -1,6 +1,6 @@
 # animspec skills
 
-[Agent Skills](https://agentskills.io/specification) for [animspec](https://github.com/tosin2013/animspec), and the
+[Agent Skills](https://agentskills.io/specification) for [animspec](https://github.com/Animspec/animspec), and the
 kit they share.
 
 | Path | What |
@@ -27,9 +27,9 @@ To add one, see [docs/adding-a-skill.md](docs/adding-a-skill.md).
 ## Ideas, and building them
 
 Skills we'd like but haven't built are open issues labelled
-[`skill idea`](https://github.com/tosin2013/animspec-skills/labels/skill%20idea) (a news desk, stickman stories,
+[`skill idea`](https://github.com/Animspec/animspec-skills/labels/skill%20idea) (a news desk, stickman stories,
 ambient visualisers, stream overlays, localisation and more), and kit work every
-skill would share is labelled [`shared kit`](https://github.com/tosin2013/animspec-skills/labels/shared%20kit).
+skill would share is labelled [`shared kit`](https://github.com/Animspec/animspec-skills/labels/shared%20kit).
 
 - **Want to build one?** Comment on its issue first so two people don't build the same thing, then follow
   [docs/adding-a-skill.md](docs/adding-a-skill.md). A first version that does one thing well beats a plan for ten.
