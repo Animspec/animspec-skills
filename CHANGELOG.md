@@ -15,12 +15,28 @@ Each release names the animspec version every skill pins. Skills install one fol
   problem), `readPack` checks them, `useParts` declares them as rig assets, `partLayer` returns a `rig` layer, and
   `modelSheet` draws their poses.
 - **Podcast speakers can be rig files**: `--rig id=pack` with a rig-file pack talks from the voice in its own clips.
+- **animspec-director** (new skill, #100): a treatment first (the user's answers to four questions are quoted before
+  anything is proposed), a capability map generated from animspec's registry, the kit, the installed skills, the
+  packs and the local tools (`director.mjs map`), three directions that draw on different parts of the kit, sections
+  cast to skills with one motif and colour, and one handoff file, `production.json` (`animspec-production/1`).
+  A section's project points at it (`director.mjs link`; `production:`/`section:` in a comic header or trailer
+  config; `--production --section` for `scene.mjs`), and its final render runs the production's one check (treatment
+  unchanged since the handoff, bible, storyboard with a section column) in place of its own direction, bible and
+  storyboard. Every section's manifest records the same digests.
+- Storyboards take an optional seventh column, `section`.
 - animspec-character 0.4: a rig file is the default for talking and acting characters; Pen packs for an era's drawn
   look or a draw-on. New `references/rig-files.md` and the example `examples/rigs/owl.json` with its sheet.
 
 ### Changed
 
 - Every skill pins animspec 1.1.0.
+- animspec-character says near the top who draws what: animspec draws a rig file itself; the kit draws Pen and
+  `body.mjs` characters and hands animspec finished images (#94).
+
+### Fixed
+
+- `bible check` accepts a silent cast: a character with `voice: none` (or `silent`) is left out of the
+  tell-apart voice rule, so a trailer whose characters never speak can reach a final render (#93).
 
 ## 1.0.1 — 2026-12-07: kit fixes (animspec 1.0.0)
 

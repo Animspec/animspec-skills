@@ -123,7 +123,7 @@ export const TRANSITIONS = ["fade", "fadeblack", "dissolve", "wipeleft", "wiperi
  *  scene (by id or number); audio: a finished sound file (animspec-audio) laid under it (the picture decides the length).
  *  Written as <out>.unchecked.mp4 and named only if it passes the flash check; with sound, its loudness is measured. */
 export async function filmStory(file, out, { transition = "fade", cuts = {}, audio, overlap = 0.6 } = {}) {
-  const s = load(file), dir = path.dirname(path.resolve(file)); checkPreproduction({ storyboard: s.storyboard, bible: s.bible, story: true }, (f) => path.resolve(dir, f));   // the film is a final: bible and storyboard approved
+  const s = load(file), dir = path.dirname(path.resolve(file)); checkPreproduction({ storyboard: s.storyboard, bible: s.bible, story: true, production: s.production, section: s.section }, (f) => path.resolve(dir, f));   // the film is a final: bible and storyboard approved
   const left = s.scenes.filter((x) => x.status !== "done"); if (left.length) throw new Error(`not finished: scene ${left.map((x) => x.id).join(", ")}`);
   for (const t of [transition, ...Object.values(cuts)]) if (!TRANSITIONS.includes(t)) throw new Error(`transition "${t}": ${TRANSITIONS.join(", ")}`);
   const vids = s.scenes.map((x) => path.join(dir, x.video)), d = (v) => Number(ffprobeSync(["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", v], { encoding: "utf8" })), X = overlap;

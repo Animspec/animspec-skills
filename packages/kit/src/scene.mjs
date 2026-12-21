@@ -3,6 +3,10 @@
 // You write the scene; this does the beat clock, whole-pixel or 8:7 scaling, encoding, the flash check, stills and a GIF.
 //
 //   node scene.mjs <scene.mjs> <out-prefix> [--par 8:7] [--scale 3] [--size 1920x1080] [--gif] [--click] [--audio song.wav] [--stills 2,9.5] [--still-only]
+//                  [--production production.json --section id]
+//
+// --production: this scene is one section of an animspec-director production. The production's one preproduction check
+// runs first (nothing renders if it fails), and its digests and the section are printed with the result.
 //
 // A scene module exports `scene`:
 //   export const scene = { bpm: 100, beats: 16, fps: 30, w: 256, h: 224, caption: (b) => "beat " + b.toFixed(1),
@@ -48,8 +52,14 @@ export async function renderScene(scene, out, { par = "1:1", scale, size = scene
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const rest = process.argv.slice(2), bool = ["--gif", "--click", "--still-only"], pos = rest.filter((a, i) => !a.startsWith("--") && !(rest[i - 1]?.startsWith("--") && !bool.includes(rest[i - 1]))), flag = (n, d) => { const i = rest.indexOf(`--${n}`); return i < 0 ? d : bool.includes(`--${n}`) ? true : rest[i + 1]; };
   if (pos.length < 2) { console.error("usage: scene.mjs <scene.mjs> <out-prefix> [--par 8:7] [--scale 3] [--gif] [--click] [--audio song.wav] [--stills 2,9.5] [--still-only]"); process.exit(2); }
+  let production;
+  if (flag("production")) {
+    const { checkProduction } = await import("./preprod.mjs");
+    if (!flag("section")) { console.error("--production needs --section <id>"); process.exit(2); }
+    try { production = checkProduction({ production: path.resolve(String(flag("production"))), section: String(flag("section")) }, (f) => path.resolve(f)); } catch (e) { console.error(e.message); process.exit(3); }
+  }
   const mod = await import(path.resolve(pos[0])); if (!mod.scene) { console.error(`${pos[0]} must export scene`); process.exit(2); }
   const r = await renderScene(mod.scene, pos[1], { par: String(flag("par", "1:1")), scale: flag("scale") ? Number(flag("scale")) : undefined, ...(flag("size") ? { size: String(flag("size")).split("x").map(Number) } : {}), gif: flag("gif", false), click: flag("click", false), audio: flag("audio"), stills: String(flag("stills", "")).split(",").filter(Boolean).map(Number), stillOnly: flag("still-only", false) });
-  console.log(JSON.stringify({ ...r, scale: r.scale && { kx: +r.scale.kx.toFixed(3), ky: r.scale.ky, exact: r.scale.exact } }));
+  console.log(JSON.stringify({ ...r, scale: r.scale && { kx: +r.scale.kx.toFixed(3), ky: r.scale.ky, exact: r.scale.exact }, ...(production ? { production } : {}) }));
   if (r.pass === false) { console.error(`flash check failed; kept ${r.video}`); process.exit(3); }
 }

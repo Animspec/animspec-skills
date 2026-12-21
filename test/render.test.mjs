@@ -115,3 +115,14 @@ test("a documentary's final render needs a sourced script; a draft does not", as
   const q = project("doc2", [[0, 30, [clip(0, 30)]]], { direction: "direction.md", script: "good.script.md" });
   assert.match((await renderProject(q, at("doc2.mp4"))).scriptSha256, /^[0-9a-f]{64}$/);
 });
+test("a section of a director's production renders final with the production's one check, not its own files", async () => {
+  const { productionFrom } = await import("../packages/kit/src/preprod.mjs");
+  fs.writeFileSync(at("treatment.md"), `# Treatment: T\n\n## The user's answer\n\n> warm, never grim\n\n## Directions\n\n### A. Map\ngroups: performers, places\n\n### B. Sky\ngroups: the song made visible, atmosphere\n\n### C. Page\ngroups: comic language, words\n\n## The user's pick\n\n> A\n\n## Concept\n\nA walk.\n\n## Director's statement\n\nOne lantern.\n\n## Visual direction\n\nmotif: a lantern\ncolour: #e8a33d\n\n## Sections\n\n| section | from | to | moment | skill | method |\n|---|---|---|---|---|---|\n| intro | 0 | 1 | dusk | animspec-pixel-sprite | pixel |\n| sky | 1 | 2 | chorus | animspec-music-video | shot |\n`);
+  fs.writeFileSync(at("prod-board.md"), "# S\n\n| # | length | what we see | who | sound / line | method | section |\n|---|---|---|---|---|---|---|\n| 1 | 1s | dusk | - | piano | pixel | intro |\n| 2 | 1s | stars | - | chorus | shot | sky |\n\n## The user's answer\n\n> yes\n");
+  writeJson(at("production.json"), productionFrom(at("treatment.md"), at("production.json"), { storyboard: at("prod-board.md") }));
+  const p = project("sec", [[0, 30, [clip(0, 30)]]], { direction: undefined, storyboard: undefined, production: "production.json", section: "sky" });
+  const m = await renderProject(p, at("sec.mp4"));
+  assert.equal(m.section, "sky"); assert.equal(m.directionSha256, m.treatmentSha256); assert.equal(m.productionSha256, sha256(at("production.json")));
+  const bad = project("sec2", [[0, 30, [clip(0, 30)]]], { direction: undefined, storyboard: undefined, production: "production.json", section: "bridge" });
+  await assert.rejects(renderProject(bad, at("sec2.mp4")), /section "bridge" is not in the production/);
+});

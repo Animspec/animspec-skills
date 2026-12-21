@@ -34,6 +34,9 @@ draft (`node scripts/preprod.mjs board sheet storyboard.md draft.mp4 sheet.png`)
 Final**. Set `"bible"` and `"storyboard"` in the project. Formats, checks and a worked example:
 [references/preproduction.md](references/preproduction.md).
 
+**Part of a director's production?** If an animspec-director `production.json` casts a section to this skill,
+set `"production"` and `"section"` in the trailer config and skip this skill's own direction, bible and storyboard: the production's one check replaces them for the final.
+
 ## Workflow
 
 ### 0. Set up
