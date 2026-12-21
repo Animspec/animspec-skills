@@ -273,7 +273,7 @@ const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
 
 export async function renderMotion(file, out, { audio, dialogue: dlgFile, draft = false, vertical = false } = {}) {
   const comic = loadComic(file), dir = comic.dir, dialogue = dlgFile ? JSON.parse(fs.readFileSync(dlgFile, "utf8")) : undefined;
-  if (!draft) { const at = (f) => path.resolve(dir, f); checkDirection({ direction: comic.head.direction }, at); checkPreproduction({ storyboard: comic.head.storyboard, bible: comic.head.bible, story: true }, at); }
+  if (!draft) { const at = (f) => path.resolve(dir, f); const prod = { production: comic.head.production, section: comic.head.section }; checkDirection({ direction: comic.head.direction, ...prod }, at); checkPreproduction({ storyboard: comic.head.storyboard, bible: comic.head.bible, story: true, ...prod }, at); }
   const [OW, OH] = vertical ? (draft ? [540, 960] : [1080, 1920]) : draft ? [960, 540] : [1920, 1080], fps = 30, sc = schedule(comic, dialogue), frames = Math.round(sc.duration * fps);
   const cache = new Map();
   function fit(r) { const pad = 0.05, w0 = r.w * (1 + pad * 2), h0 = r.h * (1 + pad * 2), a = OW / OH; let w = w0, h = h0; if (w / h > a) h = w / a; else w = h * a; const cx = r.x + r.w / 2, cy = r.y + r.h / 2; return { x: cx - w / 2, y: cy - h / 2, w, h }; }

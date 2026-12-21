@@ -38,6 +38,9 @@ from a draft: `node scripts/preprod.mjs board sheet storyboard.md draft.mp4 shee
 **3. Direction** (`direction.md`, the user's answer quoted). **4. Final**. Set `bible:`, `storyboard:` and
 `direction:` in the comic's header. Formats and a worked example: [references/preproduction.md](references/preproduction.md).
 
+**Part of a director's production?** If an animspec-director `production.json` casts a section to this skill,
+set `production:` and `section:` in the comic header and skip this skill's own direction, bible and storyboard: the production's one check replaces them for the final.
+
 ## Workflow
 
 ### 0. Set up

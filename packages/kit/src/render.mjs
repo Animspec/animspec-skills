@@ -11,7 +11,7 @@ import { pathToFileURL } from "node:url";
 import { readSignalTrackHeader, validateAnimSpec } from "animspec";
 import { checkFlash } from "./check-flash.mjs";
 import { checkTiming, die, readJson, sha256, writeJson } from "./lib.mjs";
-import { checkPreproduction } from "./preprod.mjs";
+import { checkPreproduction, checkProduction } from "./preprod.mjs";
 
 export function cliPath() {
   const main = createRequire(import.meta.url).resolve.paths("animspec").map((d) => path.join(d, "animspec")).find((d) => fs.existsSync(path.join(d, "package.json")));
@@ -31,6 +31,7 @@ export async function checkScript(p, at) {
 }
 
 export function checkDirection(p, at) {
+  if (p.production) return checkProduction(p, at).treatmentSha256;   // the director's treatment is the direction
   const f = p.direction && at(p.direction);
   if (!f || !fs.existsSync(f)) throw new Error('no creative direction: agree one with the user, write direction.md, and set "direction" in the project (drafts don\'t need it)');
   const said = /^## The user's answer\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m.exec(fs.readFileSync(f, "utf8"))?.[1] ?? "";

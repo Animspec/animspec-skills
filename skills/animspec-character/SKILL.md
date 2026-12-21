@@ -107,6 +107,9 @@ draft (`node scripts/preprod.mjs board sheet storyboard.md draft.mp4 sheet.png`)
 Final**. Set `"bible"` and `"storyboard"` in the project. Formats, checks and a worked example:
 [references/preproduction.md](references/preproduction.md).
 
+**Part of a director's production?** If an animspec-director `production.json` exists, its one bible covers the
+whole cast: build the packs from it here, and let the building skills place them. Don't write a second bible.
+
 ## Workflow
 
 ### 0. Inventory

@@ -113,7 +113,7 @@ export function soundtrack(cfg, tr, dir, out) {
 /** Render a trailer to out.mp4 (kept only if it passes the flash check), with stills at the given beats. */
 export async function renderTrailer(file, out, { draft = false, stills = [] } = {}) {
   const dir = path.dirname(path.resolve(file)), cfg = JSON.parse(fs.readFileSync(file, "utf8"));
-  if (!draft) { const at = (f) => path.resolve(dir, f); checkDirection({ direction: cfg.direction }, at); checkPreproduction({ storyboard: cfg.storyboard, bible: cfg.bible }, at); }   // a final needs the user's quoted answer and an approved storyboard (and bible); drafts don't
+  if (!draft) { const at = (f) => path.resolve(dir, f); const prod = { production: cfg.production, section: cfg.section }; checkDirection({ direction: cfg.direction, ...prod }, at); checkPreproduction({ storyboard: cfg.storyboard, bible: cfg.bible, ...prod }, at); }   // a final needs the user's quoted answer and an approved storyboard (and bible); drafts don't
   const tr = await makeTrailer(cfg, dir), [W, H] = draft ? [960, 540] : cfg.size ?? [1920, 1080];
   let k = 1; while (true) { const s = parScale(k + 1, tr.C.par); if (Math.round(tr.C.w * s.kx) > W || tr.C.h * s.ky > H) break; k++; } const sc = parScale(k, tr.C.par);
   const audio = out.replace(/\.mp4$/i, "") + ".wav", snd = soundtrack(cfg, tr, dir, audio), c = createCanvas(W, H), g = c.getContext("2d");

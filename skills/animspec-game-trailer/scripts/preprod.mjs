@@ -12,12 +12,17 @@
 //   preprod.mjs board from-shots <script.md> <shots.json> <storyboard.md> a collage/explainer as a storyboard
 //   preprod.mjs board from-comic <comic.md> <storyboard.md>               a comic, one row per panel
 //
+// A production planned by animspec-director (production.json, from director.mjs) replaces a project's own direction,
+// bible and storyboard: the project sets "production": "../production.json" and "section": "<id>", and every
+// section's final render runs the same one check (checkProduction) on the treatment, bible and storyboard.
+//
 // bible.md: one "## Name" block per character, each with the lines
 //   who: (personality and role)   silhouette: (the shape you'd know in black)   colour: (signature colour)
 //   prop: (optional)   style: (era or style)   voice: (kokoro af_heart 0.95, or recording, or none for a silent role)   never: (what to avoid)
 // then "## The user's answer" with the user's own words as a > quote.
 // storyboard.md: an optional "runtime: 60" line, a table | # | length | what we see | who | sound / line | method |,
 // then "## The user's answer" with a > quote. "who" names bible characters (comma-separated), or "-" for nobody.
+// An optional seventh column, "section", names the production section a shot belongs to (required in a production).
 import { ffmpegSync, ffprobeSync } from "./ff.mjs";
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -78,8 +83,8 @@ export function parseBoard(text, bible) {
     if (!/^\s*\|/.test(line) || /^\s*\|\s*[-:]+\s*\|/.test(line)) continue;
     const cells = line.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
     if (/^#$/.test(cells[0]) || /^length$/i.test(cells[1] ?? "")) continue;   // the header row
-    const [n, length, what, who = "-", sound = "", method = ""] = cells;
-    shots.push({ n, length, seconds: seconds(length), what, who: /^[-–—]?$/.test(who) || /^(nobody|none)$/i.test(who) ? [] : who.split(/\s*,\s*/).filter(Boolean), sound, method: method.toLowerCase() });
+    const [n, length, what, who = "-", sound = "", method = "", section = ""] = cells;
+    shots.push({ n, length, seconds: seconds(length), what, who: /^[-–—]?$/.test(who) || /^(nobody|none)$/i.test(who) ? [] : who.split(/\s*,\s*/).filter(Boolean), sound, method: method.toLowerCase(), section: section.toLowerCase() });
   }
   if (!shots.length) problems.push("the storyboard has no shots: a table | # | length | what we see | who | sound / line | method |");
   const cast = new Set((bible?.cast ?? []).map((c) => c.name.toLowerCase()));
@@ -102,6 +107,7 @@ export function parseBoard(text, bible) {
  * project is a story ("story": true). Returns the files' digests for the manifest.
  */
 export function checkPreproduction(p, at) {
+  if (p.production) return checkProduction(p, at);   // a director's production: one check for every section
   const fail = (m) => { throw new Error(`preproduction: ${m}\n(drafts don't need it; see references/preproduction.md)`); };
   if (!p.storyboard) fail('no storyboard: write storyboard.md with the user (node scripts/preprod.mjs board new storyboard.md), get their approval, and set "storyboard" in the project');
   const bf = p.storyboard && at(p.storyboard);
@@ -117,6 +123,113 @@ export function checkPreproduction(p, at) {
   if ((board.named || p.story) && !bible) fail(`${p.story ? "a story" : "the storyboard names characters, so it"} needs a character bible first: write bible.md with the user (node scripts/preprod.mjs bible new bible.md --name ...), get their approval, and set "bible" in the project`);
   if (board.problems.length) fail(`the storyboard isn't ready (node scripts/preprod.mjs board check ${p.storyboard}${p.bible ? ` --bible ${p.bible}` : ""}):\n- ${board.problems.join("\n- ")}`);
   return { storyboardSha256: sha256(bf), ...(p.bible ? { bibleSha256: sha256(at(p.bible)) } : {}) };
+}
+
+// ---- productions (animspec-director, issue #100) ----
+
+/** What a director casts from: the groups a treatment's directions name (director.mjs maps the kit onto them). */
+export const GROUPS = ["performers", "places", "abstract space", "the song made visible", "words", "comic language", "atmosphere", "camera"];
+export const PRODUCTION_FORMAT = "animspec-production/1";
+const groupOf = (g) => { const k = g.trim().toLowerCase().replace(/^the\s+/, ""); return GROUPS.find((x) => x.replace(/^the\s+/, "") === k); };
+const sectionText = (text, heading) => new RegExp(`^## ${heading}\\s*\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))`, "im").exec(text)?.[1] ?? "";
+const quoteIn = (body) => body.split("\n").filter((l) => /^>\s*\S/.test(l)).map((l) => l.replace(/^>\s*/, "")).join(" ").trim();
+const clock = (v) => { const m = /^\s*(?:(\d+):)?(\d+(?:\.\d+)?)\s*s?\s*$/.exec(v ?? ""); return m ? Number(m[1] ?? 0) * 60 + Number(m[2]) : NaN; };   // 75, 75s or 1:15
+
+/**
+ * treatment.md, the director's plan: the user's answers to four questions, three directions (each naming the
+ * groups it draws on), the user's pick, the concept, statement and visual direction (motif, colour), and the
+ * sections cast to skills. Returns every problem, named.
+ */
+export function parseTreatment(text) {
+  const problems = [], runtime = Number(/^runtime:\s*(\d+(?:\.\d+)?)/im.exec(text)?.[1] ?? NaN);
+  const answers = quoteIn(sectionText(text, "The user's answer")), pick = quoteIn(sectionText(text, "The user's pick"));
+  if (!answers) problems.push('the treatment needs "## The user\'s answer": the user\'s own words, as > quotes, answering what the piece means to them, how it should feel, references they love and what to avoid. Ask before proposing anything');
+  const directions = [];
+  for (const [, label, body] of sectionText(text, "Directions").matchAll(/^###\s+(.+)\n([\s\S]*?)(?=^###\s|$(?![\s\S]))/gm)) {
+    const named = (/^groups:[ \t]*(.+)$/im.exec(body)?.[1] ?? "").split(/\s*,\s*/).filter(Boolean), groups = [...new Set(named.map(groupOf).filter(Boolean))];
+    for (const g of named) if (!groupOf(g)) problems.push(`direction "${label.trim()}": "${g}" is not a group (${GROUPS.join(", ")})`);
+    if (!groups.length) problems.push(`direction "${label.trim()}": add a "groups:" line naming what it draws on (${GROUPS.join(", ")})`);
+    directions.push({ label: label.trim(), groups, skills: (/^skills:[ \t]*(.+)$/im.exec(body)?.[1] ?? "").split(/\s*,\s*/).filter(Boolean) });
+  }
+  if (directions.length < 3) problems.push(`the treatment proposes ${directions.length} direction(s) under "## Directions": propose three (### A. ..., ### B. ..., ### C. ...)`);
+  const used = new Set(directions.flatMap((d) => d.groups)), sets = directions.map((d) => [...d.groups].sort().join(","));
+  if (directions.length >= 3 && used.size < 3) problems.push(`the directions draw on only ${used.size} group(s) (${[...used].join(", ")}): between them use at least three different parts of the kit (director.mjs map lists them)`);
+  sets.forEach((k, i) => { if (k && sets.indexOf(k) !== i) problems.push(`directions "${directions[sets.indexOf(k)].label}" and "${directions[i].label}" draw on the same groups: make them different`); });
+  if (!pick) problems.push('the treatment needs "## The user\'s pick": the user\'s own words, as a > quote, choosing a direction and approving the plan');
+  for (const h of ["Concept", "Director's statement", "Visual direction"]) if (!sectionText(text, h).trim()) problems.push(`the treatment needs "## ${h}"`);
+  const visual = sectionText(text, "Visual direction"), motif = /^motif:[ \t]*(.+)$/im.exec(visual)?.[1]?.trim(), colour = /^colou?r:[ \t]*(.+)$/im.exec(visual)?.[1]?.trim();
+  if (!motif) problems.push('"## Visual direction" needs a "motif:" line: the one recurring image that holds the sections together');
+  if (!colour) problems.push('"## Visual direction" needs a "colour:" line: the one colour that holds the sections together');
+  const sections = [];
+  for (const line of sectionText(text, "Sections").split("\n")) {
+    if (!/^\s*\|/.test(line) || /^\s*\|\s*[-:]+\s*\|/.test(line)) continue;
+    const [id = "", from = "", to = "", moment = "", skill = "", method = ""] = line.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+    if (/^section$/i.test(id)) continue;
+    sections.push({ id: id.toLowerCase(), from: clock(from), to: clock(to), moment, skill: skill.toLowerCase(), method: method.toLowerCase() });
+  }
+  if (!sections.length) problems.push('the treatment needs "## Sections": a table | section | from | to | moment | skill | method |, one row per section of the piece');
+  sections.forEach((c, i) => {
+    const tag = `section ${c.id || i + 1}`;
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(c.id)) problems.push(`${tag}: the id must be lowercase letters, digits and hyphens`);
+    if (sections.findIndex((x) => x.id === c.id) !== i) problems.push(`${tag}: two sections share this id`);
+    if (!(c.to > c.from) || !(c.from >= 0)) problems.push(`${tag}: from and to must be times (seconds or m:ss) with from before to`);
+    if (i > 0 && Math.abs(c.from - sections[i - 1].to) > 0.5) problems.push(`${tag}: starts at ${c.from} s, but ${sections[i - 1].id} ends at ${sections[i - 1].to} s (sections run end to end)`);
+    if (!/^animspec-[a-z0-9-]+$/.test(c.skill)) problems.push(`${tag}: skill "${c.skill}" must be the animspec skill that builds it (animspec-music-video, ...)`);
+    if (!BOARD_METHODS.includes(c.method)) problems.push(`${tag}: method "${c.method}" is not one of ${BOARD_METHODS.join(", ")}`);
+  });
+  const end = sections.at(-1)?.to;
+  if (runtime > 0 && end > 0 && Math.abs(end - runtime) > runtime * 0.1) problems.push(`the sections end at ${end} s, not the runtime ${runtime} s (within 10%)`);
+  if (KNOWN.test(text)) problems.push(`the treatment names an existing character or studio (${KNOWN.exec(text)[0]}): make it original`);
+  return { runtime, answers, directions, pick, motif, colour, sections, problems };
+}
+
+const sameSections = (a, b) => a.length === b.length && a.every((s, i) => ["id", "from", "to", "skill", "method"].every((k) => s[k] === b[i][k]));
+
+/** production.json from an approved treatment: the one file every building skill reads. Paths are relative to out. */
+export function productionFrom(treatmentFile, out, { storyboard, bible, story = false } = {}) {
+  const t = parseTreatment(fs.readFileSync(treatmentFile, "utf8"));
+  if (t.problems.length) throw new Error(`the treatment isn't ready (node scripts/director.mjs treatment check ${treatmentFile}):\n- ${t.problems.join("\n- ")}`);
+  const rel = (f) => path.relative(path.dirname(path.resolve(out)), path.resolve(f)).split(path.sep).join("/");
+  return { format: PRODUCTION_FORMAT, treatment: rel(treatmentFile), treatmentSha256: sha256(treatmentFile), ...(storyboard ? { storyboard: rel(storyboard) } : {}), ...(bible ? { bible: rel(bible) } : {}), ...(story ? { story: true } : {}),
+    motif: t.motif, colour: t.colour, runtime: t.runtime > 0 ? t.runtime : t.sections.at(-1).to,
+    sections: t.sections.map((c) => ({ id: c.id, from: c.from, to: c.to, moment: c.moment, skill: c.skill, method: c.method, project: `${c.id}/project.json` })) };
+}
+
+/**
+ * The one preproduction check for every section of a production: the treatment is approved and unchanged since the
+ * handoff, the bible (when there is one) and the storyboard pass, every shot names a section, and each section's
+ * shots fill it. With p.section, that section must exist. Returns the digests for the manifest.
+ */
+export function checkProduction(p, at) {
+  const fail = (m) => { throw new Error(`production: ${m}\n(drafts don't need it; see animspec-director)`); };
+  const pf = at(p.production); if (!fs.existsSync(pf)) fail(`${p.production} not found`);
+  let prod; try { prod = readJson(pf); } catch (e) { fail(`${p.production} is not JSON: ${e.message}`); }
+  if (prod.format !== PRODUCTION_FORMAT) fail(`${p.production}: format must be "${PRODUCTION_FORMAT}"`);
+  const pat = (f) => path.resolve(path.dirname(pf), f), problems = [];
+  const tf = prod.treatment && pat(prod.treatment); if (!tf || !fs.existsSync(tf)) fail(`treatment ${prod.treatment} not found`);
+  const t = parseTreatment(fs.readFileSync(tf, "utf8"));
+  if (t.problems.length) fail(`the treatment isn't ready (node scripts/director.mjs treatment check ${prod.treatment}):\n- ${t.problems.join("\n- ")}`);
+  if (sha256(tf) !== prod.treatmentSha256 || !sameSections(t.sections, prod.sections ?? [])) fail(`the treatment changed after the handoff: show the user the change, then run node scripts/director.mjs handoff again`);
+  if (!prod.storyboard) fail('no storyboard: write one with a section column (node scripts/director.mjs board production.json storyboard.md), get the user\'s approval, then run the handoff with --storyboard');
+  const bf = pat(prod.storyboard); if (!fs.existsSync(bf)) fail(`storyboard ${prod.storyboard} not found`);
+  let bible;
+  if (prod.bible) {
+    const f = pat(prod.bible); if (!fs.existsSync(f)) fail(`bible ${prod.bible} not found`);
+    bible = parseBible(fs.readFileSync(f, "utf8"));
+    if (bible.problems.length) fail(`the bible isn't ready (node scripts/preprod.mjs bible check ${prod.bible}):\n- ${bible.problems.join("\n- ")}`);
+  }
+  const board = parseBoard(fs.readFileSync(bf, "utf8"), bible);
+  if ((board.named || prod.story) && !bible) fail(`${prod.story ? "a story" : "the storyboard names characters, so it"} needs a character bible: write bible.md with the user, get their approval, and run the handoff with --bible`);
+  problems.push(...board.problems);
+  const ids = prod.sections.map((c) => c.id);
+  for (const s of board.shots) if (!ids.includes(s.section)) problems.push(`shot ${s.n}: section "${s.section}" is not one of ${ids.join(", ")} (the storyboard's seventh column)`);
+  for (const c of prod.sections) {
+    const len = c.to - c.from, got = board.shots.filter((s) => s.section === c.id).reduce((a, s) => a + (s.seconds > 0 ? s.seconds : 0), 0);
+    if (Math.abs(got - len) > Math.max(2, len * 0.1)) problems.push(`section ${c.id}: its shots add up to ${+got.toFixed(1)} s, not its ${+len.toFixed(1)} s`);
+  }
+  if (problems.length) fail(`the storyboard isn't ready (node scripts/director.mjs check ${p.production}):\n- ${problems.join("\n- ")}`);
+  if (p.section !== undefined && !ids.includes(p.section)) fail(`section "${p.section}" is not in the production: set "section" to one of ${ids.join(", ")}`);
+  return { productionSha256: sha256(pf), treatmentSha256: sha256(tf), storyboardSha256: sha256(bf), ...(prod.bible ? { bibleSha256: sha256(pat(prod.bible)) } : {}), ...(p.section !== undefined ? { section: p.section } : {}) };
 }
 
 export function bibleSkeleton(names) {
