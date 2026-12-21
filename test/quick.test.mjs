@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs"; import os from "node:os"; import path from "node:path"; import { spawnSync } from "node:child_process";
-import { parseBrief, titleOf, defaultDirection, explainerLines, MASCOT, QUICK_SKILLS, quick } from "../packages/kit/src/quick.mjs";
+import { parseBrief, titleOf, defaultDirection, explainerLines, MASCOT, MOSS, QUICK_SKILLS, quick, planSkeleton, checkPlan, PLAN_FORMAT } from "../packages/kit/src/quick.mjs";
 import { checkRig } from "../packages/kit/src/rigfile.mjs";
 import { renderProject } from "../packages/kit/src/render.mjs";
 
@@ -59,4 +59,35 @@ test("quick: documentary, slides and podcast drafts speak with Kokoro", { skip: 
     assert.equal(m.quick, true); assert.match(m.voice, /Kokoro/);
     await assert.rejects(renderProject(path.join(out, r.project), path.join(out, "final.mp4")), /direction/);
   }
+});
+
+test("quick plan: skeleton, check and Moss rig", () => {
+  const sk = planSkeleton(BRIEF, "podcast");
+  assert.equal(sk.format, PLAN_FORMAT); assert.equal(sk.skill, "podcast"); assert.equal(sk.speakers.length, 2);
+  const bad = checkPlan({ ...sk });
+  assert.ok(bad.problems.length > 0, "an empty skeleton isn't ready");
+  const ok = checkPlan({ ...sk, title: "What is a JSON spec?", beats: sk.beats.map((b, i) => ({ ...b, screen: `Beat ${i}`, say: `Line ${i}.` })) });
+  assert.deepEqual(ok.problems, []);
+  assert.ok(checkPlan({ ...ok, skill: "podcast", speakers: [{ id: "pip" }] }).problems.some((x) => /two speakers/.test(x)));
+  const f = path.join(tmp, "moss.json"); fs.writeFileSync(f, JSON.stringify(MOSS));
+  const c = checkRig(f); assert.equal(c.ok, true, c.problems.join("; "));
+});
+
+test("quick plan: a documentary draft is built from the agent's plan and keeps the director files", { skip: !kokoro && "needs Kokoro (set KOKORO_PYTHON)" }, async () => {
+  const plan = { ...planSkeleton(BRIEF, "documentary"), title: "What is a JSON spec?",
+    beats: [
+      { id: "open", kind: "title", screen: "What is a JSON spec?", say: "What is a JSON spec?" },
+      { id: "definition", kind: "point", screen: "A text file of\\nnamed values", say: "It's a plain text file of named values." },
+      { id: "close", kind: "end", screen: "Readable plan,\\nrendered video", say: "A readable plan in, a video out." }] };
+  plan.beats = plan.beats.map((b) => ({ ...b, screen: b.screen.replace(/\\\\n/g, "\n") }));
+  const file = path.join(tmp, "plan-doc.json"); fs.writeFileSync(file, JSON.stringify(plan));
+  const out = path.join(tmp, "plan-doc"), r = await quick("documentary", BRIEF, out, { kokoro, plan: file });
+  assert.equal(r.ok, true); assert.equal(r.flash.pass, true);
+  for (const f of ["plan.json", "treatment.draft.md", "storyboard.draft.md", "direction.default.md"]) assert.ok(fs.existsSync(path.join(out, f)), f);
+  const tr = fs.readFileSync(path.join(out, "treatment.draft.md"), "utf8");
+  assert.match(tr, /\| definition \|[^\n]*A text file of \/ named values/); assert.match(tr, /## The user's answer\n\n## Directions/);
+  const specs = fs.readdirSync(path.join(out, "build", "specs")).map((f) => fs.readFileSync(path.join(out, "build", "specs", f), "utf8")).join("");
+  assert.match(specs, /named values/); assert.doesNotMatch(specs, /plan,\\nrendered/);
+  await assert.rejects(renderProject(path.join(out, r.project), path.join(out, "final.mp4")), /direction/);
+  await assert.rejects(quick("slides", BRIEF, path.join(tmp, "wrong-skill"), { kokoro, plan: file }), /casts documentary/);
 });
