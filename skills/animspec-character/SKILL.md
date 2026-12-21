@@ -14,6 +14,11 @@ metadata:
 Design the character around what it needs to do on screen. References (`references/…`, `examples/…`) are in this
 skill's folder. Commands run from your project.
 
+**Who draws what.** A rig file is drawn and moved by animspec itself at render time: the character is vector data
+in the spec's assets. A Pen character and a `body.mjs` character are drawn by this skill's kit and handed to animspec
+as finished images (sprite sheets in a pack); animspec places and plays them. Both are made with animspec; only the
+rig file is drawn by it.
+
 ## Choose a character workflow
 
 - **Rig file by default for talking and acting characters** (presenters, mascots, hosts, dialogue). Write the

@@ -14,7 +14,7 @@
 //
 // bible.md: one "## Name" block per character, each with the lines
 //   who: (personality and role)   silhouette: (the shape you'd know in black)   colour: (signature colour)
-//   prop: (optional)   style: (era or style)   voice: (kokoro af_heart 0.95, or recording)   never: (what to avoid)
+//   prop: (optional)   style: (era or style)   voice: (kokoro af_heart 0.95, or recording, or none for a silent role)   never: (what to avoid)
 // then "## The user's answer" with the user's own words as a > quote.
 // storyboard.md: an optional "runtime: 60" line, a table | # | length | what we see | who | sound / line | method |,
 // then "## The user's answer" with a > quote. "who" names bible characters (comma-separated), or "-" for nobody.
@@ -29,6 +29,8 @@ export const FIELDS = ["who", "silhouette", "colour", "prop", "style", "voice", 
 export const REQUIRED = ["who", "silhouette", "colour", "style", "voice", "never"];
 export const BOARD_METHODS = ["character", "pixel", "stickman", "diagram", "trace", "comic", "slide", "chart", "card", "shot", "title"];
 const SYSTEM_VOICE = /\b(say|samantha|espeak|sapi|speechsynthesis|system voice)\b/i;
+// A character who never speaks: left out of the tell-apart voice rule (issue #93).
+export const SILENT = /^\s*(none|no speech|no voice|silent|mute)\b/i;
 const ANSWER = /^## The user's answer\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m;
 
 /** The user's quoted words under "## The user's answer", or "" when there are none. */
@@ -52,13 +54,13 @@ export function parseBible(text) {
     const missing = REQUIRED.filter((k) => !c[k]);
     if (missing.length) problems.push(`${c.name}: missing ${missing.join(", ")}`);
     if (c.face) { const fp = parseFace(c.face).problems; if (fp.length) problems.push(`${c.name}: face: ${fp.join("; ")}`); }
-    if (c.voice && SYSTEM_VOICE.test(c.voice)) problems.push(`${c.name}: voice "${c.voice}" is a system voice; use Kokoro (kokoro af_heart 0.95) or a recording`);
+    if (c.voice && !SILENT.test(c.voice) && SYSTEM_VOICE.test(c.voice)) problems.push(`${c.name}: voice "${c.voice}" is a system voice; use Kokoro (kokoro af_heart 0.95) or a recording`);
   }
   if (KNOWN.test(text)) problems.push(`the bible names an existing character or studio (${KNOWN.exec(text)[0]}): characters must be original`);
   const said = quoted(text);
   if (!said) problems.push('the bible needs "## The user\'s answer" with the user\'s own words as a > quote approving the cast: ask them, don\'t write it for them');
   if (cast.length > 1) {
-    const same = (k, label) => { const seen = new Map(); for (const c of cast) { if (!c[k]) continue; const v = k === "silhouette" ? c[k].toLowerCase().split(/\W+/).filter((w) => w.length > 3)[0] : c[k].toLowerCase(); if (seen.has(v)) problems.push(`${seen.get(v)} and ${c.name} share the same ${label} (${v}): make them tellable apart`); else seen.set(v, c.name); } };
+    const same = (k, label) => { const seen = new Map(); for (const c of cast) { if (!c[k] || (k === "voice" && SILENT.test(c[k]))) continue; const v = k === "silhouette" ? c[k].toLowerCase().split(/\W+/).filter((w) => w.length > 3)[0] : c[k].toLowerCase(); if (seen.has(v)) problems.push(`${seen.get(v)} and ${c.name} share the same ${label} (${v}): make them tellable apart`); else seen.set(v, c.name); } };
     same("colour", "signature colour"); same("silhouette", "silhouette");
     if (!/\b(share|same voice)\b/i.test(said)) same("voice", "voice");
   }

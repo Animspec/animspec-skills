@@ -28,6 +28,14 @@ test("bible: a cast must be tellable apart (colour, silhouette, voice unless the
   assert.equal(two({ colour: "green", silhouette: "round beanie" }, "## The user's answer\n\n> fine, they can share the same voice\n"), "");
 });
 
+test("bible: a silent cast passes the voice rule (issue #93); a speaking pair still needs two voices", () => {
+  const cast = (a, b) => parseBible(char("Marlo", { voice: a }) + char("Hollow", { colour: "green", silhouette: "round beanie", voice: b }) + ok).problems.join();
+  assert.equal(cast("none (no speech in the trailer)", "none (no speech in the trailer)"), "");
+  assert.equal(cast("silent", "kokoro am_onyx 1.0"), "");
+  assert.match(cast("kokoro am_onyx 1.0", "kokoro am_onyx 1.0"), /same voice/);
+  assert.match(parseBible(char("Pip", { voice: "" }) + ok).problems.join(), /Pip: missing voice/);
+});
+
 test("storyboard: shots with lengths, known methods, names from the bible, the runtime, approval", () => {
   const bible = parseBible(char("Pip") + ok);
   const board = (rows, extra = "") => `runtime: 8\n${extra}\n| # | length | what we see | who | sound / line | method |\n|---|---|---|---|---|---|\n${rows}\n\n## The user's answer\n\n> go\n`;

@@ -21,6 +21,13 @@ Each release names the animspec version every skill pins. Skills install one fol
 ### Changed
 
 - Every skill pins animspec 1.1.0.
+- animspec-character says near the top who draws what: animspec draws a rig file itself; the kit draws Pen and
+  `body.mjs` characters and hands animspec finished images (#94).
+
+### Fixed
+
+- `bible check` accepts a silent cast: a character with `voice: none` (or `silent`) is left out of the
+  tell-apart voice rule, so a trailer whose characters never speak can reach a final render (#93).
 
 ## 1.0.1 — 2026-12-07: kit fixes (animspec 1.0.0)
 

@@ -42,7 +42,8 @@ never: never truly mean
 
 `bible check` names every missing line (`prop` is optional), refuses a system voice (the house rules: Kokoro by
 default), refuses existing characters, and, with two or more characters, makes sure they can be told apart: different
-signature colours, different silhouettes, and different voices unless the user's quote says they share one. Start one
+signature colours, different silhouettes, and different voices unless the user's quote says they share one. A character who never speaks has `voice: none`
+(or `silent`) and is left out of the voice comparison, so a silent cast passes. Start one
 with `node scripts/preprod.mjs bible new bible.md --name Pip --name Moss`.
 
 ## 2. The storyboard
