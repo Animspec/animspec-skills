@@ -7,7 +7,7 @@ breathing. It stays sharp at any size, is one small file, and any pose is an ang
 move baked at one tempo.
 
 The full format, the controls and the limits are animspec's guide:
-[docs/rig-files.md](https://github.com/tosin2013/animspec/blob/main/docs/rig-files.md). This page is the workflow.
+[docs/rig-files.md](https://github.com/Animspec/animspec/blob/main/docs/rig-files.md). This page is the workflow.
 
 ## When to use one
 

@@ -1,7 +1,7 @@
 # Adding a skill
 
 Every skill here follows the [Agent Skills specification](https://agentskills.io/specification), uses
-[animspec](https://github.com/tosin2013/animspec) to draw, and shares one kit.
+[animspec](https://github.com/Animspec/animspec) to draw, and shares one kit.
 
 ## 1. Create it
 
