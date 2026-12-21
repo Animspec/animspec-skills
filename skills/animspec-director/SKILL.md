@@ -18,6 +18,14 @@ itself, and it never proposes a direction before the user has answered its quest
 
 References (`references/…`) are in this skill's folder. Commands run from your project.
 
+## Quick drafts come first, the treatment still decides
+
+For a first look, music-video, documentary, slides and podcast can make a quick draft from a one-line brief
+(`node scripts/quick.mjs <skill> "<brief>" quick --quick`; see those skills). A quick draft is labelled QUICK DRAFT, is
+flash-checked, and approves nothing: it doesn't replace the treatment, and a final of a quick project is refused until the
+user's direction and storyboard (or the production's one check) pass. After showing it, offer: "Here's a quick draft; want
+to direct it properly?" and start the treatment with the four questions.
+
 ## Workflow
 
 ### 0. Inventory

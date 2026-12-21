@@ -34,7 +34,7 @@ export async function checkScript(p, at) {
 export function checkDirection(p, at) {
   if (p.production) return checkProduction(p, at).treatmentSha256;   // the director's treatment is the direction
   const f = p.direction && at(p.direction);
-  if (!f || !fs.existsSync(f)) throw new Error('no creative direction: agree one with the user, write direction.md, and set "direction" in the project (drafts don\'t need it)');
+  if (!f || !fs.existsSync(f)) throw new Error((p.quick ? "this is a quick-mode draft: a final render needs direction.md with the user's own words and an approved storyboard. " : "") + 'no creative direction: agree one with the user, write direction.md, and set "direction" in the project (drafts don\'t need it)');
   const said = /^## The user's answer\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m.exec(fs.readFileSync(f, "utf8"))?.[1] ?? "";
   if (!/^>\s*\S/m.test(said)) throw new Error("direction.md needs \"## The user's answer\" with the user's own words as a > quote: ask them, don't write it for them");
   return sha256(f);
@@ -98,7 +98,7 @@ export async function renderProject(file, out, { draft = false } = {}) {
   ff.stdin.end();
   await encoded;
   const flash = await checkFlash(tmp);
-  const manifest = { output: path.basename(out), delivered: flash.pass, draft, width, height, fps, from, to, frames: to - from, seed: p.seed, creative: !!p.creative, directionSha256: direction, ...(script ? { scriptSha256: script } : {}), ...(preproduction ?? {}), songSha256: sha256(at(p.song)), timingSha256: sha256(at(p.timing)), segments, flash, videoSha256: sha256(tmp) };
+  const manifest = { output: path.basename(out), delivered: flash.pass, draft, ...(p.quick ? { quick: true } : {}), width, height, fps, from, to, frames: to - from, seed: p.seed, creative: !!p.creative, directionSha256: direction, ...(script ? { scriptSha256: script } : {}), ...(preproduction ?? {}), songSha256: sha256(at(p.song)), timingSha256: sha256(at(p.timing)), segments, flash, videoSha256: sha256(tmp) };
   if (flash.frames !== to - from) throw new Error(`encoded ${flash.frames} frames, expected ${to - from}`);
   if (flash.pass) fs.renameSync(tmp, out);
   writeJson(`${out}.manifest.json`, manifest);

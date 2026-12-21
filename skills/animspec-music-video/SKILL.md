@@ -27,6 +27,27 @@ Final**. Set `"bible"` and `"storyboard"` in the project. Formats, checks and a 
 **Part of a director's production?** If an animspec-director `production.json` casts a section to this skill,
 link this project (`node scripts/director.mjs link project.json ../production.json <section>`) and skip this skill's own direction, bible and storyboard: the production's one check replaces them for the final.
 
+## Quick mode: a first look in minutes (drafts only)
+
+When the user wants to see something quickly, turn their one-line brief into a **quick draft** without asking anything:
+
+```bash
+node scripts/quick.mjs music-video "A 15-second 9:16 clip explaining what a JSON spec is, with an original mascot" quick --quick
+```
+
+It reads the length, format and any mascot from the brief, writes `direction.default.md` (a default the kit picked, which
+quotes nobody), uses the built-in chip-synth bed (or `--music none`), builds the project with this skill's own builders and renders `draft.mp4` as a draft through
+`render.mjs`, so the flash check always runs. Every frame carries a **QUICK DRAFT** label, `contact-sheet.png` is written
+beside it, and the manifest says `"quick": true` and `"draft": true`. Then offer the normal path: **"Here's a quick
+draft; want to direct it properly?"**
+
+A quick draft is never a final. The project gets no `direction`, `storyboard` or `bible`, so a final render is refused
+until `direction.md` quotes the user's own words and the storyboard (and bible, when someone appears) is approved, exactly
+as below. Options: `--format 16:9|9:16`, `--seconds N`, `--music chip|none`, `--mascot auto|yes|no`, `--voice af_heart`,
+`--kokoro <python>` (or `KOKORO_PYTHON`). Speech is Kokoro only; if Kokoro isn't installed, quick mode stops rather than
+use a system voice. The draft's narration only frames the brief: it states no facts, so a documentary final still needs a
+sourced script. Other music (a user track, Suno, a library) waits for the normal path and its rights check.
+
 ## Workflow
 
 ### 0. Inventory
