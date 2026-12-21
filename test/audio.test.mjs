@@ -97,3 +97,18 @@ test("podcast: a speaker can be a talking cartoon rig; only the speaker's mouth 
   assert.equal(mouth(aClip), 1); assert.equal(mouth(bClip), 0);
   assert.ok(aClip.layers.some((l) => l.asset === "fenwi-talk" && l.fps > 0)); assert.ok(bClip.layers.some((l) => l.asset === "fenwi-talk" && l.fps === 0));
 });
+
+test("podcast: a speaker can be a rig-file character; it talks from the voice only in its own clips", async () => {
+  const { writePack } = await import("../packages/kit/src/pack.mjs");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "podrigfile-")), pk = path.join(dir, "hoot");
+  writePack(pk, { kind: "character", name: "Hoot", style: "rig file", design: "owl", parts: { hoot: { rig: path.resolve("skills/animspec-character/examples/rigs/owl.json"), role: "host" } } });
+  const wavf = path.join(dir, "ep.wav"), b = new Float32Array(RATE * 6); for (let i = 0; i < b.length; i++) b[i] = 0.2 * Math.sin(i / 20); fs.writeFileSync(wavf, wav(b));
+  const segs = [{ speaker: "a", t0: 0.3, t1: 2.5, text: "One two three four." }, { speaker: "b", t0: 2.8, t1: 5, text: "Five six seven eight." }];
+  await buildPodcast({ speakers: { a: { name: "Hoot" }, b: { name: "Bo" } }, segments: segs }, wavf, path.join(dir, "out"), { rigs: { a: pk } });
+  const out = path.join(dir, "out"), proj = JSON.parse(fs.readFileSync(path.join(out, "project.json"), "utf8")), spec = JSON.parse(fs.readFileSync(path.join(out, proj.segments[0].spec), "utf8"));
+  const v = validateAnimSpec(spec); assert.ok(v.valid && !v.errors.length && !v.dropped.length, JSON.stringify(v.errors.concat(v.dropped)));
+  assert.equal(spec.assets.hoot.kind, "rig"); assert.ok(fs.existsSync(path.join(out, "art", "hoot.json")));
+  const rigLayer = (clip) => clip.layers.find((l) => l.type === "rig"), aClip = spec.sequence.find((c) => c.from <= 30 && c.to > 30), bClip = spec.sequence.find((c) => c.from <= 120 && c.to > 120);
+  assert.deepEqual([rigLayer(aClip).pose, rigLayer(aClip).drive], ["talk", "amplitude"]);
+  assert.deepEqual([rigLayer(bClip).pose, rigLayer(bClip).drive], ["idle", "none"]);
+});

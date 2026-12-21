@@ -4,6 +4,12 @@
 with its `sha256`, `width`, `height`, `cellWidth`, `cellHeight`, `anchor` (the point placed at x, y, as fractions of
 the cell; cartoon parts use the centre, `[0.5, 0.5]`), `role` and, for sheets, named `frames`.
 
+A part can instead be a **rig file** (`"kind": "rig"`, stored as `<id>.json`, with its `sha256`, `box`, `bones` and
+`parts`): a vector character animspec draws and moves itself. `useParts` declares it as a rig asset and
+`partLayer` returns a `rig` layer (bottom centre at x, y; `height` is its height; pose, arm angles, `drive` and
+`bind` pass through). It has no frames and no `-s` mouth layer: it talks with `drive: "amplitude"` or a `viseme`
+bind. See [rig-files.md](rig-files.md).
+
 Parts are named `<name>-<thing>`, at most 16 characters, for example:
 - cartoon rig: `whist-hop`, `whist-kick`, … (each move, a grid sheet that lasts its beats), `whist-hop-s`, … (its
   mouth layer, if the rig has a `mouth` control). A rig has these **instead of** a `-loop`

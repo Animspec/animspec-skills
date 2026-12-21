@@ -3,6 +3,25 @@
 Each release names the animspec version every skill pins. Skills install one folder at a time, so each skill's
 `scripts/` is a copy of the shared kit made by `npm run sync`.
 
+## Unreleased: rig-file characters (animspec 1.1.0)
+
+### Added
+
+- **Rig files** (animspec 1.1.0, spec 040): a vector character as data that animspec draws and moves itself. The
+  kit's `rigfile.mjs` checks one (`check`), renders its direction sheet of poses, mouth shapes, eyes, palette mode
+  and flip (`sheet`), prints the schema a model writes against (`schema`), and declares one in a production
+  (`useRig`).
+- **Packs hold rig files**: `writePack` takes `{ rig }` parts (stored as `<id>.json`, refused if animspec reports a
+  problem), `readPack` checks them, `useParts` declares them as rig assets, `partLayer` returns a `rig` layer, and
+  `modelSheet` draws their poses.
+- **Podcast speakers can be rig files**: `--rig id=pack` with a rig-file pack talks from the voice in its own clips.
+- animspec-character 0.4: a rig file is the default for talking and acting characters; Pen packs for an era's drawn
+  look or a draw-on. New `references/rig-files.md` and the example `examples/rigs/owl.json` with its sheet.
+
+### Changed
+
+- Every skill pins animspec 1.1.0.
+
 ## 1.0.1 — 2026-12-07: kit fixes (animspec 1.0.0)
 
 ### Fixed

@@ -8,7 +8,8 @@
 //   podcast.mjs moments <dialogue.json> [--min 20] [--max 45]                    candidate short clips: whole exchanges, ranked
 //   podcast.mjs build   <dialogue.json> <episode.wav> <out-dir> [--title "Episode"] [--show "Show"] [--format 16:9|9:16]
 //                       [--from s --to s] [--portrait id=image.png ...] [--rig id=pack-dir[:move] ...] [--page bg.png] [--names] [--fps 30]
-//       --rig: the speaker is a character rig (animspec-character): their talk move plays and their mouth layer opens with the
+//       --rig: the speaker is a character rig (animspec-character). A pack with a rig-file part (animspec 1.1.0) is drawn by
+//              animspec, in the talk pose with its mouth on the voice in that speaker's clips. Otherwise their talk move plays and their mouth layer opens with the
 //       voice while they speak; they hold still, mouth closed, while they listen. --page: your own backdrop instead of the drawn one.
 //       writes art/ (backdrop, speaker badges), timing.json, track.asft, specs/, project.json, captions.srt/.vtt and
 //       chapters.txt; then render with:  node render.mjs <out-dir>/project.json episode.mp4 [--draft]
@@ -107,7 +108,12 @@ export async function build(d, audio, out, { title = d.title || "", show = "", f
   for (const [i, id] of ids.entries()) {
     const name = d.speakers[id].name ?? id, colour = COLOURS[i % COLOURS.length];
     if (rigDirs[id]) {
-      const [dir, move = "talk"] = rigDirs[id].split(":"), pk = readPack(dir), base = Object.keys(pk.parts).find((k) => k.endsWith(`-${move}`)), talk = Object.keys(pk.parts).find((k) => k.endsWith(`-${move}-s`));
+      const [dir, move = "talk"] = rigDirs[id].split(":"), pk = readPack(dir), rigPart = Object.keys(pk.parts).find((k) => pk.parts[k].kind === "rig");
+      if (rigPart) {   // a rig file (animspec 1.1.0): animspec draws it; it talks from the voice in its own clips
+        Object.assign(assets, useParts(pk, [rigPart], path.join(out, "art"))); const f = path.join(out, "art", `${id.slice(0, 10)}-name.png`), sz = plate(f, { name, colour }); add(`${id.slice(0, 10)}-name`, f, sz.width, sz.height);
+        rig[id] = { pk, rigPart }; continue;
+      }
+      const base = Object.keys(pk.parts).find((k) => k.endsWith(`-${move}`)), talk = Object.keys(pk.parts).find((k) => k.endsWith(`-${move}-s`));
       if (!base) throw new Error(`${dir}: no "${move}" move; build the rig with character.mjs draw ... --bpm 60`);
       Object.assign(assets, useParts(pk, [base, talk].filter(Boolean), path.join(out, "art"))); const f = path.join(out, "art", `${id.slice(0, 10)}-name.png`), sz = plate(f, { name, colour }); add(`${id.slice(0, 10)}-name`, f, sz.width, sz.height);
       rig[id] = { pk, base, talk, feet: await feetFraction({ ...pk, dir: pk.dir ?? dir }, base) };   // where the drawn feet are in the cell
@@ -121,6 +127,8 @@ export async function build(d, audio, out, { title = d.title || "", show = "", f
   const anyRig = Object.keys(rig).length, dims = { width: W, height: H }, feet = vertical ? 0.52 : 0.76, rigH = vertical ? Math.min(0.3, 0.8 / n) : Math.min(0.56, 1.3 / n);
   const speaker = (id, active) => {
     if (!rig[id]) return [{ type: "image", asset: id.slice(0, 12), fit: "contain", x: pos[id].x, y: pos[id].y, scale: +(hgt * (id === active ? 1.08 : 0.94)).toFixed(4), opacity: id === active || !active ? 1 : 0.38, drive: id === active ? "level" : "none", smoothing: "smooth" }];
+    const plateLayer = (on) => ({ type: "image", asset: `${id.slice(0, 10)}-name`, fit: "contain", x: pos[id].x, y: +(feet + (vertical ? 0.025 : 0.035)).toFixed(4), scale: vertical ? 0.07 : 0.15, opacity: on || !active ? 1 : 0.45, drive: "none", smoothing: "smooth" });
+    if (rig[id].rigPart) { const on = id === active; return [partLayer(rig[id].pk, rig[id].rigPart, { x: pos[id].x, y: feet, height: rigH, dims, pose: on ? "talk" : "idle", drive: on ? "amplitude" : "none" }), plateLayer(on)]; }
     const r = rig[id], at = { x: pos[id].x, y: +(feet - (r.feet - r.pk.parts[r.base].anchor[1]) * rigH).toFixed(4), height: rigH, dims }, on = id === active;   // feet on the floor line   // one amplitude channel: only the speaker's mouth layer is in the clip
     return [partLayer(r.pk, r.base, { ...at, play: on, frame: 0 }), ...(on && r.talk ? [{ ...partLayer(r.pk, r.talk, { ...at, play: true }), opacity: 0, bind: { opacity: { from: "amplitude", in: [0.12, 0.15], out: [0, 1] } } }] : []),   // a narrow band: the mouth snaps open and shut instead of ghosting
       { type: "image", asset: `${id.slice(0, 10)}-name`, fit: "contain", x: pos[id].x, y: +(feet + (vertical ? 0.025 : 0.035)).toFixed(4), scale: vertical ? 0.07 : 0.15, opacity: on || !active ? 1 : 0.45, drive: "none", smoothing: "smooth" }];
