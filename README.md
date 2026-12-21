@@ -6,6 +6,7 @@ kit they share.
 | Path | What |
 |---|---|
 | `packages/kit/src` | the shared kit: timing, signal tracks, rendering, flash screening, look stills, 16-bit art (shading, palettes, lettering, tiling, stages), pixel sprites and tile maps, scenes, audio plans and mixing, a chip synth |
+| `skills/*/scripts/quick.mjs` | quick mode (#109): a one-line brief becomes a labelled, flash-checked QUICK DRAFT MP4 in minutes for music-video, documentary, slides and podcast; finals keep every gate |
 | `skills/animspec-director` | a production across skills: a treatment that asks before proposing, a generated map of the whole kit, three directions, sections cast to skills with one motif and colour, and one `production.json` handoff with one preproduction check |
 | `skills/animspec-music-video` | long and short music videos |
 | `skills/animspec-documentary` | documentaries with sourced claims, narrated by one voice or several (a host and a guest, two presenters) |

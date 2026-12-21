@@ -18,6 +18,17 @@ itself, and it never proposes a direction before the user has answered its quest
 
 References (`references/…`) are in this skill's folder. Commands run from your project.
 
+## Quick drafts come first, the treatment still decides
+
+For a first look, music-video, documentary, slides and podcast can make a quick draft from a one-line brief
+(`node scripts/quick.mjs <skill> "<brief>" quick --quick`; see those skills). A quick draft is labelled QUICK DRAFT, is
+flash-checked, and approves nothing: it doesn't replace the treatment, and a final of a quick project is refused until the
+user's direction and storyboard (or the production's one check) pass. After showing it, offer: "Here's a quick draft; want
+to direct it properly?" and start the treatment with the four questions. Quick mode goes through this skill's plan: the agent writes a quick
+director plan (`quick.mjs plan new`, then `plan check`, then `--plan plan.json`) with topic-specific beats, narration and
+on-screen text, and the draft is built from it. The plan is kept as `plan.json`, `treatment.draft.md` and
+`storyboard.draft.md`, which are the starting point for the full treatment when the user wants it directed properly.
+
 ## Workflow
 
 ### 0. Inventory

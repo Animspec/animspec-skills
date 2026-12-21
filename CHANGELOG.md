@@ -7,6 +7,18 @@ Each release names the animspec version every skill pins. Skills install one fol
 
 ### Added
 
+- **Quick mode follows the director plan**: the agent writes a quick director plan (`quick.mjs plan new`, `plan check`,
+  then `--plan plan.json`) with topic-specific beats, narration and on-screen text; the draft is built from it, and the
+  plan is kept as `plan.json`, `treatment.draft.md` and `storyboard.draft.md` for "direct it properly". Without a plan the
+  template is the fallback. Bigger centred title and end cards, the mascot on screen from the first frame, and podcast
+  speakers drawn as rig-file characters (Pip and Moss, or a rig file named in the plan; `--badges` for the old badges).
+- **Quick mode** (#109): `quick.mjs <music-video|documentary|slides|podcast> "<one-line brief>" <out-dir> --quick` turns a
+  one-line brief into a labelled QUICK DRAFT MP4 with no approval stops: a default direction (`direction.default.md`,
+  which quotes nobody), the default Kokoro voice for speech, no music or the built-in chip-synth bed, and Pip, an original
+  rig-file mascot (animspec 1.1.0, declared with `useRig`) when the brief asks for a mascot or character. It renders
+  through `render.mjs` as a draft, so the flash check always runs, writes a contact sheet, and marks the manifest
+  `"quick": true`. The project has no direction, storyboard or bible, so its final render is refused until `direction.md`
+  quotes the user and the storyboard is approved. The text check (#108) isn't in the kit yet; the manifest says so.
 - **Rig files** (animspec 1.1.0, spec 040): a vector character as data that animspec draws and moves itself. The
   kit's `rigfile.mjs` checks one (`check`), renders its direction sheet of poses, mouth shapes, eyes, palette mode
   and flip (`sheet`), prints the schema a model writes against (`schema`), and declares one in a production
