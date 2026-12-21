@@ -1,12 +1,12 @@
 ---
 name: animspec-character
-description: "Build reusable characters for animspec videos. Default to a custom Pen drawing and rig for animated characters. Use named Manga or Pop parts when a brief calls for quick, ready-made acting. Use for a recurring cast, mascot, presenter, or anime-style portrait."
+description: "Build reusable characters for animspec videos. Default to a rig file (a vector character animspec draws and moves itself: poses, talking, blinking) for talking and acting characters. Use a custom Pen drawing for an era's drawn look or a draw-on, and named Manga or Pop parts for quick, ready-made acting. Use for a recurring cast, mascot, presenter, host, dialogue, or anime-style portrait."
 license: Apache-2.0
 compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux."
 metadata:
   author: tosin2013
-  version: "0.3"
-  animspec: "1.0.0"
+  version: "0.4"
+  animspec: "1.1.0"
 ---
 
 # animspec character
@@ -16,8 +16,12 @@ skill's folder. Commands run from your project.
 
 ## Choose a character workflow
 
-- **Custom Pen rig by default.** Start animated characters with a custom drawing module in a
-  supported cartoon era. Draw features and limbs in separate groups and use named controls for the expressions
+- **Rig file by default for talking and acting characters** (presenters, mascots, hosts, dialogue). Write the
+  character as a rig file: bones, SVG path parts, eye and mouth shapes and palette colours. animspec draws it at
+  render time and supplies the poses, arm and head angles, talking from the voice, blinking, sway and breathing, so
+  it stays sharp at any size and any pose is an angle you set per shot. See [rig files](references/rig-files.md).
+- **Custom Pen rig for an era's drawn look or a draw-on.** Use a custom drawing module in a
+  supported cartoon era when the brief wants tapered or pencil line, the outline swell, or a draw-on. Draw features and limbs in separate groups and use named controls for the expressions
   and moves the brief calls for. The kit samples the keyed controls and exports an asset pack for the video
   skills. See [rigs and moves](references/animation.md).
 - **Build from parts for quick casting.** Use `body.mjs` when the user chooses named Manga or Pop parts or wants
@@ -108,7 +112,7 @@ project's dependencies, so create one first:
 
 ```bash
 mkdir ~/videos/my-project && cd ~/videos/my-project && npm init -y
-npm install animspec@1.0.0 @napi-rs/canvas@1.0.11
+npm install animspec@1.1.0 @napi-rs/canvas@1.0.11
 node --version; ffmpeg -version | head -1; ffprobe -version | head -1
 S=/path/to/animspec-character          # this skill's folder
 cp -R "$S/scripts" ./scripts           # the scripts beside node_modules (copy again after updating the skill)
@@ -189,6 +193,35 @@ the face (a closed path's closing line is a common culprit), the cutout's edges 
 a loop's last frame flows into its first, and each move's hit lands on a beat frame. If something is off, change
 the drawing, never the pack's files: a pack is rebuilt from its drawing.
 
+### Rig-file characters
+
+Steps 1 and 2 are the same (concepts, the user picks), then plan and write the rig file as in
+[references/rig-files.md](references/rig-files.md), starting from `$S/examples/rigs/owl.json`:
+
+```bash
+node scripts/rigfile.mjs schema > rig-schema.json                  # give the model this with the brief
+node scripts/rigfile.mjs check drawings/owl.json                   # exit 3 and the list if anything is skipped
+node scripts/rigfile.mjs sheet drawings/owl.json packs/owl/sheet.png   # the direction still: poses, mouth, eyes
+```
+
+Fix everything `check` lists, show the user the sheet and stop until they pick, then pack it
+(`writePack(dir, { …, parts: { owl: { rig: "drawings/owl.json", role } } })`). In a scene, `partLayer` turns the
+rig part into a `rig` layer. Here the owl talks for two seconds, then listens:
+
+Selection: `selectDetailed("characters", 0.3, 0, ["rig"])`
+```json
+{
+  "background": "white",
+  "assets": { "owl": { "kind": "rig", "sha256": "0000000000000000000000000000000000000000000000000000000000000000" } },
+  "sequence": [
+    { "from": 0, "to": 60, "layers": [{ "type": "rig", "rigAsset": "owl", "x": 0.5, "y": 0.95, "scale": 0.8, "pose": "talk", "drive": "amplitude" }] },
+    { "from": 60, "to": 120, "layers": [{ "type": "rig", "rigAsset": "owl", "x": 0.5, "y": 0.95, "scale": 0.8, "pose": "idle", "drive": "none" }] }
+  ]
+}
+```
+
+The sha256 is the rig file's real digest, which `useParts` fills in.
+
 ### 4. Deliver
 
 The pack folder (`pack.json`, PNGs, `design.md`, `sheet.png`, and the drawing module it came from) and
@@ -209,8 +242,10 @@ how to use it; see [references/using-packs.md](references/using-packs.md).
   animspec-audio: Kokoro by default (Linux and macOS). `narrate.mjs` (the macOS `say` voice) is for timing drafts only.
   For a few exact words, key `mouth` in the move by hand instead.
 - `body.mjs` supports front through profile views. Sitting and spins that show the back of the head require a custom rig.
-- The pen renders inside the kit and hands animspec finished images. animspec doesn't draw vector strokes itself yet,
-  so a stroke can't grow inside a scene; the draw-on part is a sequence of images.
+- The pen renders inside the kit and hands animspec finished images, so a Pen stroke can't grow inside a scene; the
+  draw-on part is a sequence of images. Rig files are the vector alternative animspec draws itself, with limits of
+  their own: flat fills and even ink outlines (no taper, pencil or gradients), the shared biped controls, and 32
+  bones and 256 parts ([references/rig-files.md](references/rig-files.md)).
 - Render manga and anime-style close-ups with the Pen and one head model
   ([references/head-model.md](references/head-model.md)). The `character.mjs` pack commands
   serve the four cartoon eras `hose`, `midcentury`, `saturday`, and `modern`.
@@ -221,5 +256,6 @@ how to use it; see [references/using-packs.md](references/using-packs.md).
 - [references/drawing.md](references/drawing.md): the drawing module format, the pen, and what the pen will not do
 - [references/head-model.md](references/head-model.md): one head, three turns, the far-eye rule
 - [references/animation.md](references/animation.md): rigs: controls, moves on beats, overlap, singing
+- [references/rig-files.md](references/rig-files.md): vector characters as rig files: plan, write, check, sheet, pack and place
 - [references/using-packs.md](references/using-packs.md): the pack format, talking mouths, previews, and how a video skill uses a pack
 - [references/bodies.md](references/bodies.md): characters from named parts (face and body), acting out a timeline while they talk

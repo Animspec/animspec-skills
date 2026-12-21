@@ -1,0 +1,69 @@
+{
+  "format": 1,
+  "box": [200, 300],
+  "ink": "ink",
+  "line": 4,
+  "colours": {
+    "ink":     { "hex": "#2a1e16", "role": "fg" },
+    "feather": { "hex": "#8a6a4a", "role": "bg" },
+    "cream":   { "hex": "#efe0c4", "role": "fg2" },
+    "face":    { "hex": "#e8d3ae", "role": "fg2" },
+    "eyewhite":{ "hex": "#ffffff", "role": "bg" },
+    "scarf":   { "hex": "#c23b3b", "role": "accent" },
+    "stripe":  { "hex": "#f2c14e", "role": "accent" },
+    "beak":    { "hex": "#e89a3a", "role": "accent" }
+  },
+  "bones": [
+    { "name": "root", "pivot": [100, 298] },
+    { "name": "body", "parent": "root", "pivot": [100, 230], "control": "lean", "stretch": true },
+    { "name": "head", "parent": "body", "pivot": [100, 150], "control": "head" },
+    { "name": "tuftL", "parent": "head", "pivot": [74, 64], "sway": { "deg": 8, "period": 2.4, "phase": 0 } },
+    { "name": "tuftR", "parent": "head", "pivot": [126, 64], "sway": { "deg": 8, "period": 2.4, "phase": 0.5 } },
+    { "name": "scarfEnd", "parent": "body", "pivot": [121, 162], "sway": { "deg": 10, "period": 1.8, "phase": 0.25 } },
+    { "name": "armR", "parent": "body", "pivot": [140, 165], "control": "armR" },
+    { "name": "foreR", "parent": "armR", "pivot": [146, 200], "control": "foreR" },
+    { "name": "handR", "parent": "foreR", "pivot": [147, 230], "control": "handR" },
+    { "name": "armL", "parent": "body", "pivot": [60, 165], "control": "armL" },
+    { "name": "foreL", "parent": "armL", "pivot": [54, 200], "control": "foreL" },
+    { "name": "handL", "parent": "foreL", "pivot": [53, 230], "control": "handL" },
+    { "name": "legR", "parent": "root", "pivot": [115, 262], "control": "legR" },
+    { "name": "legL", "parent": "root", "pivot": [85, 262], "control": "legL" }
+  ],
+  "parts": [
+    { "bone": "legR", "d": "M111 258 L119 258 L119 286 L111 286 Z", "fill": "beak", "z": 0 },
+    { "bone": "legR", "d": "M102 298 Q115 280 128 298 Z", "fill": "beak", "z": 0 },
+    { "bone": "legL", "d": "M81 258 L89 258 L89 286 L81 286 Z", "fill": "beak", "z": 0 },
+    { "bone": "legL", "d": "M72 298 Q85 280 98 298 Z", "fill": "beak", "z": 0 },
+
+    { "bone": "body", "d": "M55 205 a45 60 0 1 0 90 0 a45 60 0 1 0 -90 0 Z", "fill": "feather", "group": "body", "z": 1 },
+    { "bone": "head", "d": "M52 105 a48 48 0 1 0 96 0 a48 48 0 1 0 -96 0 Z", "fill": "feather", "group": "body", "z": 1 },
+    { "bone": "tuftL", "d": "M62 72 L66 42 L86 62 Z", "fill": "feather", "group": "body", "z": 1 },
+    { "bone": "tuftR", "d": "M138 72 L134 42 L114 62 Z", "fill": "feather", "group": "body", "z": 1 },
+
+    { "bone": "body", "d": "M72 215 a28 40 0 1 0 56 0 a28 40 0 1 0 -56 0 Z", "fill": "cream", "line": 0, "z": 2 },
+    { "bone": "head", "d": "M62 108 a38 30 0 1 0 76 0 a38 30 0 1 0 -76 0 Z", "fill": "face", "line": 2, "z": 3 },
+
+    { "bone": "head", "d": "M70 102 a12 12 0 1 0 24 0 a12 12 0 1 0 -24 0 Z M106 102 a12 12 0 1 0 24 0 a12 12 0 1 0 -24 0 Z", "fill": "eyewhite", "slot": "eyes", "state": "open", "z": 4 },
+    { "bone": "head", "d": "M78 102 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0 Z M112 102 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0 Z", "fill": "ink", "line": 0, "slot": "eyes", "state": "open", "z": 5 },
+    { "bone": "head", "d": "M70 104 Q82 112 94 104 M106 104 Q118 112 130 104", "slot": "eyes", "state": "closed", "z": 5 },
+
+    { "bone": "head", "d": "M93 116 L107 116 L100 131 Z", "fill": "beak", "line": 2, "slot": "mouth", "state": "closed", "z": 6 },
+    { "bone": "head", "d": "M95 122 L105 122 L105 130 L95 130 Z", "fill": "ink", "line": 0, "slot": "mouth", "state": "open", "z": 6 },
+    { "bone": "head", "d": "M93 114 L107 114 L100 124 Z M95 129 L105 129 L100 136 Z", "fill": "beak", "line": 2, "slot": "mouth", "state": "open", "z": 7 },
+    { "bone": "head", "d": "M94 120 L106 120 L107 134 L93 134 Z", "fill": "ink", "line": 0, "slot": "mouth", "state": "wide", "z": 6 },
+    { "bone": "head", "d": "M92 112 L108 112 L100 122 Z M94 133 L106 133 L100 143 Z", "fill": "beak", "line": 2, "slot": "mouth", "state": "wide", "z": 7 },
+
+    { "bone": "scarfEnd", "d": "M113 160 L130 160 L134 210 L116 212 Z", "fill": "scarf", "z": 8 },
+    { "bone": "scarfEnd", "d": "M115 182 L132 181 L133 190 L116 191 Z", "fill": "stripe", "line": 0, "z": 9 },
+    { "bone": "scarfEnd", "d": "M118 212 L117 220 M124 211 L124 219 M130 210 L131 218", "line": 2, "z": 9 },
+    { "bone": "body", "d": "M58 150 Q100 168 142 150 L142 166 Q100 184 58 166 Z", "fill": "scarf", "z": 10 },
+    { "bone": "body", "d": "M78 157 L85 159 L85 175 L78 173 Z M115 159 L122 157 L122 173 L115 175 Z", "fill": "stripe", "line": 0, "z": 11 },
+
+    { "bone": "armR", "d": "M136 160 Q156 170 151 202 L140 202 Q134 180 136 160 Z", "fill": "feather", "group": "wingR", "z": 12 },
+    { "bone": "foreR", "d": "M140 198 Q155 210 151 233 L142 233 Q138 215 140 198 Z", "fill": "feather", "group": "wingR", "z": 12 },
+    { "bone": "handR", "d": "M142 228 L152 230 L147 252 Z", "fill": "feather", "group": "wingR", "z": 12 },
+    { "bone": "armL", "d": "M64 160 Q44 170 49 202 L60 202 Q66 180 64 160 Z", "fill": "feather", "group": "wingL", "z": 12 },
+    { "bone": "foreL", "d": "M60 198 Q45 210 49 233 L58 233 Q62 215 60 198 Z", "fill": "feather", "group": "wingL", "z": 12 },
+    { "bone": "handL", "d": "M58 228 L48 230 L53 252 Z", "fill": "feather", "group": "wingL", "z": 12 }
+  ]
+}

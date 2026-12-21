@@ -13,7 +13,7 @@ metadata:
 Sound for a video, in three layers (**voice, music, sound effects**) on one cue sheet, timed to the picture. It has
 **defaults it holds to**: speech is Kokoro unless the user records it or a provider at least as natural is available,
 and music is always the user's decision, asked for and never assumed. It tells you what each cue needs, checks what
-comes back, and finishes it. Set up a project like the other skills: `npm init -y`, `npm install animspec@1.0.0 @napi-rs/canvas@1.0.11`, then
+comes back, and finishes it. Set up a project like the other skills: `npm init -y`, `npm install animspec@1.1.0 @napi-rs/canvas@1.0.11`, then
 `cp -R "$S/scripts" ./scripts` (Node finds packages from the script's own folder, so the scripts must sit beside
 `node_modules`) and `node scripts/doctor.mjs`. Commands below run from the project folder.
 

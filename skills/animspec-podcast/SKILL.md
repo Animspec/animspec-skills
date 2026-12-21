@@ -6,12 +6,12 @@ compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux.
 metadata:
   author: tosin2013
   version: "0.1"
-  animspec: "1.0.0"
+  animspec: "1.1.0"
 ---
 
 # animspec podcast
 
-A conversation, on screen. Set up a project like the other skills: `npm init -y`, `npm install animspec@1.0.0 @napi-rs/canvas@1.0.11`, then
+A conversation, on screen. Set up a project like the other skills: `npm init -y`, `npm install animspec@1.1.0 @napi-rs/canvas@1.0.11`, then
 `cp -R "$S/scripts" ./scripts` (Node finds packages from the script's own folder, so the scripts must sit beside
 `node_modules`) and `node scripts/doctor.mjs`. Commands below run from the project folder.
 
@@ -83,7 +83,9 @@ node scripts/render.mjs ep/project.json ep/episode.mp4 --draft   # look, then re
 
 **Speakers don't have to be pictures.** `--rig zib=packs/zib` makes a speaker a cartoon rig from animspec-character
 (any era: the 1950s presenter, 1990s Saturday-morning aliens, a rubber-hose kettle). While they talk, their talk move
-plays and their mouth layer snaps open with the voice; while they listen, they hold still with the mouth shut. Rigs
+plays and their mouth layer snaps open with the voice; while they listen, they hold still with the mouth shut. A pack
+holding a rig file (animspec-character's default for talking characters) works the same way: animspec draws it in
+the talk pose with its mouth on the voice while it speaks, and idle with the mouth shut while it listens. Rigs
 stand on a floor line by their drawn feet, with a name plate that lights for the speaker. Build the rig at `--bpm 60`.
 Mix freely: one host as a rig, the guest as a photo or a badge. `--page bg.png` replaces the drawn backdrop with your
 own set (a studio, a spaceship, the era's page).

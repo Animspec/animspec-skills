@@ -6,7 +6,7 @@ compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux.
 metadata:
   author: tosin2013
   version: "0.1"
-  animspec: "1.0.0"
+  animspec: "1.1.0"
 ---
 
 # animspec comic
@@ -44,7 +44,7 @@ from a draft: `node scripts/preprod.mjs board sheet storyboard.md draft.mp4 shee
 
 ```bash
 mkdir ~/videos/my-comic && cd ~/videos/my-comic && npm init -y
-npm install animspec@1.0.0 @napi-rs/canvas@1.0.11
+npm install animspec@1.1.0 @napi-rs/canvas@1.0.11
 cp -R "$S/scripts" ./scripts           # S = this skill's folder; the scripts must sit beside node_modules
 cp -R "$S/examples" ./examples
 node scripts/doctor.mjs                # all "ok", or it prints the fix

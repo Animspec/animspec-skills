@@ -6,7 +6,7 @@ compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux.
 metadata:
   author: tosin2013
   version: "0.1"
-  animspec: "1.0.0"
+  animspec: "1.1.0"
 ---
 
 # __TITLE__
@@ -19,7 +19,7 @@ What this skill makes, for whom, and what it never does. References are in this 
 
 ```bash
 mkdir ~/videos/my-project && cd ~/videos/my-project && npm init -y
-npm install animspec@1.0.0 @napi-rs/canvas@1.0.11
+npm install animspec@1.1.0 @napi-rs/canvas@1.0.11
 cp -R "/path/to/__NAME__/scripts" ./scripts   # the scripts beside node_modules: Node finds packages from the script's folder
 node scripts/doctor.mjs                         # all "ok", or it prints the fix
 ```

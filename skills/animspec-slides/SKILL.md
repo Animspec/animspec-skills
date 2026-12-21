@@ -6,7 +6,7 @@ compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux.
 metadata:
   author: tosin2013
   version: "0.1"
-  animspec: "1.0.0"
+  animspec: "1.1.0"
 ---
 
 # animspec slides
@@ -31,7 +31,7 @@ too. Formats and checks: [references/preproduction.md](references/preproduction.
 
 ```bash
 mkdir ~/videos/my-deck && cd ~/videos/my-deck && npm init -y
-npm install animspec@1.0.0 @napi-rs/canvas@1.0.11   # bullets need 0.15.0; code, pie and captions 0.16.0
+npm install animspec@1.1.0 @napi-rs/canvas@1.0.11   # bullets need 0.15.0; code, pie and captions 0.16.0
 cp -R "$S/scripts" ./scripts           # S = this skill's folder; the scripts must sit beside node_modules
 cp -R "$S/examples" ./examples
 node scripts/doctor.mjs                # all "ok", or it prints the fix

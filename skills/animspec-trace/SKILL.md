@@ -6,7 +6,7 @@ compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux.
 metadata:
   author: tosin2013
   version: "0.2"
-  animspec: "1.0.0"
+  animspec: "1.1.0"
 ---
 
 # animspec trace
@@ -37,7 +37,7 @@ Final**. Set `"bible"` and `"storyboard"` in the project. Formats, checks and a 
 
 ```bash
 mkdir ~/videos/my-trace && cd ~/videos/my-trace && npm init -y
-npm install animspec@1.0.0 @napi-rs/canvas@1.0.11
+npm install animspec@1.1.0 @napi-rs/canvas@1.0.11
 S=/path/to/animspec-trace              # this skill's folder
 cp -R "$S/scripts" ./scripts           # the scripts beside node_modules (copy again after updating the skill)
 node scripts/doctor.mjs                # all "ok", or it prints the fix
