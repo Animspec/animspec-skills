@@ -22,6 +22,10 @@ kit they share.
 | `skills/animspec-comic` | **comic books**: a comic script becomes comic pages (PNG, or one PDF) and a motion comic (MP4). Panels, speech, thought and shout balloons with tails to the speaker, captions, sound-effect lettering and halftone; the cast comes from an approved character bible, faces from named parts in manga or pop (front, three-quarter or profile), and balloons pop in as Kokoro speaks them |
 | `skills/animspec-audio` | voice, music and sound effects as one cue sheet, with opinions: Kokoro for speech (never a robotic system voice in a final), and music always asked for (your track, Suno, a library, a built-in chip synth, or none): rights checks, mixing with ducking, loudness finishing re-measured on the delivered file, credits, word timings |
 
+Working from a single painted PNG? The [Character field guide](https://animspec.github.io/character-guide/)
+walks through bone placement and motion with the separate `@animspec/puppet` plugin.
+[Compare five performances](https://animspec.github.io/character-guide/#gallery) before choosing a gesture for your storyboard.
+
 To add one, see [docs/adding-a-skill.md](docs/adding-a-skill.md).
 
 ## Ideas, and building them

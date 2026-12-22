@@ -36,6 +36,10 @@ rig file is drawn by it.
   For an acting character based on that artwork, use the traced paths as a starting point and author the separate
   parts and controls in a Pen drawing module.
 
+For a wave, tilt or sway from a single painted PNG, the [Character field guide](https://animspec.github.io/character-guide/)
+covers the separate `@animspec/puppet` plugin. Its [bone sketchbook](https://animspec.github.io/character-guide/#rig)
+exports a mesh spec. Use the rig file workflow above for independent mouth shapes and blinking.
+
 For manga and anime-style portraits, use the [head model and close-up workflow](references/head-model.md).
 
 ## Sound: the house rules
