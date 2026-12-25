@@ -1,6 +1,6 @@
 ---
 name: animspec-documentary
-description: "Plan and render documentaries, explainers and video essays with animspec, timed to narration: a script with chapters and sourced claims, a recorded or synthesised voice, chapter cards, quotes, captions, charts and archive images, as a 16:9 film and a 9:16 cut. Use when someone wants a documentary, explainer, history or science video, a profile of a person or company, a data story, or a time-travel documentary drawn in a period camera style. Every factual claim needs a source before the final render."
+description: "Create a narrated documentary, profile, explainer or video essay from a sourced script, interview or research. Use for chapter-based storytelling with narration, images, quotes and captions. If the main deliverable is a chart video built around a dataset and claim, use animspec-data-story."
 license: Apache-2.0
 compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux. The synthetic voice is Kokoro (animspec-audio, the caller's Python); otherwise record the narration."
 metadata:
@@ -150,7 +150,7 @@ attribution, which goes on the quote card instead.
 Then `node scripts/track.mjs voice.wav timing.json track.asft`. Each sentence becomes the frame's label, so a
 `caption` layer shows it; `amplitude` follows the voice.
 
-### 3. Creative direction: a conversation, before anything is rendered
+### 3. Creative direction for the standard production path
 
 Read [references/styles.md](references/styles.md): explainer, profile, data story, and the period looks for a
 time-travel documentary. Propose three directions that differ in kind, draw stills
@@ -220,7 +220,7 @@ synthetic, the flash result in its exact words, and what you did not check.
 1. No unsourced fact, no invented quote, no fabricated archive. Reconstructions are labelled as such.
 2. Images and footage the user supplies need their rights; ask.
 3. Never weaken the source check or the flash check to get a render through.
-4. No video before the user has answered on the direction.
+4. Get the user's direction before rendering video. Only the labelled quick draft may precede this step.
 
 ## Reference
 

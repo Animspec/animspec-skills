@@ -1,7 +1,28 @@
 # animspec skills
 
-[Agent Skills](https://agentskills.io/specification) for [animspec](https://github.com/Animspec/animspec), and the
-kit they share.
+**Make a video you can revise, one cue at a time.**
+
+These [Agent Skills](https://agentskills.io/specification) help a creator and an AI agent turn a song,
+story or explanation into an editable [AnimSpec](https://github.com/Animspec/animspec) project.
+Keep the timing, assets and approvals alongside the render so the next editor can see how it was made.
+
+## Start with the brief
+
+- **A track or conversation.** Start with Music Video for beat-synced visuals or Podcast for a speaker-led cut.
+- **A question or dataset.** Use Data Story when a chart carries the claim, Documentary for a sourced
+  narrative, and Lesson, Math or Slides for a teaching sequence, simulation or deck.
+- **An original world.** Use Comic for panels, Pixel Sprite for sprites and sets, or Game Trailer for a
+  retro preview. Add Character for acting or Trace for a draw-on. Audio can support any of these.
+- **A production across formats.** Use Director to coordinate sections around one treatment and storyboard.
+  A single specialist can handle a focused request on its own.
+
+For example, ask for a sequence of three signals, then move only the last signal half a second later.
+Our [cue edit test](test/cue-edit.test.mjs) renders six seconds at 24 fps and compares the raw pixels.
+A repeat render matches all 144 frames. Moving one six-frame cue changes only its old and new positions,
+leaving 132 frames identical in this example. Run it after installation with
+`node --test test/cue-edit.test.mjs`. Effects that span shots may have wider consequences.
+
+## Skills and shared tools
 
 | Path | What |
 |---|---|
@@ -26,7 +47,8 @@ Working from a single painted PNG? The [Character field guide](https://animspec.
 walks through bone placement and motion with the separate `@animspec/puppet` plugin.
 [Compare five performances](https://animspec.github.io/character-guide/#gallery) before choosing a gesture for your storyboard.
 
-To add one, see [docs/adding-a-skill.md](docs/adding-a-skill.md).
+To add a skill, follow the [contributor guide](docs/adding-a-skill.md).
+Use the [evaluation prompts](evals/README.md) to check whether a fresh agent can find and follow it.
 
 ## Ideas, and building them
 

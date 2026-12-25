@@ -1,6 +1,6 @@
 ---
 name: animspec-character
-description: "Build reusable characters for animspec videos. Default to a rig file (a vector character animspec draws and moves itself: poses, talking, blinking) for talking and acting characters. Use a custom Pen drawing for an era's drawn look or a draw-on, and named Manga or Pop parts for quick, ready-made acting. Use for a recurring cast, mascot, presenter, host, dialogue, or anime-style portrait."
+description: "Design reusable original characters, presenters and mascots for AnimSpec. Use for a cast sheet, character bible, acting rig, named-part performer, cartoon move pack or anime portrait. For a picture that only needs a draw-on or idle loop, use animspec-trace."
 license: Apache-2.0
 compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux."
 metadata:
@@ -104,14 +104,21 @@ head. Render the three side by side and look.
 - The ear is only on the near side. The nose is a bump in profile. The mouth shortens on the far side.
 - Never mirror the front-view eyes onto a turned head, and never reuse that pair.
 
-## Before you render: bible, then storyboard (required)
+## Before a standalone final
 
-A final render refuses to start without them; drafts are free. **1. Character bible** (`bible.md`: the whole cast,
-one or many characters, each with who, silhouette, colour, style, voice and never), approved by the user. **2.
-Storyboard** (`storyboard.md`: one row per shot, naming the bible's characters), shown to the user with a sheet from a
-draft (`node scripts/preprod.mjs board sheet storyboard.md draft.mp4 sheet.png`) and approved. **3. Draft**, **4.
-Final**. Set `"bible"` and `"storyboard"` in the project. Formats, checks and a worked example:
-[references/preproduction.md](references/preproduction.md).
+Drafts can be used to review timing and artwork before final approval. For a section linked to a Director
+production, use its shared preproduction check and keep this skill's other final checks.
+
+1. For a story or a board naming characters, record the whole cast in `bible.md` (who, silhouette, colour,
+   style, voice and never). Get the user's approval and run `node scripts/preprod.mjs bible check bible.md`.
+2. Write one row per shot in `storyboard.md`. Use the approved cast names where applicable.
+3. Render a draft, then run `node scripts/preprod.mjs board sheet storyboard.md draft.mp4 sheet.png`.
+4. Show the sheet and storyboard. Record the user's actual approval. If shots change, show the revised work.
+5. Run `node scripts/preprod.mjs board check storyboard.md`, adding `--bible bible.md` for a cast.
+   Fix reported errors and repeat the check. Set `"storyboard"` and any required `"bible"` in the project.
+   Continue to the skill's final checks only after approval and validation.
+
+For file formats or a failed check, read [the preproduction example](references/preproduction.md).
 
 **Part of a director's production?** If an animspec-director `production.json` exists, its one bible covers the
 whole cast: build the packs from it here, and let the building skills place them. Don't write a second bible.

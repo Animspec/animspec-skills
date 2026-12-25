@@ -7,6 +7,11 @@ Each release names the animspec version every skill pins. Skills install one fol
 
 ### Added
 
+- A [skill evaluation set](evals/README.md) covers discovery, follow-up behavior and near misses.
+  A [cue edit test](test/cue-edit.test.mjs) compares rendered pixels before and after a timing change.
+- Clearer handoffs between Director and format specialists, plus a step-by-step draft review
+  and validation sequence for six skills and the new skill template.
+
 - **Quick mode follows the director plan**: the agent writes a quick director plan (`quick.mjs plan new`, `plan check`,
   then `--plan plan.json`) with topic-specific beats, narration and on-screen text; the draft is built from it, and the
   plan is kept as `plan.json`, `treatment.draft.md` and `storyboard.draft.md` for "direct it properly". Without a plan the
