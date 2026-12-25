@@ -101,6 +101,8 @@ node scripts/director.mjs board treatment.md storyboard.md  # one row per sectio
 
 Each section's shots add up to its length. Show the user a sheet when a draft exists and quote their approval.
 
+For a shared prop, record its owner and the release and catch times in the shot descriptions. Keep the action clock running across camera cuts. The animspec-character ensemble example shows how to check contact on held drawings.
+
 ### 6. Hand off
 
 ```bash

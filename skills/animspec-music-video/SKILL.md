@@ -113,6 +113,8 @@ from a counted grid: 60-frame bars drift a frame from the real beats. Edit the t
 `track.mjs` after any change. If bars are unknown and the user can't say, count 4 beats
 from each section start and **report that as an assumption**.
 
+For choreography on twos, place prop contacts on the nearest held drawing and sample both performers and the prop at that time. Keep the original audio and section boundaries. The animspec-character ensemble example rehearses three throws.
+
 ### 2. Creative direction: a conversation, before anything is rendered
 
 Follow [references/creative-direction.md](references/creative-direction.md). In short:

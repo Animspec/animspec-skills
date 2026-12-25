@@ -52,6 +52,8 @@ These are opinions, not options. Follow them unless the user says otherwise.
   is for a timing draft only, and the draft is labelled as one. If Kokoro isn't installed, offer to set it up
   (animspec-audio `references/voice.md`, about five minutes, free and local) before anything else, and ask.
 
+For a group passing a prop, rehearse the release and catch on one drawing clock. The [ensemble example](references/ensemble.md) includes a three-character rubber-hose scene, a timed arc and a silhouette change.
+
 ## Pen, or a hand-rolled canvas
 
 Use the kit pen for any character that is drawn, packed or drawn on: `p.fill`, `p.stroke`, `p.pencil`
