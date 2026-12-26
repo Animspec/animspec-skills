@@ -152,6 +152,10 @@ not check.
 
 - [references/treatment.md](references/treatment.md): the treatment format, a worked example, the production file and the check
 
+## Reusable scenery
+
+Use **animspec-background** for layered environments, parallax or changing a location while retaining the action. Keep supports, grips and held props on a shared plane. Use the layer renderer’s projected anchors and paint order for staging checks.
+
 ## Required before delivering a final video
 
 Review the **last encode**, including any mux, crop or join. Use its current `.review.json` and sheets from

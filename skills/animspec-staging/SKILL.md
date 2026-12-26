@@ -31,7 +31,7 @@ Write what someone watching silently should understand, who acts, what object ch
 
 ## 2. Lock the shot
 
-- Choose the frame dimensions, fps, horizon, focal length and crop. Use one camera for the room, support planes and props. For a camera move, apply the same transform to the whole scene. Mark intentional cuts.
+- Choose the frame dimensions, fps, horizon, focal length and crop. Use one camera for the room, support planes and props. For a camera move, use one camera path with consistent depth per plane. Mark intentional cuts.
 - Record the chair or foot contact, shoulder range, tabletop edge, focal prop, hand target, eyeline and caption space. Keep the background clear around the acting silhouette. Match light direction, contrast, edge treatment and shadow softness to the chosen cartoon era. A flat style may use overlap alone to convey weight.
 - Write the back-to-front paint order. Split a seated torso from arms that reach across a desk. Split a grip if fingers straddle a prop. Use a local mask for a partial overlap. Compare the silhouette at both extremes of the move.
 
@@ -47,6 +47,10 @@ Write what someone watching silently should understand, who acts, what object ch
 Show rest, approach, contact, motion, landing and release in the full set. Inspect one frame on either side of each contact and the next shot. Scrub silently for wrist gaps, sliding supports, joint flips, tangencies, hidden fingers, mismatched lighting and an accidental state reset. Look at phone size and full size. Repair failed poses, render again and record outstanding issues.
 
 Deliver the rehearsal, scene source, check results and limits. Distinguish rendered evidence from mathematical checks. Passing anchors cannot verify that the visible artwork hits those anchors. Do not claim universal scene support or record an approval on the viewer's behalf.
+
+## Reusable scenery
+
+Use **animspec-background** for layered environments, parallax or changing a location while retaining the action. Keep supports, grips and held props on a shared plane. Use the layer renderer’s projected anchors and paint order for staging checks.
 
 ## Required before delivering a final video
 

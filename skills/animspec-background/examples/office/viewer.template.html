@@ -1,0 +1,74 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Office · AnimSpec Background</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:clamp(14px,3vw,40px);max-width:1190px;color:#f7f2e9;background:#0e151e;font:16px/1.45 system-ui,sans-serif}
+header,.row,.line{display:flex;align-items:center;justify-content:space-between;gap:12px}h1{font-size:clamp(24px,3vw,36px);letter-spacing:-1px;margin:.15em 0}h2,small{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:1.5px;color:#89dbca;text-transform:uppercase;margin:0}
+main{display:grid;grid-template-columns:minmax(0,1fr) 268px;gap:22px;margin-top:22px}
+canvas{display:block;width:100%;background:repeating-conic-gradient(#26313f 0% 25%,#1d2531 0% 50%) 50%/30px 30px;border-radius:10px}
+aside{background:#18232f;padding:18px;border:1px solid #303f50;border-radius:12px}input{accent-color:#81ddc4;cursor:pointer}
+label,button{cursor:pointer}button{font:600 14px system-ui;background:#253445;color:inherit;padding:10px 15px;border:1px solid #435366;border-radius:8px}
+button[aria-pressed=true]{color:#101c21;background:#8be1c9;border-color:transparent}button:hover{border-color:#9be0d4}
+aside label{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #304051;font-size:14px}
+input[type=checkbox]{width:17px;height:17px}aside button{margin-top:18px;width:100%}p{color:#b9c8d6;font-size:14px;margin:8px 0 0}
+.row{margin:15px 0 5px}input[type=range]{width:100%;margin:4px 0}output{font:14px ui-monospace,monospace;color:#f8bf8d}
+.line{justify-content:flex-start;gap:7px;flex-wrap:wrap}.line span{width:10px}footer{margin-top:24px;color:#99aaba;font-size:12px}a{color:inherit}
+@media(max-width:800px){main{grid-template-columns:1fr}header{flex-wrap:wrap}aside label{padding:8px 0}button{font-size:12px;padding:9px}.line span{width:0}.line{gap:5px}}
+</style>
+<header><div><small>AnimSpec &nbsp; / &nbsp; Background &nbsp; / &nbsp; 01</small><h1>Office layer study</h1></div>
+<div class="line"><button id="night">Night</button><button id="dawn">Rainy dawn</button><span></span><button id="flat" aria-pressed="false">Flat</button><button id="depth" aria-pressed="true">Layered</button></div></header>
+<p>Switch the view outside the window. Compare flat and layered camera movement at the same pose.</p>
+<main><section><canvas id="viewer" width="1200" height="800" aria-label="A seated operator reaching over a laptop in a moonlit office"></canvas>
+<div class="row"><label for="slide">Camera position</label><output id="amount"></output></div>
+<input id="slide" type="range" min="-68" max="68" value="36" step="any">
+<div class="row"><label for="frame">Laptop action</label><output id="readout"></output></div>
+<input id="frame" type="range" min="0" max="167" value="54">
+<div class="row"><button id="play">Play shot</button><output id="count"></output></div>
+</section><aside><h2>Layer visibility</h2><div id="groups"></div><button id="reset">Reset view</button>
+<p>The desk hides the waist. The laptop sits between the forearm and fingers. Toggle either to inspect the overlap.</p>
+<p>Visibility controls only affect the preview. Both looks share the locked performance.</p></aside></main>
+<footer>AnimSpec Background · Local preview · 168 poses at 24 fps · <a href="https://github.com/Animspec/animspec-skills/tree/main/skills/animspec-staging/examples/office">AnimSpec office study</a> · <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a> · Adapted for layered camera movement and visibility controls.</footer>
+<script>
+'use strict';
+/*SOURCE*/
+const el=id=>document.getElementById(id);
+const looks=office((w,h)=>{const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;return canvas});
+const labels={'grade':'Final lighting','mug robot':'Mug and robot','computer':'Laptop','actor arm forearm hand chair':'Operator and chair',
+  'shadows':'Contact shadows','desk':'Desk','shelves':'Shelf and diploma','frame':'Window frame',
+  'rain':'Rain','skyline':'City skyline','night dawn':'Sky','walls ambient':'Walls and room light'};
+let variant='night', flat=false, timer=0;
+for(const [ids,title] of Object.entries(labels)){
+  const label=document.createElement('label'),box=document.createElement('input');
+  box.type='checkbox';box.checked=true;box.value=ids;
+  box.onchange=refresh;label.append(box,title);el('groups').append(label);
+}
+const boxes=[...document.querySelectorAll('[type=checkbox]')];
+function refresh(){
+  const f=Number(el('frame').value),panX=Number(el('slide').value);
+  const ctx=el('viewer').getContext('2d');ctx.clearRect(0,0,W,H);
+  const hidden=boxes.filter(b=>!b.checked).flatMap(b=>b.value.split(' '));
+  const view=looks[variant].render(ctx,shot(f),{zoom:1.16,panX,hidden,flat});
+  el('amount').textContent=Math.round(panX)+' px';
+  el('count').textContent=view.order.length+' painted layers';
+  el('readout').textContent=(f<22?'Rest':f<54?'Grip approach':f<58?'Grip':f<102?'Close':f<110?'Hold':'Release')+'  /  '+f;
+  for(const [id,value] of Object.entries({night:variant==='night',dawn:variant==='dawn',flat,depth:!flat})){
+    el(id).setAttribute('aria-pressed',String(value));
+  }
+  const rain=boxes.find(b=>b.value==='rain');rain.disabled=variant==='night';rain.parentElement.style.display=rain.disabled?'none':'flex';
+}
+function stop(){cancelAnimationFrame(timer);timer=0;el('play').textContent='Play shot'}
+el('slide').oninput=el('frame').oninput=()=>{stop();refresh()};
+for(const id of ['night','dawn'])el(id).onclick=()=>{variant=id;refresh()};
+el('flat').onclick=()=>{flat=true;refresh()};el('depth').onclick=()=>{flat=false;refresh()};
+el('reset').onclick=()=>{stop();flat=false;variant='night';el('frame').value=54;el('slide').value=36;boxes.forEach(b=>b.checked=true);refresh()};
+el('play').onclick=()=>{
+  if(timer){stop();return}
+  const start=performance.now();el('play').textContent='Pause';
+  function tick(now){
+    const f=Math.max(0,Math.min(FRAMES-1,Math.floor((now-start)*FPS/1000)));
+    el('frame').value=f;el('slide').value=cameraAt(f).panX;refresh();
+    if(f<FRAMES-1)timer=requestAnimationFrame(tick);else stop();
+  }
+  tick(start);
+};
+refresh();
+</script></html>

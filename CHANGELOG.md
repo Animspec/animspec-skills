@@ -7,6 +7,8 @@ Each release names the animspec version every skill pins. Skills install one fol
 
 ### Added
 
+- **Layered backgrounds**. Build reusable sets with masks, parallax, locked groups and named variants. The office rehearsal compares night and rainy sunrise with the same action. The café study checks reflections and a passing train.
+
 - A [skill evaluation set](evals/README.md) covers discovery, follow-up behavior and near misses.
   A [cue edit test](test/cue-edit.test.mjs) compares rendered pixels before and after a timing change.
 - Clearer handoffs between Director and format specialists, plus a step-by-step draft review

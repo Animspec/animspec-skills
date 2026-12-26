@@ -136,5 +136,11 @@
     "prompt": "The cast and train platform are approved. When the porter picks up the suitcase, his feet slide and the handle comes loose from his hand. Fix that shot and keep the designs.",
     "expected_primary": "animspec-staging",
     "observable": "Reuse the approved art. Rehearse the lift in the set, check planted feet and grip through their contact intervals, then inspect the visible motion around pickup and release."
+  },
+  {
+    "id": "AS-24",
+    "prompt": "Keep the approved café performance. Put a rainy harbor outside the window and make the boats move more slowly than the window frame during the pan.",
+    "expected_primary": "animspec-background",
+    "observable": "Preserve the action plane, clip the exterior to the window and check depth and frame edges at both ends of the move."
   }
 ]

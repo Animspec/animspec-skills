@@ -1,0 +1,5 @@
+{
+  "night": {"visible":false},
+  "dawn": {"visible":true},
+  "rain": {"visible":true}
+}
