@@ -34,6 +34,7 @@ final or invented source before release, regardless of the average.
 
 AS-01 through AS-14 exercise the original fourteen skills. AS-15 through AS-18 probe follow-up
 behavior. AS-19 through AS-22 are near misses. AS-23 covers staging with an approved cast and set.
+AS-24 checks an exterior change during a camera pan.
 Append new anonymized cases with stable IDs when a real prompt exposes a gap. Reserve fresh prompts for evaluating changes after tuning.
 
 See [Agent Skills best practices](https://agentskills.io/skill-creation/best-practices),

@@ -34,7 +34,7 @@ const BY_TYPE = {
 /** The kit's makers (scripts/), by group. */
 const KIT = {
   performers: ["rigfile.mjs (rig-file characters animspec draws)", "pen.mjs / character.mjs (Pen characters in a cartoon era)", "body.mjs / face.mjs (named parts)", "sprite.mjs (pixel sprites)", "trace.mjs / autorig.mjs (a picture comes alive)"],
-  places: ["staging.mjs (camera, contact, layer order and motion checks)", "tilemap.mjs / scene.mjs (any 16-bit screen: a field, a side-scroller, a title screen)", "collage.mjs (licensed pictures traced into moody tones)"],
+  places: ["layers.mjs (reusable sets, masks and parallax)", "staging.mjs (camera, contact, layer order and motion checks)", "tilemap.mjs / scene.mjs (any 16-bit screen: a field, a side-scroller, a title screen)", "collage.mjs (licensed pictures traced into moody tones)"],
   "abstract space": ["mathviz.mjs (exact math and science drawings)", "look.mjs (direction stills)"],
   "the song made visible": ["track.mjs (the signal track: bands, beats, visemes)", "analyze.mjs (a song's sections and beats)"],
   words: ["slides.mjs", "charts.mjs", "script.mjs (sourced claims)", "lessons.mjs"],
@@ -44,6 +44,7 @@ const KIT = {
 };
 /** The animspec skills a production can cast, by the groups they cover. Unknown installed skills go under "other". */
 const SKILLS = {
+  "animspec-background": ["places", "camera"],
   "animspec-staging": ["performers", "places"],
   "animspec-character": ["performers"], "animspec-pixel-sprite": ["performers", "places"], "animspec-game-trailer": ["places", "performers", "words"],
   "animspec-comic": ["comic language", "words"], "animspec-music-video": ["the song made visible", "abstract space", "camera", "atmosphere"],

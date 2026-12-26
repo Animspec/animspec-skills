@@ -1,0 +1,31 @@
+[
+  {"id":"room","parallax":0.48,"children":[
+    {"id":"walls","paint":"walls"},
+    {"id":"outside","mask":"window","children":[
+      {"id":"night","paint":"night","parallax":0.04},
+      {"id":"dawn","paint":"dawn","parallax":0.04,"visible":false},
+      {"id":"skyline","mask":"buildings","children":[
+        {"id":"distant","paint":"distant","parallax":0.13},
+        {"id":"middle","paint":"middle","parallax":0.23},
+        {"id":"near","paint":"near","parallax":0.35}
+      ]},
+      {"id":"rain","paint":"rain","visible":false,"opacity":0.65,"blend":"screen"}
+    ]},
+    {"id":"frame","paint":"frame"},
+    {"id":"shelves","paint":"shelves","parallax":0.61},
+    {"id":"ambient","paint":"ambient"}
+  ]},
+  {"id":"performance","parallax":1,"locked":true,"children":[
+    {"id":"chair","paint":"chair"},
+    {"id":"actor","paint":"actor"},
+    {"id":"arm","paint":"arm"},
+    {"id":"desk","paint":"desk"},
+    {"id":"shadows","paint":"shadows"},
+    {"id":"forearm","paint":"forearm"},
+    {"id":"computer","paint":"computer"},
+    {"id":"hand","paint":"hand"},
+    {"id":"mug","paint":"mug"},
+    {"id":"robot","paint":"robot"}
+  ]},
+  {"id":"grade","paint":"grade","parallax":0}
+]

@@ -1,0 +1,13 @@
+{
+  "remove":["showers","ripples","water","lampGlow","leaves"],
+  "replace":["sky","city","street","lamp"],
+  "add":[
+    {"before":"street","id":"grove","parallax":0.48},
+    {"before":"lamp","id":"sunlight","parallax":0.82},
+    {"before":"lamp","id":"fallen","parallax":0.56},
+    {"before":"lamp","id":"breeze","parallax":0.87},
+    {"before":"lamp","id":"alba","parallax":0.56,"locked":true},
+    {"id":"maples","parallax":1.45},
+    {"id":"finish","parallax":0}
+  ]
+}

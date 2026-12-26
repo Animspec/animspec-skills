@@ -1,0 +1,26 @@
+[
+  {"id":"sky","paint":"sky","parallax":0.04},
+  {"id":"city","paint":"city","parallax":0.19},
+  {"id":"rail","parallax":0.34,"children":[
+    {"id":"train","paint":"train"},
+    {"id":"bridge","paint":"bridge"}
+  ]},
+  {"id":"street","paint":"street","parallax":0.56},
+  {"id":"shop","parallax":0.82,"locked":true,"children":[
+    {"id":"facade","paint":"facade"},
+    {"id":"interior","mask":"glass","children":[
+      {"id":"counter","paint":"counter","parallax":0.71},
+      {"id":"pendants","paint":"pendants","parallax":0.76},
+      {"id":"glints","paint":"glints"}
+    ]},
+    {"id":"trim","paint":"trim"},
+    {"id":"sign","paint":"sign"},
+    {"id":"porch","paint":"porch"}
+  ]},
+  {"id":"lamp","paint":"lamp","parallax":1.04},
+  {"id":"water","paint":"water","parallax":0.82},
+  {"id":"lampGlow","paint":"lampGlow","parallax":1.04},
+  {"id":"ripples","paint":"ripples","parallax":0.56},
+  {"id":"showers","paint":"showers","parallax":0.9},
+  {"id":"leaves","paint":"leaves","parallax":1.45}
+]
