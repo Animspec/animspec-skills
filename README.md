@@ -10,6 +10,7 @@ kit they share.
 | `skills/animspec-director` | a production across skills: a treatment that asks before proposing, a generated map of the whole kit, three directions, sections cast to skills with one motif and colour, and one `production.json` handoff with one preproduction check |
 | `skills/animspec-music-video` | long and short music videos |
 | `skills/animspec-documentary` | documentaries with sourced claims, narrated by one voice or several (a host and a guest, two presenters) |
+| `skills/animspec-staging` | [Stage characters with sets and props](skills/animspec-staging/SKILL.md), test contact and continuity, and rehearse a seven-second office scene |
 | `skills/animspec-character` | reusable characters: a **rig file** by default for talking and acting characters (a vector character animspec draws and moves itself: poses, talking from the voice, blinking, sway); a **custom Pen rig** for an era's drawn look or a draw-on (a drawing in a cartoon era with named controls, keyed moves on the beat, talking or singing mouths, and walks that travel with planted feet); **characters from named parts** (`body.mjs`: a manga or pop face on a body that walks, waves, points, turns to profile and talks to Kokoro word timings, alone or as a cast); and **manga or anime close-ups** drawn with the Pen from one head model (turnaround checked, blinks, glances, tilts, mouth shapes) |
 | `skills/animspec-pixel-sprite` | original pixel-art characters and any 16-bit screen (puzzle, platformer, shmup, Mode 7 racing, RPG...): SNES-era palettes, a hi-res-to-quantize pipeline, beat-timed loops, tile maps, a scene renderer; mixes with vector character packs |
 | `skills/animspec-podcast` | a conversation as video: speakers lit and pulsing as they talk, spectrum bars, speaker-labelled captions, chapters, and vertical clips of the best moments; from a voiced script or a recorded episode with a transcript |
@@ -27,6 +28,14 @@ walks through bone placement and motion with the separate `@animspec/puppet` plu
 [Compare five performances](https://animspec.github.io/character-guide/#gallery) before choosing a gesture for your storyboard.
 
 To add one, see [docs/adding-a-skill.md](docs/adding-a-skill.md).
+
+## Review a final video
+
+Every video workflow requires inspection of the final encode. The shared `render.mjs` runs automated checks
+on final renders and writes a JSON report and frame sheets alongside the MP4. For other renderers and edits,
+run `node scripts/review.mjs final.mp4 plan.json` from the project. A [review plan](skills/animspec-staging/references/api.md)
+adds delivery expectations and optional physical constraints. Use it for staged actions. The checker sees
+declared geometry and stream properties. Review the visible drawings, motion and sound yourself.
 
 ## Ideas, and building them
 
