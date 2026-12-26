@@ -169,3 +169,17 @@ Keep the sheets and `pack.json` together: the digests in `pack.json` fail if a P
 All scripts are copies of the kit (see [references/vendored-scripts.md](references/vendored-scripts.md)). This skill adds
 `sprite-lib.mjs`, `sprite.mjs`, `sprite-preview.mjs`, `doctor.mjs`, `tiles-lib.mjs`, `tilemap.mjs`, `fx.mjs` and `scene.mjs`, and uses
 `pixels.mjs`, `art.mjs`, `stage.mjs`, `font.mjs`, `pack.mjs`, `check-flash.mjs` and the rest of the kit.
+
+## Required before delivering a final video
+
+Review the **last encode**, including any mux, crop or join. Use its current `.review.json` and sheets from
+`render.mjs`, or run `node scripts/review.mjs final.mp4 plan.json`. Give the plan expected width, height, fps,
+frame count (`frames`), audio presence (boolean) and zero-based `events` for cuts and key actions. For staged
+motion include the actual sampled anchors and rules from `staging.mjs`. Never invent missing observations.
+
+- Stop on failed checks. Inspect the sheet, scrub either side of events and watch the cut at speed. Check the
+  brief, continuity, silhouette, motion, depth, lighting, contact and legibility at full and phone size.
+  Listen for sync, clipped words, levels and unintended silence. Check captions and framing after any crop.
+- Fix and rerun on changed bytes. Report the video hash, what you inspected, frame-specific findings and
+  unresolved limits. An automated pass leaves visual review pending. If you cannot check the result, label
+  it unreviewed and hand it off as a draft. This step adds no new user approval.

@@ -126,3 +126,28 @@ test("a section of a director's production renders final with the production's o
   const bad = project("sec2", [[0, 30, [clip(0, 30)]]], { direction: undefined, storyboard: undefined, production: "production.json", section: "bridge" });
   await assert.rejects(renderProject(bad, at("sec2.mp4")), /section "bridge" is not in the production/);
 });
+
+test("final encode review samples cuts and withholds failures while drafts still work", async () => {
+  const p = project("review", [[30, 45, [clip(30, 45)]], [45, 60, [clip(45, 60)]]], { review: "plan.json" });
+  const out = at("review.mp4"), plan = at("plan.json");
+  const read = () => JSON.parse(fs.readFileSync(out + ".review.json"));
+  const draft = await renderProject(p, at("review-draft.mp4"), { draft: true });
+  assert.equal(draft.review, undefined);
+  const samples = Array.from({ length: 30 }, () => ({ states: { lamp: "on" } }));
+  samples[21].states.lamp = "off";
+  const rules = [{ id: "light stays on", kind: "state", a: "lamp", value: "on" }];
+  writeJson(plan, { audio: false, staging: { samples, rules } });
+  await assert.rejects(renderProject(p, out), /audio expected false.*light stays on first failed at frame 21/);
+  assert.equal(fs.existsSync(out), false);
+  assert.ok(read().samples.includes(21));
+  samples[21].states.lamp = "on";
+  writeJson(plan, { events: [23], staging: { samples, rules } });
+  const m = await renderProject(p, out);
+  const r = read();
+  assert.ok(m.review.automatedPass);
+  assert.equal(r.visualReview, "pending");
+  assert.equal(r.videoSha256, sha256(out));
+  assert.equal(r.staging.checks[0].samples, 30);
+  assert.ok(r.pages.every(f => fs.statSync(f).size > 0));
+  for (const n of [14, 15, 16, 22, 23, 24]) assert.ok(r.samples.includes(n));
+});
