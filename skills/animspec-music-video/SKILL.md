@@ -1,6 +1,6 @@
 ---
 name: animspec-music-video
-description: Plan and render music videos with animspec, long form (16:9, a whole song) and short form (9:16, a section), synced to the song's beats, sections and lyrics. Use when someone wants a music video, lyric video, visualiser, or a vertical short, reel or TikTok cut from a song. Covers local audio analysis or Suno timing, an attention map built on graded psychological evidence (anticipation and payoff, beat-aligned cuts, related change, one focus, a strong ending), section specs, rendering with the song, a contact sheet and a mandatory flash-safety check. Draws motion graphics and characters; it does not generate photographic footage or music.
+description: "Create beat-synced music videos, lyric videos, visualizers and vertical song clips from a track. Use for timing visuals to music, lyrics or sections, including a full 16:9 video or a 9:16 excerpt. For a shared plan across several formats, use animspec-director."
 license: Apache-2.0
 compatibility: Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux. The Suno connector is optional.
 metadata:
@@ -15,14 +15,21 @@ Turn a song into a full 16:9 video and a recomposed 9:16 short. The aim is a
 video people choose to keep watching and remember, not one that tricks them
 into staying. References (`references/…`) are in this skill's folder; commands run from your project.
 
-## Before you render: bible, then storyboard (required)
+## Before a standalone final
 
-A final render refuses to start without them; drafts are free. **1. Character bible** (`bible.md`: the whole cast,
-one or many characters, each with who, silhouette, colour, style, voice and never), approved by the user. **2.
-Storyboard** (`storyboard.md`: one row per shot, naming the bible's characters), shown to the user with a sheet from a
-draft (`node scripts/preprod.mjs board sheet storyboard.md draft.mp4 sheet.png`) and approved. **3. Draft**, **4.
-Final**. Set `"bible"` and `"storyboard"` in the project. Formats, checks and a worked example:
-[references/preproduction.md](references/preproduction.md).
+Drafts can be used to review timing and artwork before final approval. For a section linked to a Director
+production, use its shared preproduction check and keep this skill's other final checks.
+
+1. For a story or a board naming characters, record the whole cast in `bible.md` (who, silhouette, colour,
+   style, voice and never). Get the user's approval and run `node scripts/preprod.mjs bible check bible.md`.
+2. Write one row per shot in `storyboard.md`. Use the approved cast names where applicable.
+3. Render a draft, then run `node scripts/preprod.mjs board sheet storyboard.md draft.mp4 sheet.png`.
+4. Show the sheet and storyboard. Record the user's actual approval. If shots change, show the revised work.
+5. Run `node scripts/preprod.mjs board check storyboard.md`, adding `--bible bible.md` for a cast.
+   Fix reported errors and repeat the check. Set `"storyboard"` and any required `"bible"` in the project.
+   Continue to the skill's final checks only after approval and validation.
+
+For file formats or a failed check, read [the preproduction example](references/preproduction.md).
 
 **Part of a director's production?** If an animspec-director `production.json` casts a section to this skill,
 link this project (`node scripts/director.mjs link project.json ../production.json <section>`) and skip this skill's own direction, bible and storyboard: the production's one check replaces them for the final.
@@ -115,7 +122,7 @@ from each section start and **report that as an assumption**.
 
 For choreography on twos, place prop contacts on the nearest held drawing and sample both performers and the prop at that time. Keep the original audio and section boundaries. The animspec-character ensemble example rehearses three throws.
 
-### 2. Creative direction: a conversation, before anything is rendered
+### 2. Creative direction for the standard production path
 
 Follow [references/creative-direction.md](references/creative-direction.md). In short:
 
@@ -235,7 +242,7 @@ manifest.
 ## Rules
 
 1. Timing comes from the file. Never guess a beat, a section name or a lyric.
-2. One idea, one motif, one accent, one thing moving. No video before the user has answered on the direction.
+2. One idea, one motif, one accent, one thing moving. Get the user's direction before rendering video. Only the labelled quick draft may precede this step.
 3. Validate, stay in your selection, render with the scripts.
 4. The flash check is never skipped, weakened or worked around.
 5. No deceptive or hidden technique ([references/safety.md](references/safety.md)).

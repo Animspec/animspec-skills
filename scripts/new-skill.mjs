@@ -10,4 +10,4 @@ fs.cpSync(path.join(root, "templates", "skill"), dest, { recursive: true });
 const md = path.join(dest, "SKILL.md"), title = name.replace(/-/g, " ");
 fs.writeFileSync(md, fs.readFileSync(md, "utf8").replaceAll("__NAME__", name).replaceAll("__DESCRIPTION__", description).replaceAll("__TITLE__", title));
 execFileSync(process.execPath, [path.join(root, "scripts", "sync-skills.mjs")], { stdio: "inherit" });
-console.log(`created skills/${name}. Next: write SKILL.md, then npm test.`);
+console.log(`created skills/${name}. Next: write SKILL.md, add a case to evals/routing.json and run npm test.`);

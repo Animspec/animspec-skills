@@ -39,14 +39,21 @@ Every command below runs from the project folder. (If you'd rather run the skill
 - No photo-to-pixel conversion and no audio. Tile maps and scenes are built from code you write, not generated.
 - `check` and the flash screen catch rule breaks and risky flashing, not bad taste. Look at the sheet.
 
-## Before you render: bible, then storyboard (required)
+## Before a standalone final
 
-A final render refuses to start without them; drafts are free. **1. Character bible** (`bible.md`: the whole cast,
-one or many characters, each with who, silhouette, colour, style, voice and never), approved by the user. **2.
-Storyboard** (`storyboard.md`: one row per shot, naming the bible's characters), shown to the user with a sheet from a
-draft (`node scripts/preprod.mjs board sheet storyboard.md draft.mp4 sheet.png`) and approved. **3. Draft**, **4.
-Final**. Set `"bible"` and `"storyboard"` in the project. Formats, checks and a worked example:
-[references/preproduction.md](references/preproduction.md).
+Drafts can be used to review timing and artwork before final approval. For a section linked to a Director
+production, use its shared preproduction check and keep this skill's other final checks.
+
+1. For a story or a board naming characters, record the whole cast in `bible.md` (who, silhouette, colour,
+   style, voice and never). Get the user's approval and run `node scripts/preprod.mjs bible check bible.md`.
+2. Write one row per shot in `storyboard.md`. Use the approved cast names where applicable.
+3. Render a draft, then run `node scripts/preprod.mjs board sheet storyboard.md draft.mp4 sheet.png`.
+4. Show the sheet and storyboard. Record the user's actual approval. If shots change, show the revised work.
+5. Run `node scripts/preprod.mjs board check storyboard.md`, adding `--bible bible.md` for a cast.
+   Fix reported errors and repeat the check. Set `"storyboard"` and any required `"bible"` in the project.
+   Continue to the skill's final checks only after approval and validation.
+
+For file formats or a failed check, read [the preproduction example](references/preproduction.md).
 
 **Part of a director's production?** If an animspec-director `production.json` casts a section to this skill,
 render with `scene.mjs … --production ../production.json --section <id>` and skip this skill's own direction, bible and storyboard: the production's one check replaces them for the final.

@@ -11,7 +11,8 @@ metadata:
 
 # __TITLE__
 
-What this skill makes, for whom, and what it never does. References are in this folder; commands run from your project.
+Describe the default deliverable and when to hand off to a neighboring skill.
+Link to each reference at the step that needs it. Commands run from the project folder.
 
 ## Workflow
 
@@ -31,11 +32,22 @@ and stop until the user answers. Quote the answer in `direction.md`: a final ren
 
 ### 2. Build and render
 
-Write section specs (each a `sequence`), then:
+Write section specs (each a `sequence`). For a story or a board naming characters, get approval
+for the cast in `bible.md` and run `node scripts/preprod.mjs bible check bible.md`. Write one row
+per shot in `storyboard.md`. Set `"storyboard"` and any required `"bible"` in the project.
+
+Render the draft and create a review sheet.
 
 ```bash
 node scripts/render.mjs project.json draft.mp4 --draft
-node scripts/contact-sheet.mjs draft.mp4 sheet.png
+node scripts/preprod.mjs board sheet storyboard.md draft.mp4 sheet.png
+```
+
+Show the sheet, record the user's actual storyboard approval and run
+`node scripts/preprod.mjs board check storyboard.md` with `--bible bible.md` for a cast.
+Fix reported errors and repeat the check. Show changed shots for review before the final render.
+
+```bash
 node scripts/render.mjs project.json final.mp4
 ```
 

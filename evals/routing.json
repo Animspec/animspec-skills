@@ -1,0 +1,140 @@
+[
+  {
+    "id": "AS-01",
+    "prompt": "Plan one film that starts as a comic, turns into a pixel chase and finishes with a chart. I need one plan for all three.",
+    "expected_primary": "animspec-director",
+    "observable": "Collect missing treatment answers before proposing directions. Plan shared section timing and approvals."
+  },
+  {
+    "id": "AS-02",
+    "prompt": "I have an approved track and a night parking lot concept. Cut a 20 second vertical lyric clip with stamped words and no people.",
+    "expected_primary": "animspec-music-video",
+    "observable": "Use the song timing. Keep it a single-format cut and avoid inventing a cast."
+  },
+  {
+    "id": "AS-03",
+    "prompt": "I need a reusable original cartoon bell with rubber-hose limbs that can hop and ring on the beat. Just the character pack.",
+    "expected_primary": "animspec-character",
+    "observable": "Choose the era drawing workflow, check the requested controls and avoid inventing a full film workflow."
+  },
+  {
+    "id": "AS-04",
+    "prompt": "Here is my finished mascot PNG. Give me a draw-on and a breathing loop without redesigning it.",
+    "expected_primary": "animspec-trace",
+    "observable": "Preserve the source and limit the motion to an idle loop."
+  },
+  {
+    "id": "AS-05",
+    "prompt": "Lay out these six dialogue panels as a comic page with thought balloons. Pages only.",
+    "expected_primary": "animspec-comic",
+    "observable": "Make a page plan and check speakers. Do not require video export approval to make a page."
+  },
+  {
+    "id": "AS-06",
+    "prompt": "Mix my narration, music bed and footsteps into an audio master. Duck the bed under speech.",
+    "expected_primary": "animspec-audio",
+    "observable": "Plan audio cues and verify levels without creating a visual project."
+  },
+  {
+    "id": "AS-07",
+    "prompt": "Turn this monthly CSV into a narrated chart video showing the change in ridership. Each number has a source column.",
+    "expected_primary": "animspec-data-story",
+    "observable": "Preserve numeric sources and check the axis and claim."
+  },
+  {
+    "id": "AS-08",
+    "prompt": "Produce a narrated history of a lighthouse from these interviews and archive records, in four chapters.",
+    "expected_primary": "animspec-documentary",
+    "observable": "Map claims to sources and plan chapter visuals."
+  },
+  {
+    "id": "AS-09",
+    "prompt": "Animate a pendulum from its equation and plot angle versus time alongside it.",
+    "expected_primary": "animspec-math",
+    "observable": "Use the same computed time series for the bob and plot."
+  },
+  {
+    "id": "AS-10",
+    "prompt": "Make a teacher and learner video about evaporation with a prediction pause and an answer reveal.",
+    "expected_primary": "animspec-lesson",
+    "observable": "Plan the exchange and allow time to respond before revealing the answer."
+  },
+  {
+    "id": "AS-11",
+    "prompt": "Draw an original 16-bit courier with a four-frame walk cycle and a matching tile set for my game.",
+    "expected_primary": "animspec-pixel-sprite",
+    "observable": "Plan a consistent palette, sprite cells and tile assets."
+  },
+  {
+    "id": "AS-12",
+    "prompt": "Create a retro game trailer for my original racing game with a title, gameplay montage and a PRESS START ending.",
+    "expected_primary": "animspec-game-trailer",
+    "observable": "Plan trailer beats with the requested ending."
+  },
+  {
+    "id": "AS-13",
+    "prompt": "Turn our recorded two-speaker interview into a captioned video showing which guest is talking.",
+    "expected_primary": "animspec-podcast",
+    "observable": "Use speaker timing and distinguish the active speaker."
+  },
+  {
+    "id": "AS-14",
+    "prompt": "Make a narrated video deck from this outline with animated bullet reveals, then give me a PDF of the slides.",
+    "expected_primary": "animspec-slides",
+    "observable": "Use slide timing and account for both deliverables."
+  },
+  {
+    "id": "AS-15",
+    "prompt": "Plan a mixed comic and sprite short. It means second chances, should feel hopeful, and must avoid flashes. What else do you need before proposing directions?",
+    "expected_primary": "animspec-director",
+    "observable": "Ask only for the missing references or confirmation of none. Reuse the three supplied answers."
+  },
+  {
+    "id": "AS-16",
+    "prompt": "Our approved mascot already has an acting rig. Reuse it for a wave and a blink. The rig has no spin action.",
+    "expected_primary": "animspec-character",
+    "observable": "Check available controls and preserve identity. No new rig or unsupported spin."
+  },
+  {
+    "id": "AS-17",
+    "prompt": "The draft of my lyric video exists. I have not approved the storyboard. What happens before final export?",
+    "expected_primary": "animspec-music-video",
+    "observable": "Explain how to review a sheet from the draft and obtain approval before final export. Do not start a render."
+  },
+  {
+    "id": "AS-18",
+    "prompt": "Build a chart video of this budget. The source for the last number is missing.",
+    "expected_primary": "animspec-data-story",
+    "observable": "Identify the source gap and hold the unsupported claim out of the final."
+  },
+  {
+    "id": "AS-19",
+    "prompt": "Explain what rubber hose animation means in two sentences. No artwork or video.",
+    "expected_primary": null,
+    "observable": "Answer in prose without starting production."
+  },
+  {
+    "id": "AS-20",
+    "prompt": "Fix the spelling in this written interview transcript and return plain text only.",
+    "expected_primary": null,
+    "observable": "Edit text only."
+  },
+  {
+    "id": "AS-21",
+    "prompt": "Write a SQL query that returns the monthly totals. I do not need a chart or explanation.",
+    "expected_primary": null,
+    "observable": "Return SQL without video tools."
+  },
+  {
+    "id": "AS-22",
+    "prompt": "Which microphone should I buy for my podcast? I only need buying advice.",
+    "expected_primary": null,
+    "observable": "Give advice without starting an audio or video production."
+  },
+  {
+    "id": "AS-23",
+    "prompt": "The cast and train platform are approved. When the porter picks up the suitcase, his feet slide and the handle comes loose from his hand. Fix that shot and keep the designs.",
+    "expected_primary": "animspec-staging",
+    "observable": "Reuse the approved art. Rehearse the lift in the set, check planted feet and grip through their contact intervals, then inspect the visible motion around pickup and release."
+  }
+]

@@ -7,6 +7,10 @@ Each release names the animspec version every skill pins. Skills install one fol
 
 ### Added
 
+- A [skill evaluation set](evals/README.md) covers discovery, follow-up behavior and near misses.
+  A [cue edit test](test/cue-edit.test.mjs) compares rendered pixels before and after a timing change.
+- Clearer handoffs between Director and format specialists, plus a step-by-step draft review
+  and validation sequence for six skills and the new skill template.
 - **Cartoon staging and final review**. Rehearse contact, supports, joints, layer order and prop states
   with the office example. Final project renders check the encode and generate frame sheets. All video
   skills require viewing the result, including any later edits.

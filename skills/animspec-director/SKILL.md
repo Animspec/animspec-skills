@@ -1,6 +1,6 @@
 ---
 name: animspec-director
-description: "Direct a production that may cross several animspec skills: start from a treatment (ask what the song or story means, how it should feel, references and what to avoid before proposing anything), read a generated map of everything the kit can do, propose three different directions, cast each section to the skill that fits with one recurring motif and colour, and hand off one production.json that every building skill's project points at, so the whole piece has one plan and one preproduction check. Use for music videos, short films and any piece that should feel like one work across pixel art, characters, comics and visualisers, or when the user's direction is still unclear."
+description: "Plan one AnimSpec production across multiple skills. Use for a shared treatment, visual direction, section timing and production.json when a film combines formats or the user wants help choosing a direction. For a defined single-format deliverable, start with its specialist skill."
 license: Apache-2.0
 compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux."
 metadata:
@@ -18,9 +18,15 @@ itself, and it never proposes a direction before the user has answered its quest
 
 References (`references/…`) are in this skill's folder. Commands run from your project.
 
+## Choose the first step
+
+- For an existing production, read its treatment and section assignments first. Reuse the shared approvals that still apply. If the treatment changes, follow the handoff step again.
+- For an explicit quick preview in a supported format, use the draft path below. A preview grants no approvals.
+- For a new directed production, start at Inventory and Treatment. Quote answers already given in the conversation and ask only for missing answers before proposing directions.
+
 For scenes with physical interaction, use **animspec-staging** before locking the storyboard. Rehearse the hardest action in the full set and carry its anchors, contacts, layer order and state changes into final review.
 
-## Quick drafts come first, the treatment still decides
+## Quick drafts
 
 For a first look, music-video, documentary, slides and podcast can make a quick draft from a one-line brief
 (`node scripts/quick.mjs <skill> "<brief>" quick --quick`; see those skills). A quick draft is labelled QUICK DRAFT, is
@@ -51,8 +57,8 @@ node scripts/doctor.mjs                    # all "ok", or it prints the fix
 node scripts/director.mjs treatment new treatment.md --title "Ember Road" --runtime 180
 ```
 
-Before proposing anything, ask the user the four questions at the top of the skeleton: **what the song or story
-means to them, how it should feel, references they love, and what it should never be.** Stop until they answer.
+Before proposing anything, confirm all four treatment answers: **what the song or story
+means to them, how it should feel, references they love, and what it should never be.** Wait for any missing answers.
 Quote their words under `## The user's answer`. Propose nothing before then: three proposals each built from the
 tool you happened to have in mind are the failure this skill exists to prevent.
 
@@ -93,7 +99,7 @@ A worked treatment and every rule: [references/treatment.md](references/treatmen
 
 ### 5. Bible and storyboard, once for the whole piece
 
-If anyone appears, write one character bible for the whole cast with the user
+For a story or a storyboard naming characters, write one character bible for the whole cast with the user
 (`node scripts/preprod.mjs bible new bible.md --name Wren`; characters from animspec-character packs). Then one
 storyboard with a **section** column:
 
@@ -101,7 +107,7 @@ storyboard with a **section** column:
 node scripts/director.mjs board treatment.md storyboard.md  # one row per section to split into shots
 ```
 
-Each section's shots add up to its length. Show the user a sheet when a draft exists and quote their approval.
+Each section's shots add up to its length. Use a draft to make a review sheet. Show the user the sheet and storyboard, then quote their actual approval before the final check.
 
 For a shared prop, record its owner and the release and catch times in the shot descriptions. Keep the action clock running across camera cuts. The animspec-character ensemble example shows how to check contact on held drawings.
 
@@ -135,9 +141,9 @@ not check.
 
 ## Rules
 
-1. Ask the four questions and quote the answers before proposing anything.
+1. Collect and quote all four answers before proposing anything.
 2. Read the map before writing directions; three directions, at least three groups between them.
-3. One treatment, one bible, one storyboard for the whole production; never a second set in a section's folder.
+3. Keep one treatment, one storyboard and any required bible for the whole production. Share them across sections.
 4. Never edit the treatment after the handoff without showing the user and running the handoff again.
 5. Characters and worlds are original: never an existing character, studio or game.
 6. Never weaken or skip a skill's own gates (flash check, sourced claims, palette).
