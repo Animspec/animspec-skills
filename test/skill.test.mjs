@@ -14,6 +14,10 @@ test(`${name}: Agent Skills format`, () => {
   for (const [k, n] of [["description", 1024], ["compatibility", 500]]) assert.ok(get(k).length > 0 && get(k).length <= n && (/^".*"$/.test(raw(k)) || !/: | #/.test(raw(k))), `${k} ${get(k).length}`);
   assert.ok(md.split("\n").length < 500);
 });
+test(`${name}: requires final video review`, () => {
+  assert.match(md, /Required before delivering a final video/);
+  assert.match(md, /scripts\/review\.mjs/);
+});
 test(`${name}: links and script names resolve`, () => {
   for (const f of ["SKILL.md", ...(fs.existsSync(root + "references") ? fs.readdirSync(root + "references") : []).map((x) => `references/${x}`)]) {
     const t = fs.readFileSync(root + f, "utf8");

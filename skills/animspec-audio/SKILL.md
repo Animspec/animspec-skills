@@ -122,3 +122,17 @@ a TTS sidecar are estimated), and that nobody has listened to it but the user.
 retro effects and beds) and `loop.mjs` (seamless loops: cut, seam check, extend) come from the kit, synced into `scripts/`. `providers/kokoro_say.py` runs under the
 caller's Python. `examples/shadow-match-plan.json` is a finished plan: two Kokoro voices, a chip bed and chip effects
 scored to a 16-beat puzzle animation; `examples/two-voices.txt` is a two-character dialogue script.
+
+## Required before delivering a final video
+
+Review the **last encode**, including any mux, crop or join. Use its current `.review.json` and sheets from
+`render.mjs`, or run `node scripts/review.mjs final.mp4 plan.json`. Give the plan expected width, height, fps,
+frame count (`frames`), audio presence (boolean) and zero-based `events` for cuts and key actions. For staged
+motion include the actual sampled anchors and rules from `staging.mjs`. Never invent missing observations.
+
+- Stop on failed checks. Inspect the sheet, scrub either side of events and watch the cut at speed. Check the
+  brief, continuity, silhouette, motion, depth, lighting, contact and legibility at full and phone size.
+  Listen for sync, clipped words, levels and unintended silence. Check captions and framing after any crop.
+- Fix and rerun on changed bytes. Report the video hash, what you inspected, frame-specific findings and
+  unresolved limits. An automated pass leaves visual review pending. If you cannot check the result, label
+  it unreviewed and hand it off as a draft. This step adds no new user approval.

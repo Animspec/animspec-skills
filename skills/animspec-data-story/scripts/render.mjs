@@ -74,6 +74,9 @@ export async function renderProject(file, out, { draft = false } = {}) {
   const small = draft ? ["-vf", width >= height ? "scale='min(640,iw)':-2" : "scale=-2:'min(640,ih)'", "-preset", "ultrafast"] : [];
   const fade = p.audioFadeOut ? ["-af", `afade=t=out:st=${Math.max(0, (to - from) / fps - p.audioFadeOut)}:d=${p.audioFadeOut}`] : [];
   const direction = draft ? undefined : checkDirection(p, at), script = draft ? undefined : await checkScript(p, at), preproduction = draft ? undefined : checkPreproduction(p, at);
+  const plan = !draft && p.review !== undefined ? readJson(at(p.review)) : {};
+  if (!plan || typeof plan !== "object" || Array.isArray(plan) || ("events" in plan && !Array.isArray(plan.events)))
+    throw Error("Expected review plan object with optional events array");
   const tmp = out.replace(/(\.mp4)?$/, ".unchecked.mp4");
   fs.rmSync(out, { force: true }); fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
   const ff = spawn("ffmpeg", ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${width}x${height}`, "-r", String(fps), "-i", "-", "-ss", String(from / fps), "-t", String((to - from) / fps), "-i", at(p.song), "-map", "0:v", "-map", "1:a:0", ...small, ...fade, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", draft ? "26" : "18", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", tmp], { stdio: ["pipe", "inherit", "inherit"] });
@@ -100,6 +103,14 @@ export async function renderProject(file, out, { draft = false } = {}) {
   const flash = await checkFlash(tmp);
   const manifest = { output: path.basename(out), delivered: flash.pass, draft, ...(p.quick ? { quick: true } : {}), width, height, fps, from, to, frames: to - from, seed: p.seed, creative: !!p.creative, directionSha256: direction, ...(script ? { scriptSha256: script } : {}), ...(preproduction ?? {}), songSha256: sha256(at(p.song)), timingSha256: sha256(at(p.timing)), segments, flash, videoSha256: sha256(tmp) };
   if (flash.frames !== to - from) throw new Error(`encoded ${flash.frames} frames, expected ${to - from}`);
+  if (flash.pass && !draft) {
+    const { reviewVideo } = await import("./review.mjs");
+    const cuts = p.segments.slice(1).map(s => s.from - from);
+    const review = await reviewVideo(tmp, { width, height, fps, frames: to - from, audio: true, ...plan,
+      events: [...cuts, ...(plan.events ?? [])] }, { prefix: out, flash });
+    manifest.review = { automatedPass: review.automatedPass, visualReview: review.visualReview };
+    if (!review.automatedPass) throw Error("Post-production review failed: " + review.issues.join(", "));
+  }
   if (flash.pass) fs.renameSync(tmp, out);
   writeJson(`${out}.manifest.json`, manifest);
   return { ...manifest, file: flash.pass ? out : tmp };

@@ -130,5 +130,11 @@
     "prompt": "Which microphone should I buy for my podcast? I only need buying advice.",
     "expected_primary": null,
     "observable": "Give advice without starting an audio or video production."
+  },
+  {
+    "id": "AS-23",
+    "prompt": "The cast and train platform are approved. When the porter picks up the suitcase, his feet slide and the handle comes loose from his hand. Fix that shot and keep the designs.",
+    "expected_primary": "animspec-staging",
+    "observable": "Reuse the approved art. Rehearse the lift in the set, check planted feet and grip through their contact intervals, then inspect the visible motion around pickup and release."
   }
 ]
