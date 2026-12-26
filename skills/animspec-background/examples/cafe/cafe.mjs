@@ -6,7 +6,7 @@ import layers from './set.json' with {type:'json'};
 export const W=1280,H=720,FPS=24,FRAMES=360;
 const {sin,cos,PI}=Math, ink='#101735', butter='#ffe6ac';
 function seed(v){return ()=>((v=Math.imul(v,1664525)+1013904223>>>0)/4294967296)}
-function art(c){
+export function art(c){
   function path(d,fill,line,w=2){
     const p=new Path2D(d);
     if(fill){c.fillStyle=fill;c.fill(p)}
@@ -316,13 +316,14 @@ function art(c){
   return {sky,city,train,bridge,street,facade,counter,pendants,glints,trim,sign,porch,lamp,water,lampGlow:t=>water(t,'lamp'),ripples,showers,leaves}
 }
 
+export const cafeMasks={glass:()=>{const p=new Path2D();p.rect(419,254,477,195);p.rect(950,259,156,179);p.rect(1168,256,222,193);return p}};
+
 export function createCafe(){
   const painters=Object.fromEntries(['sky','city','train','bridge','street','facade','counter','pendants',
     'glints','trim','sign','porch','lamp','water','lampGlow','ripples','showers','leaves'].map(name=>[name,(ctx,s)=>{
       ctx.lineCap='round';ctx.lineJoin='round';art(ctx)[name](s.t)
     }]));
-  const masks={glass:()=>{const p=new Path2D();p.rect(419,254,477,195);p.rect(950,259,156,179);p.rect(1168,256,222,193);return p}};
-  return createLayers(layers,{painters,masks,createCanvas})
+  return createLayers(layers,{painters,masks:cafeMasks,createCanvas})
 }
 export function viewAt(f){
   return {panX:32*cos(PI*f/(FRAMES-1)),zoom:1.09}

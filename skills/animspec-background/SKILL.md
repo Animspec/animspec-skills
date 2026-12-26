@@ -66,6 +66,9 @@ AnimSpec spec renderer. Screen every export for flashes, including drafts.
 For an exterior, follow the [café study](references/cafe.md). Check the train behind the bridge,
 the clipped interior, and the wet street reflections through a complete camera move.
 
+To reuse a location with a returning character, try [Autumn at Porchlight](references/autumn.md).
+Switch between seasons at the same frame and check the planted feet against the moving sidewalk.
+
 ## Required before delivering a final video
 
 Review the **last encode**, including any mux, crop or join. Use its current `.review.json` and sheets from

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Autumn at Porchlight · AnimSpec</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#17151e;color:#fff1dd;font:15px/1.45 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:clamp(12px,3vw,32px)}header,nav,.row,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,footer{justify-content:space-between}h1{font:400 clamp(25px,3.5vw,44px) Georgia,serif;letter-spacing:-1px;margin:5px 0 0}
+small,output{color:#ffc580;font:600 12px/1.6 monospace;letter-spacing:1px}
+button{cursor:pointer;border:1px solid #564555;border-radius:8px;padding:10px 14px;color:inherit;background:#2c2432;font:600 14px system-ui}
+button[aria-pressed=true],#play{background:#ffba6d;color:#291b25;border-color:transparent}
+button:hover{border-color:#ffcc9b}p,a{color:#d6c5bd}canvas{width:100%;display:block;border-radius:12px;margin:18px 0}
+#play{min-width:82px}input{accent-color:#ffba6d;cursor:pointer}input[type=range]{flex:1;min-width:100px}
+aside{display:flex;flex-wrap:wrap;gap:6px 20px;margin:18px 0;padding:12px 0;border-block:1px solid #433843}
+label{cursor:pointer}button:disabled{opacity:.4}a{color:#ffcb92}footer{font-size:13px}
+@media(max-width:600px){button{font-size:12px;padding:8px 10px}output{letter-spacing:0}.row{gap:7px}#play{min-width:63px}header{align-items:start}}
+</style>
+<main>
+<header><div><small>ANIMSPEC &nbsp; / &nbsp; CASTING CALL 02</small><h1>Autumn at Porchlight</h1></div>
+<nav><button id="old">Rainy dusk</button><button id="new">Autumn morning</button></nav></header>
+<canvas id="stage" width="1280" height="720" aria-label="Alba Spool walks past Porchlight Coffee"></canvas>
+<div class="row"><button id="play">Play</button><input id="time" aria-label="Frame" type="range" min="0" max="359" value="145"><output id="tc"></output></div>
+<aside><label><input id="cast" type="checkbox" checked> Alba Spool</label>
+<label><input id="leaves" type="checkbox" checked> Falling leaves</label>
+<label><input id="guides" type="checkbox"> Foot contacts</label>
+<button id="lamp">Streetlamp</button><button id="cat">Cat glance</button><button id="door">Doorway</button></aside>
+<p id="note"></p>
+<footer><a href="https://animspec.github.io/character-guide/casting-call/">Casting Call character guide</a>
+<span>15 seconds &nbsp; / &nbsp; 24 fps &nbsp; / &nbsp; Silent motion study</span></footer>
+</main>
+<script>
+'use strict';
+/*SOURCE*/
+const get=id=>document.getElementById(id),ctx=get('stage').getContext('2d');
+const shot=autumnScene(),rainy=createCafe();
+let morning=true,raf=0;
+function paint(){
+  const f=Number(get('time').value),show=get('cast').checked;
+  get('tc').textContent=(f/FPS).toFixed(2)+'s  ·  F'+String(f).padStart(3,'0');
+  get('old').setAttribute('aria-pressed',!morning);get('new').setAttribute('aria-pressed',morning);
+  get('cast').disabled=get('leaves').disabled=!morning;get('guides').disabled=!morning||!show;
+  if(!morning){
+    rainy.render(ctx,{t:f/FPS},viewAt(f));
+    get('note').textContent='The original rainy scene at the same camera position. Switch to autumn morning to see the new performance.';
+    return;
+  }
+  const hidden=[];if(!show)hidden.push('alba');if(!get('leaves').checked)hidden.push('breeze');
+  const {alba,project}=renderFrame(shot,ctx,f,hidden);
+  get('note').textContent=show?'Alba, a cinema projectionist, passes the streetlamp and glances down at the sleeping cat. Toggle the character to see the set underneath.':'The autumn set without Alba. The passing train, swaying sign and sleeping cat keep their original timing.';
+  if(show&&get('guides').checked){
+    for(const k of ['near','back']){
+      const foot=alba[k];
+      if(!foot.stance)continue;
+      const p=project('alba',foot.sole);
+      ctx.beginPath();ctx.arc(p.x,p.y,9,0,2*Math.PI);ctx.lineWidth=6;ctx.strokeStyle='#252138';ctx.stroke();
+      ctx.lineWidth=3;ctx.strokeStyle='#93ffe4';ctx.stroke()
+    }
+    get('note').textContent='Mint rings mark planted feet. Each stance is checked against a separate point on the moving sidewalk.';
+  }
+}
+function pause(){cancelAnimationFrame(raf);raf=0;get('play').textContent='Play'}
+function start(){
+  if(raf)return pause();
+  const f=+get('time').value,origin=performance.now()-(f===359?0:f)*1000/FPS;
+  get('play').textContent='Pause';
+  function tick(now){get('time').value=Math.min(359,Math.floor((now-origin)*FPS/1000));paint();
+    if(+get('time').value===359)pause();else raf=requestAnimationFrame(tick)}
+  raf=requestAnimationFrame(tick)
+}
+get('play').onclick=start;
+get('old').onclick=()=>{morning=false;paint()};get('new').onclick=()=>{morning=true;paint()};
+for(const id of ['cast','guides','leaves'])get(id).onchange=paint;
+get('time').oninput=()=>{pause();paint()};
+for(const [id,f] of Object.entries({lamp:59,cat:145,door:272}))get(id).onclick=()=>{pause();morning=true;get('cast').checked=true;get('time').value=f;paint()};
+paint();
+</script></html>
