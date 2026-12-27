@@ -1,0 +1,19 @@
+{
+  "name": "animspec-skills",
+  "version": "1.0.1",
+  "description": "Plan, render and revise editable animations, music videos, explainers and character scenes with AnimSpec.",
+  "author": {
+    "name": "AnimSpec"
+  },
+  "homepage": "https://animspec.github.io/video-director/",
+  "repository": "https://github.com/Animspec/animspec-skills",
+  "license": "Apache-2.0",
+  "keywords": [
+    "animation",
+    "video",
+    "storyboard",
+    "animspec"
+  ],
+  "skills": "./skills/",
+  "icon": "./assets/logo.png"
+}

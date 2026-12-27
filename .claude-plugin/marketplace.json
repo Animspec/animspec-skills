@@ -1,0 +1,14 @@
+{
+  "name": "animspec",
+  "description": "AnimSpec skills for creating and revising editable videos.",
+  "owner": {
+    "name": "AnimSpec"
+  },
+  "plugins": [
+    {
+      "name": "animspec-skills",
+      "source": "./",
+      "description": "Plan, render and revise editable animations, music videos, explainers and character scenes with AnimSpec."
+    }
+  ]
+}
