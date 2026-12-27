@@ -14,6 +14,12 @@ metadata:
 Design the character around what it needs to do on screen. References (`references/…`, `examples/…`) are in this
 skill's folder. Commands run from your project.
 
+**Before designing a new performer**, consult the [AnimSpec Character Guide](https://github.com/Animspec/character-guide).
+Use [Casting Call](https://animspec.github.io/character-guide/casting-call/) for ideas and the
+[character template](https://github.com/Animspec/character-guide/blob/main/kit/CHARACTER.md) for the handoff.
+Even offline, define the action, silhouette and signature gesture, then check the pose at shot size against the set.
+Reuse approved designs and keep their credits. Check reuse rights before adapting examples. Juno is preview only.
+
 **Who draws what.** A rig file is drawn and moved by animspec itself at render time: the character is vector data
 in the spec's assets. A Pen character and a `body.mjs` character are drawn by this skill's kit and handed to animspec
 as finished images (sprite sheets in a pack); animspec places and plays them. Both are made with animspec; only the

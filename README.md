@@ -54,6 +54,19 @@ codex plugin add animspec-skills@animspec
 Start a new session and ask Codex to use `animspec-director`. These commands use the repository
 marketplace directly. Public directory publication is a separate review.
 
+### Google Antigravity
+
+Install from the repository with the [Antigravity CLI](https://antigravity.google/docs/plugins/).
+
+```sh
+agy plugin install https://github.com/Animspec/animspec-skills
+agy plugin list --json
+```
+
+Check that `animspec-skills` is enabled with all 16 skills. To test a checkout before publishing,
+run `agy plugin validate --strict .` and `agy plugin install .` from the repository root.
+Antigravity discovers `skills/` automatically. Marketplace listing is separate.
+
 ### Other agents and local rendering
 
 Any agent that reads `SKILL.md` folders can use [skills/](skills/) directly. Point it at that

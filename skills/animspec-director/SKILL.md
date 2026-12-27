@@ -24,6 +24,11 @@ References (`references/…`) are in this skill's folder. Commands run from your
 - For an explicit quick preview in a supported format, use the draft path below. A preview grants no approvals.
 - For a new directed production, start at Inventory and Treatment. Quote answers already given in the conversation and ask only for missing answers before proposing directions.
 
+**Before the first still with a new character**, consult the [AnimSpec Character Guide](https://github.com/Animspec/character-guide)
+and use **animspec-character**. Start with the scene action, a recognizable silhouette and one signature gesture.
+Show the pose against the planned background at shot size. If the guide is unavailable, use those same checks locally.
+Reuse approved designs from the shared bible. Skip this step for scenes without characters.
+
 For scenes with physical interaction, use **animspec-staging** before locking the storyboard. Rehearse the hardest action in the full set and carry its anchors, contacts, layer order and state changes into final review.
 
 ## Quick drafts
