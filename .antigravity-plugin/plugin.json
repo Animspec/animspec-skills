@@ -1,0 +1,25 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "animspec-skills",
+  "version": "1.0.1",
+  "description": "Plan, render and revise editable animations, music videos, explainers and character scenes with AnimSpec.",
+  "author": {
+    "name": "AnimSpec"
+  },
+  "homepage": "https://animspec.github.io/video-director/",
+  "repository": "https://github.com/Animspec/animspec-skills",
+  "license": "Apache-2.0",
+  "keywords": [
+    "animation",
+    "video",
+    "storyboard",
+    "animspec"
+  ],
+  "displayName": "AnimSpec Skills",
+  "logo": "assets/logo.png",
+  "suggestedPrompts": [
+    "Plan a 15-second cartoon outside a coffee shop on an autumn morning.",
+    "Turn a CSV into a 30-second animated explainer with source notes.",
+    "Storyboard a music video for my original song and let me choose the look."
+  ]
+}

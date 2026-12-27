@@ -54,6 +54,19 @@ codex plugin add animspec-skills@animspec
 Start a new session and ask Codex to use `animspec-director`. These commands use the repository
 marketplace directly. Public directory publication is a separate review.
 
+### Google Antigravity
+
+Install from the repository with the [Antigravity CLI](https://antigravity.google/docs/plugins/).
+
+```sh
+agy plugin install https://github.com/Animspec/animspec-skills
+agy plugin list --json
+```
+
+Check that `animspec-skills` is enabled with all 16 skills. To test a checkout before publishing,
+run `agy plugin validate --strict .` and `agy plugin install .` from the repository root.
+Antigravity discovers `skills/` automatically. Marketplace listing is separate.
+
 ### Other agents and local rendering
 
 Any agent that reads `SKILL.md` folders can use [skills/](skills/) directly. Point it at that
@@ -110,6 +123,12 @@ walks through bone placement and motion with the separate `@animspec/puppet` plu
 
 To add a skill, follow the [contributor guide](docs/adding-a-skill.md).
 Use the [evaluation prompts](evals/README.md) to check whether a fresh agent can find and follow it.
+
+## Review a character before storyboarding
+
+[Evaluate a new or changed performer](skills/animspec-character/references/cast-review.md) against a permitted
+example. [The morning post](examples/character-quality) compares an original fox courier with Casting Call’s
+Alba Spool on the same sidewalk. It includes a deliberately detached glove to test wrist contact.
 
 ## Review a final video
 

@@ -9,14 +9,16 @@ const pkg = json("package.json");
 const homepage = "https://animspec.github.io/video-director/";
 
 test("each plugin exposes the complete skills directory and package metadata", () => {
-  for (const client of ["cursor", "claude", "codex"]) {
+  for (const client of ["cursor", "claude", "codex", "antigravity"]) {
     const plugin = json(`.${client}-plugin/plugin.json`);
     for (const key of ["name", "version", "license"]) {
       assert.equal(plugin[key], pkg[key], `${client}: ${key}`);
     }
     assert.equal(plugin.homepage, homepage, client);
-    assert.equal(plugin.skills, "./skills/", client);
-    const dir = new URL(plugin.skills, root);
+    // Antigravity discovers skills/ by default. Its skills field adds extra directories.
+    const automatic = client === "antigravity";
+    assert.equal(plugin.skills, automatic ? undefined : "./skills/", client);
+    const dir = new URL(plugin.skills ?? "./skills/", root);
     const skills = readdirSync(dir, { withFileTypes: true }).filter(entry => entry.isDirectory());
     assert.ok(skills.length >= 16, `${client}: missing skills`);
     for (const { name } of skills) {
@@ -44,6 +46,7 @@ test("plugin artwork resolves to a square SVG and opaque high-resolution PNG", a
   const claude = json(".claude-plugin/plugin.json");
   const codex = json(".codex-plugin/plugin.json").interface;
   assert.equal(codex.websiteURL, homepage);
+  assert.equal(json(".antigravity-plugin/plugin.json").logo, "assets/logo.png");
   assert.equal(cursor.logo, "assets/logo.svg");
   assert.equal(claude.icon, "./assets/logo.png");
   assert.equal(codex.logo, claude.icon);

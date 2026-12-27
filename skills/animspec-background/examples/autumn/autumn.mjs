@@ -170,7 +170,7 @@ function environment(g){
   }
   return {sky,city,grove,street,lamp,sunlight,fallen,breeze,maples,finish}
 }
-export function autumnScene(){
+export function autumnScene(paintActor=drawAlba){
   const nodes=createCafe().document().filter(n=>!recipe.remove.includes(n.id));
   for(const {before,...node} of recipe.add){
     const i=before?nodes.findIndex(n=>n.id===before):nodes.length;
@@ -184,7 +184,7 @@ export function autumnScene(){
       if(n.children){register(n.children);continue}
       painters[n.paint]=(ctx,s)=>{
         ctx.lineJoin='round';ctx.lineCap='round';
-        if(n.id==='alba')return drawAlba(ctx,s.alba);
+        if(n.id==='alba')return paintActor(ctx,s.alba);
         (overrides.has(n.id)?environment(ctx):art(ctx))[n.paint](s.t)
       }
     }
