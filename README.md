@@ -6,6 +6,64 @@ These [Agent Skills](https://agentskills.io/specification) help a creator and an
 story or explanation into an editable [AnimSpec](https://github.com/Animspec/animspec) project.
 Keep the timing, assets and approvals alongside the render so the next editor can see how it was made.
 
+## Install the plugin
+
+`animspec-skills` provides all 16 skills from one [skills/](skills/) directory.
+Try asking “Use AnimSpec Director to plan a 15-second scene outside a coffee shop.”
+See the [Video Director guide](https://animspec.github.io/video-director/) for worked examples.
+
+### Cursor
+
+[Install locally](https://cursor.com/docs/plugins#test-plugins-locally) by cloning the repository
+under Cursor’s local plugins folder. Local imports must be enabled by your workspace.
+
+```sh
+git clone https://github.com/Animspec/animspec-skills.git ~/.cursor/plugins/local/animspec-skills
+```
+
+Reload the window and check **Customize → Skills** for `animspec-director`.
+
+### Grok Bot
+
+Open [Connect apps](https://docs.grok.com/grok-bot/skills-routines-and-automations) and search for
+`animspec-skills`. If the package is listed, install it and ask the Bot for a skill by name.
+While the listing is unavailable, give the Bot access to a checkout on its computer and ask it to
+read `skills/animspec-director/SKILL.md` and follow the referenced files. This requires file access.
+
+### Claude Code
+
+Run these commands in [Claude Code](https://code.claude.com/docs/en/plugins/install).
+
+```text
+/plugin marketplace add Animspec/animspec-skills
+/plugin install animspec-skills@animspec
+/reload-plugins
+```
+
+Try `/animspec-skills:animspec-director` with your brief.
+
+### Codex
+
+Use a recent [Codex CLI](https://developers.openai.com/plugins/build/plugins) with plugin support.
+
+```sh
+codex plugin marketplace add Animspec/animspec-skills
+codex plugin add animspec-skills@animspec
+```
+
+Start a new session and ask Codex to use `animspec-director`. These commands use the repository
+marketplace directly. Public directory publication is a separate review.
+
+### Other agents and local rendering
+
+Any agent that reads `SKILL.md` folders can use [skills/](skills/) directly. Point it at that
+directory or copy a complete skill folder, including its scripts and references.
+
+Plugin discovery supplies the instructions. To run the renderers locally, use Node.js 22.12+
+and put FFmpeg and ffprobe on your PATH. Run `npm ci` at the root of a writable checkout,
+then `node skills/animspec-director/scripts/doctor.mjs` to check the setup. For a standalone
+skill, follow the dependency instructions in its `SKILL.md`.
+
 ## Start with the brief
 
 - **A track or conversation.** Start with Music Video for beat-synced visuals or Podcast for a speaker-led cut.

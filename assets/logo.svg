@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">AnimSpec</title>
+  <rect width="512" height="512" fill="#161323"/>
+  <path fill="#BDA4FF" d="M54 381 204 116a60 60 0 0 1 104 0l150 265a20 20 0 0 1-17 30h-71L256 201 142 411H71a20 20 0 0 1-17-30Z"/>
+  <path fill="#FFF9FF" d="M220 319q0-20 18-10l70 41q18 11 0 22l-70 41q-18 10-18-10Z"/>
+</svg>
