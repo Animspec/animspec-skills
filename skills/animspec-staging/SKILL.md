@@ -48,6 +48,10 @@ Show rest, approach, contact, motion, landing and release in the full set. Inspe
 
 Deliver the rehearsal, scene source, check results and limits. Distinguish rendered evidence from mathematical checks. Passing anchors cannot verify that the visible artwork hits those anchors. Do not claim universal scene support or record an approval on the viewer's behalf.
 
+For new or changed performers, send the comparison sheet, motion and any measured `frames` and `staging`
+back to **animspec-character** for its character quality evaluation before cast approval. If a grip or pose
+fails there, restage it here and check the new evidence again.
+
 ## Reusable scenery
 
 Use **animspec-background** for layered environments, parallax or changing a location while retaining the action. Keep supports, grips and held props on a shared plane. Use the layer renderer’s projected anchors and paint order for staging checks.

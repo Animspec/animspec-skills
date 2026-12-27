@@ -124,6 +124,12 @@ walks through bone placement and motion with the separate `@animspec/puppet` plu
 To add a skill, follow the [contributor guide](docs/adding-a-skill.md).
 Use the [evaluation prompts](evals/README.md) to check whether a fresh agent can find and follow it.
 
+## Review a character before storyboarding
+
+[Evaluate a new or changed performer](skills/animspec-character/references/cast-review.md) against a permitted
+example. [The morning post](examples/character-quality) compares an original fox courier with Casting Call’s
+Alba Spool on the same sidewalk. It includes a deliberately detached glove to test wrist contact.
+
 ## Review a final video
 
 Every video workflow requires inspection of the final encode. The shared `render.mjs` runs automated checks

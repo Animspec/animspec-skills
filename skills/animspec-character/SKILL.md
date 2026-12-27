@@ -20,6 +20,11 @@ Use [Casting Call](https://animspec.github.io/character-guide/casting-call/) for
 Even offline, define the action, silhouette and signature gesture, then check the pose at shot size against the set.
 Reuse approved designs and keep their credits. Check reuse rights before adapting examples. Juno is preview only.
 
+**Before asking for cast approval**, run the [character quality evaluation](references/cast-review.md)
+on each new or changed design. Compare it with a permitted example, record what you actually see and
+run `node scripts/cast-review.mjs plan.json notes.json`. Resolve missing evidence and defects first.
+A ready report is an invitation to review, never an approval.
+
 **Who draws what.** A rig file is drawn and moved by animspec itself at render time: the character is vector data
 in the spec's assets. A Pen character and a `body.mjs` character are drawn by this skill's kit and handed to animspec
 as finished images (sprite sheets in a pack); animspec places and plays them. Both are made with animspec; only the

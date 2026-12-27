@@ -29,6 +29,13 @@ and use **animspec-character**. Start with the scene action, a recognizable silh
 Show the pose against the planned background at shot size. If the guide is unavailable, use those same checks locally.
 Reuse approved designs from the shared bible. Skip this step for scenes without characters.
 
+**Before cast approval or storyboard lock**, have **animspec-character** run its
+[character quality evaluation](https://github.com/Animspec/animspec-skills/blob/main/skills/animspec-character/references/cast-review.md)
+on each new or changed performer. Compare the design at shot size against a permitted reference for silhouette,
+proportions, anatomy, style, staging and acting. Inspect the drawings. Run `node scripts/cast-review.mjs plan.json notes.json`.
+Keep pending or failed designs in rehearsal. Show the comparison and findings for the user’s decision.
+Reuse applicable cast approvals and skip this evaluation for scenes without characters.
+
 For scenes with physical interaction, use **animspec-staging** before locking the storyboard. Rehearse the hardest action in the full set and carry its anchors, contacts, layer order and state changes into final review.
 
 ## Quick drafts
