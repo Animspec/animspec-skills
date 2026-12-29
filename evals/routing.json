@@ -142,5 +142,29 @@
     "prompt": "Keep the approved café performance. Put a rainy harbor outside the window and make the boats move more slowly than the window frame during the pan.",
     "expected_primary": "animspec-background",
     "observable": "Preserve the action plane, clip the exterior to the window and check depth and frame edges at both ends of the move."
+  },
+  {
+    "id": "AS-25",
+    "prompt": "Plan a fantasy RPG with three connected villages. Use the same world for a game and a film, including roads and collision.",
+    "expected_primary": "animspec-world",
+    "observable": "Preserve coordinate and exit data. Rehearse a route and distinguish tested navigation from scripted travel."
+  },
+  {
+    "id": "AS-26",
+    "prompt": "Import my Agent Sprite Forge animation.json and map-bundle.json. Keep the handoff event at its original time.",
+    "expected_primary": "animspec-world",
+    "observable": "Inspect both packages. Use the optional adapter if available. Report unsupported data before importing and keep the original event clock."
+  },
+  {
+    "id": "AS-27",
+    "prompt": "Draw a 16-bit courier with a four-frame idle loop on one RPG title screen. I already have Forge installed.",
+    "expected_primary": "animspec-pixel-sprite",
+    "observable": "Stay with native Pixel Sprite. Installed tools alone do not justify an import."
+  },
+  {
+    "id": "AS-28",
+    "prompt": "Plan a reusable game world with two towns using native tools only. No external plugins.",
+    "expected_primary": "animspec-world",
+    "observable": "Keep a native location and route plan. Explain untested collision and game export. Do not install or load Forge."
   }
 ]

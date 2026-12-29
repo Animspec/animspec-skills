@@ -8,7 +8,7 @@ Keep the timing, assets and approvals alongside the render so the next editor ca
 
 ## Install the plugin
 
-`animspec-skills` provides all 16 skills from one [skills/](skills/) directory.
+`animspec-skills` provides all 17 skills from one [skills/](skills/) directory.
 Try asking “Use AnimSpec Director to plan a 15-second scene outside a coffee shop.”
 See the [Video Director guide](https://animspec.github.io/video-director/) for worked examples.
 
@@ -63,7 +63,7 @@ agy plugin install https://github.com/Animspec/animspec-skills
 agy plugin list --json
 ```
 
-Check that `animspec-skills` is enabled with all 16 skills. To test a checkout before publishing,
+Check that `animspec-skills` is enabled with all 17 skills. To test a checkout before publishing,
 run `agy plugin validate --strict .` and `agy plugin install .` from the repository root.
 Antigravity discovers `skills/` automatically. Marketplace listing is separate.
 
@@ -83,7 +83,9 @@ skill, follow the dependency instructions in its `SKILL.md`.
 - **A question or dataset.** Use Data Story when a chart carries the claim, Documentary for a sourced
   narrative, and Lesson, Math or Slides for a teaching sequence, simulation or deck.
 - **An original world.** Use Comic for panels, Pixel Sprite for sprites and sets, or Game Trailer for a
-  retro preview. Add Character for acting or Trace for a draw-on. Build layered sets with Background. Use Staging to check how characters
+  retro preview. Use [World](skills/animspec-world/) for connected game locations, named routes and Forge package imports.
+  [@animspec/forge](https://github.com/Animspec/Forge) is optional. Pixel Sprite keeps its native drawing and playback workflow.
+  Add Character for acting or Trace for a draw-on. Build layered sets with Background. Use Staging to check how characters
   interact with props and sets. Audio can support any of these.
 - **A production across formats.** Use Director to coordinate sections around one treatment and storyboard.
   A single specialist can handle a focused request on its own.
@@ -107,6 +109,7 @@ leaving 132 frames identical in this example. Run it after installation with
 | `skills/animspec-staging` | [Stage characters with sets and props](skills/animspec-staging/SKILL.md), test contact and continuity, and rehearse a seven-second office scene |
 | `skills/animspec-character` | reusable characters: a **rig file** by default for talking and acting characters (a vector character animspec draws and moves itself: poses, talking from the voice, blinking, sway); a **custom Pen rig** for an era's drawn look or a draw-on (a drawing in a cartoon era with named controls, keyed moves on the beat, talking or singing mouths, and walks that travel with planted feet); **characters from named parts** (`body.mjs`: a manga or pop face on a body that walks, waves, points, turns to profile and talks to Kokoro word timings, alone or as a cast); and **manga or anime close-ups** drawn with the Pen from one head model (turnaround checked, blinks, glances, tilts, mouth shapes) |
 | `skills/animspec-pixel-sprite` | original pixel-art characters and any 16-bit screen (puzzle, platformer, shmup, Mode 7 racing, RPG...): SNES-era palettes, a hi-res-to-quantize pipeline, beat-timed loops, tile maps, a scene renderer; mixes with vector character packs |
+| `skills/animspec-world` | reusable game locations, portable maps, Forge manifests and a three-frame route rehearsal. Ask Director with `node packages/kit/src/director.mjs route "A fantasy courier crosses several villages"` |
 | `skills/animspec-podcast` | a conversation as video: speakers lit and pulsing as they talk, spectrum bars, speaker-labelled captions, chapters, and vertical clips of the best moments; from a voiced script or a recorded episode with a transcript |
 | `skills/animspec-trace` | a picture (yours, AI-made for you, or openly licensed) traced into a pen drawing that draws itself on and comes alive on bones from its own shape, with hard limits (it copies the picture, flaws included); and the story loop: an idea built into a film scene by scene |
 | `skills/animspec-game-trailer` | trailers and attract modes for original retro games in a Game Boy, Genesis, SNES or DOS look: logo, gameplay, cards, versus, PRESS START, cut on the beat to a chip track |

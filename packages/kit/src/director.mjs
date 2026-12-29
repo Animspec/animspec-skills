@@ -3,6 +3,7 @@
 // handoff file (production.json) that every building skill's project points at, so a production that crosses skills
 // has one plan and one preproduction check.
 //
+//   director.mjs route "<brief>" [--input dir]... [--forge auto|never|always]   optional world advice
 //   director.mjs map [--json] [--skills dir]... [--packs packs]       what the kit can do, grouped by what a director needs
 //   director.mjs treatment new   <treatment.md> [--title T] [--runtime 180]   a skeleton: the four questions come first
 //   director.mjs treatment check <treatment.md> [--skills dir]...     every missing piece, named (exit 3)
@@ -13,6 +14,7 @@
 //
 // A section's project sets "production" (a path from the project to production.json) and "section"; its final render
 // then runs checkProduction instead of its own direction, bible and storyboard checks. Drafts need none of it.
+import { forgeAvailable, worldRoute } from "./world.mjs";
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -43,6 +45,7 @@ const KIT = {
 };
 /** The animspec skills a production can cast, by the groups they cover. Unknown installed skills go under "other". */
 const SKILLS = {
+  "animspec-world": ["places", "performers", "camera"],
   "animspec-background": ["places", "camera"],
   "animspec-staging": ["performers", "places"],
   "animspec-character": ["performers"], "animspec-pixel-sprite": ["performers", "places"], "animspec-game-trailer": ["places", "performers", "words"],
@@ -55,7 +58,7 @@ const SKILLS = {
 const here = path.dirname(fileURLToPath(import.meta.url));
 /** Folders that may hold installed skills: given ones, the project's, the user's, and beside this skill. */
 export function skillDirs(extra = []) {
-  return [...extra, path.resolve(".claude/skills"), path.join(os.homedir(), ".claude/skills"), path.resolve(".agents/skills"), path.join(os.homedir(), ".agents/skills"), path.resolve(here, "../..")]
+  return [...extra, path.resolve(".claude/skills"), path.join(os.homedir(), ".claude/skills"), path.resolve(".agents/skills"), path.join(os.homedir(), ".agents/skills"), path.resolve(here, "../.."), path.resolve(here, "../../../skills")]
     .filter((d, i, a) => a.indexOf(d) === i && fs.existsSync(d));
 }
 
@@ -85,6 +88,7 @@ export function capabilityMap({ skills: extra = [], packs = "packs" } = {}) {
     try { const pk = readJson(f), rig = Object.values(pk.parts ?? {}).some((x) => x.kind === "rig"); const g = pk.kind === "character" || rig ? "performers" : "places"; packList.push({ dir: path.join(packs, d), name: pk.name ?? d, kind: pk.kind, style: pk.style ?? "", group: g }); groups[g].packs.push(pk.name ?? d); } catch { /* not a pack */ }
   }
   const tools = Object.fromEntries(["ffmpeg", "kokoro", "whisper", "whisper-cli"].map((t) => [t, onPath(t)]));
+  tools["@animspec/forge"] = forgeAvailable();
   return { vocabulary: VOCABULARY_VERSION, groups, skills, packs: packList, kits: KIT_NAMES, tools,
     connectors: "Music, voice and image services connected to the agent (Suno, image generators) are the agent's own tools: list the ones you have in the treatment yourself." };
 }
@@ -189,6 +193,13 @@ async function main(argv) {
   const [cmd, ...rest] = argv, flags = {}, pos = [], bool = new Set(["json", "story"]);
   for (let i = 0; i < rest.length; i++) { if (rest[i].startsWith("--")) { const k = rest[i].slice(2); (flags[k] ??= []).push(bool.has(k) ? true : rest[++i]); } else pos.push(rest[i]); }
   const report = (problems, what) => { if (problems.length) { console.error(`${what} isn't ready:\n- ${problems.join("\n- ")}`); process.exit(3); } };
+  if (cmd === "route") {
+    if (flags.forge?.length && !flags.forge[0]) die("Missing --forge policy", 2);
+    const advice = worldRoute(pos.join(" "), { inputs: flags.input, policy: flags.forge?.[0] });
+    const installed = installedSkills(skillDirs(flags.skills));
+    const skillInstalled = advice.skill ? installed.some(s => s.name === advice.skill) : null;
+    return console.log(JSON.stringify({ ...advice, skillInstalled }, null, 2));
+  }
   if (cmd === "map") { const m = capabilityMap({ skills: flags.skills, packs: flags.packs?.[0] }); return console.log(flags.json ? JSON.stringify(m, null, 1) : mapMarkdown(m)); }
   if (cmd === "treatment" && pos[0] === "new" && pos[1]) { if (fs.existsSync(pos[1])) die(`${pos[1]} exists; not overwriting`); fs.writeFileSync(pos[1], treatmentSkeleton({ title: flags.title?.[0], runtime: flags.runtime?.[0] })); return console.log(`wrote ${pos[1]}: ask the four questions first and quote the answers, then node scripts/director.mjs map`); }
   if (cmd === "treatment" && pos[0] === "check" && pos[1]) { const t = checkTreatment(fs.readFileSync(pos[1], "utf8"), { skills: installedSkills(skillDirs(flags.skills)) }); report(t.problems, "the treatment"); return console.log(JSON.stringify({ ok: true, directions: t.directions.map((d) => d.label), sections: t.sections.map((c) => `${c.id} ${c.from}-${c.to}s ${c.skill}`), motif: t.motif, colour: t.colour })); }
@@ -207,6 +218,6 @@ async function main(argv) {
   }
   if (cmd === "check" && pos[0]) { const r = checkProduction({ production: path.basename(pos[0]) }, (f) => path.resolve(path.dirname(path.resolve(pos[0])), f)); return console.log(JSON.stringify({ ok: true, ...r })); }
   if (cmd === "link" && pos.length === 3) return console.log(JSON.stringify(linkProject(...pos)));
-  die("usage: director.mjs map | treatment new|check | board | handoff | check | link (see the header)", 2);
+  die("usage: director.mjs map | route | treatment new|check | board | handoff | check | link (see the header)", 2);
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) main(process.argv.slice(2)).catch((e) => { console.error(e.message); process.exit(3); });

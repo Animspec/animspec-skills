@@ -1,6 +1,6 @@
 ---
 name: animspec-pixel-sprite
-description: "Draw an original pixel-art character as sprite sheets, build any 16-bit style screen around it (puzzle, platformer, shoot 'em up, Mode 7 racing, RPG, rhythm, title screen), animate it in beat-timed loops (idle, walk, attack, jump, hurt, dance) for a known BPM, and export a pack that animspec videos can use next to vector character packs. Use when the user wants pixel art, a sprite, a sprite sheet, 8-bit or 16-bit style characters, a chiptune or arcade look, an SNES-style era, a tile-based RPG field map, or a video that mixes pixel sprites with other styles. Draws 16, 32 or 64, and non-square sizes such as 32x48, with 15-colour RGB555 palettes, a hi-res-to-quantize pipeline, tile maps, true-pixel sheets and pack.json with pixelArt set; previews an MP4 or GIF (square or 8:7 pixels) and runs the flash check. Not for smooth cartoon rigs (use animspec-character) or full-screen LED pixel scenes (see the pixel-art reference in animspec-music-video)."
+description: "Draw an original pixel-art character as sprite sheets, build any 16-bit style screen around it (puzzle, platformer, shoot 'em up, Mode 7 racing, RPG, rhythm, title screen), animate it in beat-timed loops (idle, walk, attack, jump, hurt, dance) for a known BPM, and export a pack that animspec videos can use next to vector character packs. Use when the user wants pixel art, a sprite, a sprite sheet, 8-bit or 16-bit style characters, a chiptune or arcade look, an SNES-style era, a standalone tile-based RPG field map, or a video that mixes pixel sprites with other styles. Draws 16, 32 or 64, and non-square sizes such as 32x48, with 15-colour RGB555 palettes, a hi-res-to-quantize pipeline, tile maps, true-pixel sheets and pack.json with pixelArt set; previews an MP4 or GIF (square or 8:7 pixels) and runs the flash check. Not for smooth cartoon rigs (use animspec-character) or full-screen LED pixel scenes (see the pixel-art reference in animspec-music-video)."
 license: Apache-2.0
 compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux."
 metadata:
@@ -14,6 +14,8 @@ metadata:
 Make an **original** pixel character, a few loops timed to the song's beat, and a pack the video skills
 can place. A sprite pack is an `animspec-pack/1` pack like any other, so it sits in the same `assets`
 folder as a vector character from [animspec-character](../animspec-character/SKILL.md), and one spec can show both.
+
+For a connected game world, portable map, Forge atlas or imported timing events, coordinate with **animspec-world**. Keep drawing original sprites and simple field maps here. An installed adapter does not change this workflow.
 
 ## Set up once
 

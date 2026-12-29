@@ -85,6 +85,20 @@ It lists every animspec primitive, the kit's makers, the installed `animspec-*` 
 space, the song made visible, words, comic language, atmosphere, camera.** Add the connectors you have yourself
 (Suno, an image generator): the map can't see them. Read it before writing directions, every time.
 
+#### World and sprite routing
+
+For a game environment, sprite import, or reusable route, run the advisory check on that section's brief. Pass only directories supplied for this scene. Use the installed skills directory if you copied the scripts.
+
+```sh
+node scripts/director.mjs route "A courier crosses several villages in a fantasy RPG" --skills "$S/.."
+node scripts/director.mjs route "Use this animated atlas" --input ./courier --skills "$S/.."
+```
+
+- Cast **animspec-world** for Forge manifests, portable game worlds, connected locations, collision or route data, or sprite clips with named events and variable durations. Use **animspec-pixel-sprite** for new drawings, loops and simple RPG screens. Keep **animspec-background** for ordinary layered sets. The word "retro" alone does not justify an import.
+- Read the result alongside the user's intent. It suggests a section specialist, never replaces the production plan. `skillInstalled` checks local discovery. A null skill leaves the existing choice in place. For a missing World skill, locate its installation or explain the gap.
+- `forge: use` means the optional adapter resolves in the project. Check the package with World before use. For `missing`, explain the fallback and preserve original timing and collision data. For `off`, keep the native path. Use `--forge never` for native-only work or `--forge always` for an explicit request. Do not automatically install or execute an asset package.
+- Carry map IDs, coordinate systems, cue names, actor anchors and the chosen fallback into the treatment. Use Staging for contact and occlusion. Existing specialist approval and review steps still apply.
+
 ### 3. Three directions from different parts of the kit
 
 Write three directions under `## Directions`, each with a `groups:` line (the groups it draws on) and a `skills:`
@@ -166,7 +180,7 @@ not check.
 
 ## Reusable scenery
 
-Use **animspec-background** for layered environments, parallax or changing a location while retaining the action. Keep supports, grips and held props on a shared plane. Use the layer renderer’s projected anchors and paint order for staging checks.
+Use **animspec-world** for reusable game maps and Forge package imports. Use **animspec-background** for layered environments, parallax or changing a location while retaining the action. Keep supports, grips and held props on a shared plane. Use the layer renderer’s projected anchors and paint order for staging checks.
 
 ## Required before delivering a final video
 
