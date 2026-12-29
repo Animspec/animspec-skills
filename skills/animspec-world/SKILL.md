@@ -56,6 +56,13 @@ Importing existing bundles needs no upstream art generator. The adapter is distr
 - For new portable assets, use [Agent Sprite Forge's map workflow](https://github.com/0x0funky/agent-sprite-forge/tree/main/skills/generate2dmap) to build and validate the map. When code-drawn generation is specifically requested, its codeart2d tools can compile material and layout specs with autotile_build.py and layout_build.py. Request a preview and strict QA. Use export_tiled.py export and verify for an editable Tiled handoff. Check the actual paths, joins and camera edges. Preserve seeds and source specs.
 - Without Forge, keep a named location table, world-space actor coordinates, camera keyframes and connections. Use the kit's tilemap and scene tools or layered backgrounds. Do not claim navigation, collisions or editor interchange were tested. For an unsupported source ask for a supported export before promising an exact import. Never average the holds or drop metadata silently.
 
+## Pick a reference by the problem
+
+Both examples are one-minute scripted films. Use the scene buttons to study a beat and apply the technique to the user's own world.
+
+- **Travel between places.** In [Sunwake](https://animspec.github.io/arcade/#sunwake), compare the curved road at 00:10 with the side view at 00:17. Mark Pip’s exit direction, then the next entry and the relative speeds of the planes. Rehearse the join before rendering the journey. The film used Agent Sprite Forge’s runtime directly. The plugin fixtures below reuse its assets. [Director exercise](https://animspec.github.io/video-director/#watch-sunwake)
+- **A prop changes the rules.** In [The Tide Machine](https://animspec.github.io/arcade/#the-tide-machine), start at 00:13. Clack’s repair clip starts at 13.5 s. The plugin exposes strike at +850 ms and release at +1500 ms. Anchor sparks and sound to the strike, then move the ball on release. Test just before and after each event. At 00:37 watch how the scripted choice changes the meaning of the earlier pinball run. Ask what action a player would normally take and why the character might do the opposite. [Director exercise](https://animspec.github.io/video-director/#watch-the-tide-machine)
+
 ## Rehearse the crossing
 
 The [Pip and Sunwake fixtures](https://github.com/Animspec/Forge/tree/main/examples/assets) include an animated run and a map with a road named pass. After the optional install run
