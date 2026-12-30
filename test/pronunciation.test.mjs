@@ -61,3 +61,66 @@ test("captions retain written words, report estimates for expansions and detect 
   plan.pronunciation.API = "application programming interface";
   assert.match(checkPlan(plan).errors.join(), /cue log: pronunciation changed/);
 });
+
+import { prepare, reviewed, localReview } from '../packages/kit/src/review-speech.mjs';
+
+function reviewScript(){
+  const lines = [
+    {speaker:'A', text:'I read the API log.'},
+    {speaker:'B', text:'Yesterday I read the API log.'},
+    {speaker:'A', text:'Use SQL.', spoken:'Use sequel.'},
+    {speaker:'B', text:'Read with Ari. Read again.'}
+  ];
+  const pronunciation = { API:'A P I' };
+  return {pronunciation, speakers:{A:{provider:'kokoro'},B:{provider:'tts'}},
+    cues: lines.map((line,i)=>({...line, id:'v'+i, layer:'voice'}))};
+}
+
+test('map suggestions are local to the line and revision, preserving the captions and existing rules',()=>{
+  const doc=reviewScript(), request=prepare(doc);
+  const change={index:1,phrase:'Yesterday I read',say:'Yesterday I red',confidence:'high',reason:'Past tense.'};
+  const reply={revision:request.revision, changes:[change], questions:[]};
+  const {result,accepted}=reviewed(doc,reply);
+  const after=prepare(result).dialogue;
+  assert.equal(accepted.length,1);
+  assert.equal(after[0].current,'I read the A P I log.');
+  assert.equal(after[1].current,'Yesterday I red the A P I log.');
+  assert.deepEqual(after.map(x=>x.text),request.dialogue.map(x=>x.text));
+  assert.deepEqual(doc,reviewScript());
+  assert.throws(()=>reviewed(result, reply),/changed/);
+  assert.throws(()=>reviewed(doc, {...reply,changes:[change,{...change,index:99}]}),/index/);
+  assert.deepEqual(doc,reviewScript());
+});
+
+test('uncertain names, duplicate phrases, existing pronunciations and explicit takes stay unchanged',()=>{
+  const doc=reviewScript(), {revision}=prepare(doc);
+  const changes=[[3,'Ari','uncertain'],[3,'Read'],[1,'API log'],[2,'SQL'],[0,'missing'],[1,'read','low']]
+    .map(([index,phrase,confidence='high'])=>({index,phrase,confidence,reason:'Check context',say:'test'}));
+  const review=reviewed(doc,{revision,changes,questions:[]});
+  assert.equal(review.questions.length,changes.length);
+  assert.deepEqual(review.result,doc);
+});
+
+test('optional model adapter sends only the dialogue packet to loopback and validates the reply',async()=>{
+  const doc=reviewScript(), packet=prepare(doc);
+  const reply=await localReview('test',packet,async (url,opts)=>{
+    assert.equal(url,'http://127.0.0.1:11434/api/chat');
+    assert.equal(opts.redirect,'error');
+    const body=JSON.parse(opts.body);
+    assert.equal(JSON.parse(body.messages[1].content).dialogue.length,4);
+    return {ok:true,json:async()=>({message:{content:JSON.stringify({questions:[],changes:[]})}})};
+  });
+  assert.deepEqual(reviewed(doc,reply).result,doc);
+  await assert.rejects(localReview('model:cloud',packet),/local Ollama/);
+});
+
+test('a recording remains locked even when an assistant proposes an edit',()=>{
+  const doc=reviewScript();
+  doc.cues[0].source={provider:'recording'};
+  const packet=prepare(doc);
+  assert.equal(packet.dialogue[0].locked,true);
+  const reply={revision:packet.revision,questions:[],changes:[
+    {index:0,phrase:'read',say:'red',confidence:'high',reason:'Past tense.'}
+  ]};
+  assert.deepEqual(reviewed(doc,reply).result,doc);
+});

@@ -21,10 +21,12 @@ comes back, and finishes it. Set up a project like the other skills: `npm init -
 
 These are opinions, not options. Follow them unless the user says otherwise.
 
-- **Pronunciation.** Before synthesis, review names, abbreviations, numbers and ambiguous words in context.
-  Keep the audience’s spelling in `text` and [direct the reading](references/pronunciation.md) with a phrase map or
-  a cue’s `spoken` override. Run `node scripts/audio.mjs speech audio-plan.json`. Confirm uncertain names, audition
-  affected cues in the intended voice and recheck timing and captions. Preserve original recordings.
+- **Automatic pronunciation review.** For every new or revised synthetic voice plan, run
+  `node scripts/review-speech.mjs audio-plan.json` before generating any clips. Use your own language understanding
+  to [build the pronunciation map](references/pronunciation.md) from all speaker turns. Save a revision-bound
+  reply, inspect it and apply with `node scripts/review-speech.mjs audio-plan.json --apply reply.json --write`.
+  Leave uncertain readings unchanged and report questions. Preview `node scripts/audio.mjs speech audio-plan.json`,
+  audition affected voices and check captions. Preserve original recordings.
 - **Voice: Kokoro.** Narration and dialogue are voiced with Kokoro (animspec-audio: `providers/kokoro_say.py`), unless
   the user records it, or you have a voice provider that sounds at least as natural as Kokoro (name it and say why).
   A system voice (macOS `say`, espeak, Windows SAPI, a browser's speech synthesis) **never goes into a final**: it
