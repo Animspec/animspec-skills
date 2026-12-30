@@ -22,8 +22,10 @@ comes back, and finishes it. Set up a project like the other skills: `npm init -
 These are opinions, not options. Follow them unless the user says otherwise.
 
 - **Automatic pronunciation review.** For every new or revised synthetic voice plan, run
-  `node scripts/review-speech.mjs audio-plan.json` before generating any clips. Use your own language understanding
-  to [build the pronunciation map](references/pronunciation.md) from all speaker turns. Save a revision-bound
+  `node scripts/review-speech.mjs audio-plan.json` before generating any clips. [Check dictionary readings and grammar](references/pronunciation.md)
+  against the full dialogue. Match each hint to the supplied sense. For missing entries consult a reliable public
+  reference or confirmed creator notes, supply `--references readings.json` throughout and retain the evidence report.
+  Keep private dialogue out of web lookups. Never guess a reading or citation. Save a revision-bound
   reply, inspect it and apply with `node scripts/review-speech.mjs audio-plan.json --apply reply.json --write`.
   Leave uncertain readings unchanged and report questions. Preview `node scripts/audio.mjs speech audio-plan.json`,
   audition affected voices and check captions. Preserve original recordings.

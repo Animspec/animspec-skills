@@ -3,7 +3,7 @@
   "title": "One spelling, two sounds",
   "duration": 12,
   "rights": "Original test dialogue for local synthetic voice review.",
-  "pronunciation": {"API": "A P I", "lead pipe": "led pipe"},
+  "pronunciation": {"API": "A-P-I", "lead pipe": "led pipe"},
   "speakers": {
     "host": {"provider": "kokoro", "voice": "af_heart"},
     "guest": {"provider": "kokoro", "voice": "am_michael"}

@@ -14,13 +14,13 @@ test("the installed preview and synthesis plan agree without altering captions",
   const plan = readPlan(example);
   const snapshot = structuredClone(plan);
   assert.deepEqual(speechPreview(plan).map(r => r.spoken), [
-    "The lead engineer found a led pipe.", "Yesterday I red the A P I log.", "The timeout was two hundred fifty milliseconds."
+    "The lead engineer found a led pipe.", "Yesterday I red the A-P-I log.", "The timeout was two hundred fifty milliseconds."
   ]);
   const result = execFileSync(process.execPath, ["skills/animspec-audio/scripts/audio.mjs", "speech", example, "log"]);
   assert.deepEqual(JSON.parse(result), speechPreview(plan, "log"));
   assert.throws(() => speechPreview(plan, "unknown"), /No voice cue/);
   assert.deepEqual(plan, snapshot);
-  assert.match(checkPlan(plan, { final: false }).todo[1].need, /red the A P I/);
+  assert.match(checkPlan(plan, { final: false }).todo[1].need, /red the A-P-I/);
 });
 
 test("plan, speaker, cue, full take and recording precedence", () => {
@@ -48,7 +48,7 @@ test("captions retain written words, report estimates for expansions and detect 
     const file = path.join(plan.dir, cue.file);
     fs.writeFileSync(file, wav(Float32Array.from({ length: RATE }, (_, n) => 0.2 * Math.sin(n / 20))));
     const spoken = takes[i].spoken;
-    fs.writeFileSync(file + ".words.json", JSON.stringify({ spoken, words: spoken.split(" ").map((text, j) => ({ text, t0: j / 10, t1: (j+1) / 10 })) }));
+    fs.writeFileSync(file + ".words.json", JSON.stringify({ spoken, words: spoken.split(/[ -]/).map((text, j) => ({ text, t0: j / 10, t1: (j+1) / 10 })) }));
   }
   assert.deepEqual(checkPlan(plan).errors, []);
   const result = words(plan);
@@ -123,4 +123,34 @@ test('a recording remains locked even when an assistant proposes an edit',()=>{
     {index:0,phrase:'read',say:'red',confidence:'high',reason:'Past tense.'}
   ]};
   assert.deepEqual(reviewed(doc,reply).result,doc);
+});
+
+test('the reference is bound to the precise substitution and is reported separately from the script',()=>{
+  const doc=reviewScript(), request=prepare(doc);
+  assert.deepEqual(request.references.filter(r=>r.term==='read').map(r=>r.say).sort(),['red','reed']);
+  assert.ok(!request.references.some(r=>r.term==='wind'));
+  const entry={index:1,phrase:'Yesterday I read',say:'Yesterday I red',confidence:'high',reason:'Past participle or simple past.'};
+  const review=change=>reviewed(doc,{revision:request.revision,changes:[change],questions:[]});
+  const ok=review(entry);
+  assert.match(ok.accepted[0].reference.source,/merriam-webster.com\/dictionary\/read$/);
+  assert.ok(!JSON.stringify(ok.result).includes('merriam-webster'));
+  for(const say of ['Yesterday I redd','Today I red']){
+    const rejected=review({...entry,say,source:'https://example.org/fictional'});
+    assert.equal(rejected.accepted.length,0);
+    assert.match(rejected.questions[0].question,/No matching reading/);
+  }
+});
+
+test('a name needs a supplied source and changing that source invalidates the review',()=>{
+  const doc=reviewScript();
+  const change={index:3,phrase:'Ari',say:'Ah ree',confidence:'high',reason:'Cast notes'};
+  const reply={revision:prepare(doc).revision,changes:[change],questions:[]};
+  assert.equal(reviewed(doc,reply).accepted.length,0);
+  const extra=[{term:'Ari',sense:'Character name',say:'Ah ree',source:'Creator: cast notes'}];
+  const withGlossary={...reply,revision:prepare(doc,undefined,extra).revision};
+  const r=reviewed(doc,withGlossary,undefined,extra);
+  assert.equal(r.accepted[0].reference.source,'Creator: cast notes');
+  assert.equal(prepare(r.result).dialogue[3].current,'Read with Ah ree. Read again.');
+  assert.throws(()=>reviewed(doc,withGlossary),/changed/);
+  assert.throws(()=>prepare(doc,undefined,[{...extra[0],source:'I think so'}]),/HTTPS/);
 });
