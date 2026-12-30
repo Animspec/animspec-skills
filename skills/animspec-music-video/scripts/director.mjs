@@ -4,7 +4,7 @@
 // handoff file (production.json) that every building skill's project points at, so a production that crosses skills
 // has one plan and one preproduction check.
 //
-//   director.mjs route "<brief>" [--input dir]... [--forge auto|never|always]   optional world advice
+//   director.mjs route "<brief>" [--input dir]... [--forge auto|never|always] [--level auto|classic|enhanced|cinematic]   optional world advice
 //   director.mjs map [--json] [--skills dir]... [--packs packs]       what the kit can do, grouped by what a director needs
 //   director.mjs treatment new   <treatment.md> [--title T] [--runtime 180]   a skeleton: the four questions come first
 //   director.mjs treatment check <treatment.md> [--skills dir]...     every missing piece, named (exit 3)
@@ -196,7 +196,8 @@ async function main(argv) {
   const report = (problems, what) => { if (problems.length) { console.error(`${what} isn't ready:\n- ${problems.join("\n- ")}`); process.exit(3); } };
   if (cmd === "route") {
     if (flags.forge?.length && !flags.forge[0]) die("Missing --forge policy", 2);
-    const advice = worldRoute(pos.join(" "), { inputs: flags.input, policy: flags.forge?.[0] });
+    if (flags.level?.length && !flags.level[0]) die("Missing --level choice", 2);
+    const advice = worldRoute(pos.join(" "), { inputs: flags.input, policy: flags.forge?.[0], level: flags.level?.[0] });
     const installed = installedSkills(skillDirs(flags.skills));
     const skillInstalled = advice.skill ? installed.some(s => s.name === advice.skill) : null;
     return console.log(JSON.stringify({ ...advice, skillInstalled }, null, 2));

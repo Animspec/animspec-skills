@@ -83,7 +83,7 @@ skill, follow the dependency instructions in its `SKILL.md`.
 - **A question or dataset.** Use Data Story when a chart carries the claim, Documentary for a sourced
   narrative, and Lesson, Math or Slides for a teaching sequence, simulation or deck.
 - **An original world.** Use Comic for panels, Pixel Sprite for sprites and sets, or Game Trailer for a
-  retro preview. Use [World](skills/animspec-world/) for connected game locations, named routes and Forge package imports.
+  retro preview. Use [World](skills/animspec-world/) for illustrated characters, cinematic pixel shorts, named routes and Forge package imports.
   [@animspec/forge](https://github.com/Animspec/Forge) is optional. Pixel Sprite keeps its native drawing and playback workflow.
   Add Character for acting or Trace for a draw-on. Build layered sets with Background. Use Staging to check how characters
   interact with props and sets. Audio can support any of these.

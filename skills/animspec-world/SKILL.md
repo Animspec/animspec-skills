@@ -1,11 +1,11 @@
 ---
 name: animspec-world
-description: "Plan and rehearse reusable game worlds in AnimSpec. Use for connected RPG locations, map routes, navigation or collision data, a shared game and film environment, Agent Sprite Forge animation.json sprites, map-bundle.json, parallax-plan.json, imported pose holds, anchors or named events. Keep a standalone character loop or simple 16-bit screen with animspec-pixel-sprite and ordinary layered backgrounds with animspec-background. Forge is optional."
+description: "Plan and rehearse enhanced arcade characters, original illustrated pose sheets, choreographed pixel action, cinematic RPG shorts and reusable game worlds in AnimSpec. Use for connected RPG locations, map routes, navigation or collision data, a shared game and film environment, Agent Sprite Forge animation.json sprites, map-bundle.json, parallax-plan.json, imported pose holds, anchors or named events. Keep a standalone character loop or simple 16-bit screen with animspec-pixel-sprite and ordinary layered backgrounds with animspec-background. Forge is optional."
 license: Apache-2.0
 compatibility: "Node.js 22+, npm, FFmpeg and ffprobe on macOS or Linux. Importing Forge packages uses optional @animspec/forge. Upstream asset generation may require Python."
 metadata:
   author: Animspec
-  version: "0.1"
+  version: "0.2"
   animspec: "1.1.0"
 ---
 
@@ -17,8 +17,12 @@ Deliver the source map or set, a camera path, the cast and their named cues, and
 
 1. Identify what must be reused between shots or applications. Confirm the required coordinate system, exits, actor footprint and camera bounds from supplied material. Distinguish an editable map, a playable game and a film. A scripted menu in a film does not implement game input.
 2. For original pixel drawings, idle or run loops and one-screen tile maps, use **animspec-pixel-sprite**. For painted scenery use **animspec-background**. Use **animspec-staging** for contact and occlusion. Let **animspec-director** coordinate productions across formats.
-3. Bring in the optional [Forge adapter](https://github.com/Animspec/Forge) when the user requests it or supplies a supported package. For worlds needing portable data, use Forge's map authoring tools when available. A native-only request takes precedence. Never register an external plugin in a native-only project.
+3. Bring in the optional [Forge adapter](https://github.com/Animspec/Forge) when the user requests it, supplies a supported package or needs portable illustrated clips with per-pose holds and contact events. Check local availability first. For worlds needing portable data, use Forge's map authoring tools when available. A native-only request takes precedence. Never register an external plugin in a native-only project.
 4. Preserve applicable approvals. Before a new character still, follow **animspec-character** and the [character guide](https://github.com/Animspec/character-guide). For films reuse Director's treatment, bible and storyboard checks or the owning specialist's preproduction workflow. Follow **animspec-audio** for the user's soundtrack choice. A rehearsal is a draft.
+
+## Direct a performance
+
+Use the [illustrated performance workflow](references/performance.md) for enhanced and cinematic shots, even with no map or existing sprite package. Request the action, design a silhouette and test one difficult beat at final shot size. Run `node scripts/poses.mjs plan.json rehearsal` to prepare original cells, hold times, named cues, pivot and attachment points for review. The command works without Forge. Record the clip start, action cue, camera plane and any unresolved art issues in the handoff.
 
 ## Inventory
 
@@ -53,12 +57,18 @@ Importing existing bundles needs no upstream art generator. The adapter is distr
 ## Author or reuse a location
 
 - For an existing map, preserve map ID, width, height, tile size, spawn, named roads, exits, blocked regions and the original QA report. Keep a clean copy outside generated outputs.
-- For new portable assets, use [Agent Sprite Forge's map workflow](https://github.com/0x0funky/agent-sprite-forge/tree/main/skills/generate2dmap) to build and validate the map. When code-drawn generation is specifically requested, its codeart2d tools can compile material and layout specs with autotile_build.py and layout_build.py. Request a preview and strict QA. Use export_tiled.py export and verify for an editable Tiled handoff. Check the actual paths, joins and camera edges. Preserve seeds and source specs.
+- For new portable assets, use [Agent Sprite Forge's map workflow](https://github.com/open-fighter-labs/agent-sprite-forge/tree/main/skills/generate2dmap) to build and validate the map. When code-drawn generation is specifically requested, its codeart2d tools can compile material and layout specs with autotile_build.py and layout_build.py. Request a preview and strict QA. Use export_tiled.py export and verify for an editable Tiled handoff. Check the actual paths, joins and camera edges. Preserve seeds and source specs.
 - Without Forge, keep a named location table, world-space actor coordinates, camera keyframes and connections. Use the kit's tilemap and scene tools or layered backgrounds. Do not claim navigation, collisions or editor interchange were tested. For an unsupported source ask for a supported export before promising an exact import. Never average the holds or drop metadata silently.
 
 ## Pick a reference by the problem
 
-Both examples are one-minute scripted films. Use the scene buttons to study a beat and apply the technique to the user's own world.
+Study the action and invent a new cast and setting. Open **Inspect character poses** beneath an enhanced film to study timing.
+
+- [Final Round](https://animspec.github.io/arcade/enhanced/#round) aligns two independently drawn gloves. Compare the poses on both sides of 1.50 s.
+- [Skybound Courier](https://animspec.github.io/arcade/enhanced/#sky) keeps Pip simple. Choose the falling pose at the apex and land on the same foot anchor used by the game.
+- [Metro Justice](https://animspec.github.io/arcade/enhanced/#metro) telegraphs a hit for 15 ticks at 30 Hz. Keep the warning readable against the city.
+- [Rune Bloom](https://animspec.github.io/arcade/enhanced/#bloom) separates staff release at +330 ms from impact 550 ms later. Delay damage until impact.
+- [The Lantern Migration](https://animspec.github.io/video-director/#watch-lantern) attaches a bird to a moving palm, launches it at 4.25 s and follows its flight across a cut. See the [runnable plans and source](https://github.com/Animspec/video-director/tree/main/examples/lantern).
 
 - **Travel between places.** In [Sunwake](https://animspec.github.io/arcade/#sunwake), compare the curved road at 00:10 with the side view at 00:17. Mark Pip’s exit direction, then the next entry and the relative speeds of the planes. Rehearse the join before rendering the journey. The film used Agent Sprite Forge’s runtime directly. The plugin fixtures below reuse its assets. [Director exercise](https://animspec.github.io/video-director/#watch-sunwake)
 - **A prop changes the rules.** In [The Tide Machine](https://animspec.github.io/arcade/#the-tide-machine), start at 00:13. Clack’s repair clip starts at 13.5 s. The plugin exposes strike at +850 ms and release at +1500 ms. Anchor sparks and sound to the strike, then move the ball on release. Test just before and after each event. At 00:37 watch how the scripted choice changes the meaning of the earlier pinball run. Ask what action a player would normally take and why the character might do the opposite. [Director exercise](https://animspec.github.io/video-director/#watch-the-tide-machine)

@@ -110,3 +110,63 @@ test("only supplied, recognized packages count. Discovery never executes a modul
     "missing",
   );
 });
+
+test("Director infers performance needs before checking renderer availability", () => {
+  for (const [brief, level] of [
+    [
+      "Create a new detailed fighting video like the enhanced Arcade Final Round with original fighters and a carefully timed high block",
+      "enhanced",
+    ],
+    ["detailed 16-bit characters", "enhanced"],
+    ["arcade-quality fighting", "enhanced"],
+    ["cinematic pixel art", "cinematic"],
+    ["animated RPG adventure", "cinematic"],
+    [
+      "Make a 24-second cinematic pixel adventure. A harbor keeper releases a tiny firebird to guide a flock home and relight a lighthouse.",
+      "cinematic",
+    ],
+  ]) {
+    const choice = worldRoute(brief, { available: true });
+    assert.equal(choice.level, level, brief);
+    assert.equal(choice.skill, "animspec-world");
+    assert.equal(choice.forge, "use");
+    assert.equal(worldRoute(brief, { available: false }).forge, "missing");
+    for (const suffix of [
+      " without @animspec/forge",
+      " native only",
+      " no plugins",
+    ]) {
+      const native = worldRoute(brief + suffix, {
+        available: true,
+        policy: "always",
+      });
+      assert.equal(native.forge, "off");
+      assert.equal(native.level, level);
+    }
+  }
+  assert.equal(worldRoute("one RPG screen").level, "classic");
+  assert.equal(
+    worldRoute("cinematic documentary about wild birds").level,
+    null,
+  );
+  assert.equal(
+    worldRoute("a pixel short film", { level: "classic", available: true })
+      .forge,
+    "off",
+  );
+  assert.throws(() => worldRoute("x", { level: "ultra" }));
+  const cmd = path.resolve("skills/animspec-director/scripts/director.mjs");
+  const parsed = JSON.parse(
+    execFileSync(process.execPath, [
+      cmd,
+      "route",
+      "A keeper opens a hand",
+      "--level",
+      "enhanced",
+      "--forge",
+      "never",
+    ]),
+  );
+  assert.equal(parsed.skill, "animspec-world");
+  assert.equal(parsed.forge, "off");
+});

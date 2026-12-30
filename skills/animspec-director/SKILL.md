@@ -1,11 +1,11 @@
 ---
 name: animspec-director
-description: "Plan one AnimSpec production across multiple skills. Use for a shared treatment, visual direction, section timing and production.json when a film combines formats or the user wants help choosing a direction. For a defined single-format deliverable, start with its specialist skill."
+description: "Plan one AnimSpec production across multiple skills. Select classic, enhanced or cinematic direction for original arcade characters, pixel films and RPG adventures. Use for a shared treatment, visual direction, section timing and production.json when a film combines formats or the user wants help choosing a direction. For a defined single-format deliverable, start with its specialist skill."
 license: Apache-2.0
 compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux."
 metadata:
   author: tosin2013
-  version: "0.1"
+  version: "0.2"
   animspec: "1.1.0"
 ---
 
@@ -86,6 +86,26 @@ space, the song made visible, words, comic language, atmosphere, camera.** Add t
 (Suno, an image generator): the map can't see them. Read it before writing directions, every time.
 
 #### World and sprite routing
+
+Select a production level per section. Run the router on what the user wants to see, including briefs that never name a plugin. The level describes the work. Explicitly select `--level classic`, `--level enhanced` or `--level cinematic` if the automatic suggestion misses the intended performance. `--forge never` and native-only instructions take priority over plugin use. A level does not install anything. Supplied data and explicit import requests still require World inspection.
+
+| Level | Choose it for | Rehearse before scaling up |
+| --- | --- | --- |
+| Classic | One sprite loop, simple RPG screen or procedural tile art | Pixel Sprite tests a silhouette at playback scale. |
+| Enhanced | Detailed 16-bit characters, a timed block, spell or illustrated pose set | World and Character stage a windup, contact and recovery. Compare [the four Arcade studies](https://animspec.github.io/arcade/) and inspect one pose strip. |
+| Cinematic | A pixel adventure with cuts, recurring locations or a moving camera | World adds a shot list, foreground and depth planes, entrance and exit directions, and a consequence. Compare [The Lantern Migration](https://animspec.github.io/video-director/#watch-lantern), [Sunwake](https://animspec.github.io/arcade/#sunwake) and [The Tide Machine](https://animspec.github.io/arcade/#the-tide-machine). |
+
+For enhanced and cinematic sections hand World the original design, target size, support foot, prop or hand attachment, clip start and action cue. Ask for the registered pose strip, one in-scene rehearsal and the frames before, on and after the cue. Use the World skill's `references/performance.md` and `scripts/poses.mjs`. Give Staging the actual sampled anchors. Keep the existing specialist in charge of the complete film. Reuse the approved art direction across cuts. When the user values a simple mascot, preserve its shape and invest detail in the set, motion and lighting.
+
+Example check from a project with the kit copied beside its dependencies
+
+```sh
+node scripts/director.mjs route "Create a new detailed fighting video like the enhanced Arcade Final Round with original fighters and a carefully timed high block"
+node scripts/director.mjs route "A cinematic pixel adventure across a harbor" --forge never
+```
+
+The first should select enhanced World. The second should keep cinematic direction and use native layers.
+
 
 For a game environment, sprite import, or reusable route, run the advisory check on that section's brief. Pass only directories supplied for this scene. Use the installed skills directory if you copied the scripts.
 

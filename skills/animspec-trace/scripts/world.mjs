@@ -58,14 +58,21 @@ export function inspectWorld(dir) {
 // specialist (e.g. Game Trailer) can still own the rest of the deliverable.
 export function worldRoute(
   brief,
-  { inputs = [], available = forgeAvailable(), policy = "auto" } = {},
+  {
+    inputs = [],
+    available = forgeAvailable(),
+    policy = "auto",
+    level = "auto",
+  } = {},
 ) {
   if (!["auto", "never", "always"].includes(policy))
     throw Error("Use --forge auto, never or always");
+  if (!["auto", "classic", "enhanced", "cinematic"].includes(level))
+    throw Error("Use --level auto, classic, enhanced or cinematic");
   const s = brief.toLowerCase().replaceAll("’", "'").replace(/\s+/g, " ");
   const deny =
     policy === "never" ||
-    /\b(?:no|avoid|skip|without|don't use|do not use)\s+(?:(?:the|any|agent sprite|external|optional) )*(?:forge|plug-?ins?)\b|\bnative(?: tools)?[- ]only\b/.test(
+    /\b(?:no|avoid|skip|without|don't use|do not use)\s+(?:(?:the|any|agent sprite|external|optional) )*(?:@?animspec[/]forge|forge|plug-?ins?)\b|\bnative(?: tools)?[- ]only\b/.test(
       s,
     );
   const requested =
@@ -78,7 +85,9 @@ export function worldRoute(
     manifests.length > 0 ||
     /\b(?:map-bundle\.json|parallax-plan\.json)\b/.test(s);
   const pixel =
-    /\b(?:pixel|sprites?|16-bit|8-bit|rpg|tile ?maps?|retro game)\b/.test(s);
+    /\b(?:pixel|sprites?|16[- ]bit|8[- ]bit|rpg|tile ?maps?|retro game)\b/.test(
+      s,
+    );
   const world =
     /\b(?:game world|playable map|collision map|collision geometry|navigable|walkable|explorable|reachability|tiled export|export to tiled)\b/.test(
       s,
@@ -94,10 +103,52 @@ export function worldRoute(
       /\b(?:portals|spawns|collision|pathfinding|waypoints|named events|per[- ]frame (?:holds|durations)|variable (?:timing|holds|durations))\b/.test(
         s,
       ));
-  const need = data || world || (requested && !deny);
+  // Describe the performance independently of the installed renderer.
+  const actor =
+    /\b(?:characters?|fighters?|heroes|hero|creatures?|sprites?|performers?)\b/.test(
+      s,
+    );
+  const arcade =
+    /\b(?:enhanced arcade|arcade[- ]quality (?:fight(?:ing)?|animation|action)|(?:like|match|style of) (?:the )?(?:enhanced )?(?:final round|skybound courier|metro justice|rune bloom))\b/.test(
+      s,
+    );
+  const cinema =
+    /\b(?:cinematic|short film|animated (?:short|adventure|rpg adventure)|multi[- ]shot|cut between|tracking shot)\b/.test(
+      s,
+    );
+  const detail =
+    /\b(?:detailed|illustrated|hand[- ]drawn|expressive|enhanced|high[- ]detail|pose sheets?|choreograph\w*|windup|timed (?:hit|block|impact)|attack and recovery)\b/.test(
+      s,
+    );
+  const cinematic =
+    cinema &&
+    (pixel ||
+      arcade ||
+      world ||
+      data ||
+      requested ||
+      /\bfantasy adventure\b/.test(s));
+  const enhanced =
+    arcade ||
+    /\b(?:animated|turn[- ]based) rpg (?:adventure|battle)\b/.test(s) ||
+    (pixel &&
+      detail &&
+      (actor || /\b(?:pose sheets?|combat|duel|battle)\b/.test(s)));
+  const production =
+    level !== "auto"
+      ? level
+      : cinematic
+        ? "cinematic"
+        : enhanced || data || world || (requested && !deny)
+          ? "enhanced"
+          : pixel
+            ? "classic"
+            : null;
+  const performance = production === "enhanced" || production === "cinematic";
+  const need = data || world || (requested && !deny) || performance;
   const skill = need
     ? "animspec-world"
-    : pixel
+    : production === "classic"
       ? "animspec-pixel-sprite"
       : null;
   const forge = !need || deny ? "off" : available ? "use" : "missing";
@@ -109,18 +160,24 @@ export function worldRoute(
         ? "The brief explicitly requests Forge."
         : world
           ? "The shot needs reusable world data or timed sprite cues."
-          : pixel
-            ? "Standalone pixel work stays with Pixel Sprite."
-            : "No world work identified. Keep the current specialist.";
+          : performance
+            ? production === "cinematic"
+              ? "Plan shot continuity and rehearse the hardest action across cuts."
+              : "Register original poses and rehearse contact and recovery."
+            : production === "classic"
+              ? "Standalone pixel work stays with Pixel Sprite."
+              : "No world work identified. Keep the current specialist.";
   const fallback =
     need && (deny || !available)
       ? data || requested
         ? deny
           ? "Preserve the source files. Request a native export and explain any unsupported timing or map data."
           : "Preserve the source files. Explain the import gap and request a compatible export or a local adapter install before claiming a match."
-        : "Plan a native Pixel Sprite map or Background set. Mark navigation and game export unverified."
+        : performance && !world
+          ? "Use native sprite layers and explicit pose durations. Rehearse the same anchors and events. Do not claim a Forge import."
+          : "Plan a native Pixel Sprite map or Background set. Mark navigation and game export unverified."
       : null;
-  return { skill, forge, reason, fallback, manifests };
+  return { skill, level: production, forge, reason, fallback, manifests };
 }
 
 // Use the kit host for both registration and rendering. Resolve the optional

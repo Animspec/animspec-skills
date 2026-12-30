@@ -7,6 +7,8 @@ Each release names the animspec version every skill pins. Skills install one fol
 
 ### Added
 
+- Director recommends classic, enhanced or cinematic production per section. World prepares illustrated sprite grids with named pins, pose holds, review sheets and Forge selection files. See the [performance guide](skills/animspec-world/references/performance.md).
+
 - **World** plans reusable game locations and imports supported Agent Sprite Forge assets through the optional [Forge adapter](https://github.com/Animspec/Forge). Director can recommend a route per section, detect local availability and respect native-only requests. A three-frame preview follows a named road. Pixel Sprite keeps its native drawing workflow.
 
 - **Layered backgrounds**. Build reusable sets with masks, parallax, locked groups and named variants. The office rehearsal compares night and rainy sunrise with the same action. The café studies check reflections, a passing train and Alba Spool’s walk through the same set on an autumn morning.
