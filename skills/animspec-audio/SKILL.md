@@ -1,6 +1,6 @@
 ---
 name: animspec-audio
-description: "Plan, source, mix and finish the sound for a video or a podcast: voice (narration, two-voice dialogue and podcasts, characters), music (songs, beds, scores) and sound effects, as one cue sheet timed to the picture. Provider-neutral: the caller chooses where each sound comes from (Suno through its connector, Kokoro or another TTS run locally, a human recording, a licensed library, or the built-in chip synth), and the skill checks rights, mixes with music ducked under voice, finishes loudness to a platform target, re-measures the delivered file, writes the credits and gives word timings for captions and lip sync. Use when a video needs narration, a voice cast, a music bed, sound effects, a soundtrack for an animspec render, loudness normalisation, or an attribution list."
+description: "Direct pronunciation and plan, source, mix and finish the sound for a video or a podcast: voice (narration, two-voice dialogue and podcasts, characters), music (songs, beds, scores) and sound effects, as one cue sheet timed to the picture. Provider-neutral: the caller chooses where each sound comes from (Suno through its connector, Kokoro or another TTS run locally, a human recording, a licensed library, or the built-in chip synth), and the skill checks rights, mixes with music ducked under voice, finishes loudness to a platform target, re-measures the delivered file, writes the credits and gives word timings for captions and lip sync. Use when a video needs narration, a voice cast, a music bed, sound effects, a soundtrack for an animspec render, loudness normalisation, or an attribution list."
 license: Apache-2.0
 compatibility: "Requires Node.js 22+, ffmpeg and ffprobe on macOS or Linux. Providers are the caller's: Kokoro needs the caller's own Python with kokoro installed; Suno needs its connector and the user's account."
 metadata:
@@ -21,6 +21,10 @@ comes back, and finishes it. Set up a project like the other skills: `npm init -
 
 These are opinions, not options. Follow them unless the user says otherwise.
 
+- **Pronunciation.** Before synthesis, review names, abbreviations, numbers and ambiguous words in context.
+  Keep the audience’s spelling in `text` and [direct the reading](references/pronunciation.md) with a phrase map or
+  a cue’s `spoken` override. Run `node scripts/audio.mjs speech audio-plan.json`. Confirm uncertain names, audition
+  affected cues in the intended voice and recheck timing and captions. Preserve original recordings.
 - **Voice: Kokoro.** Narration and dialogue are voiced with Kokoro (animspec-audio: `providers/kokoro_say.py`), unless
   the user records it, or you have a voice provider that sounds at least as natural as Kokoro (name it and say why).
   A system voice (macOS `say`, espeak, Windows SAPI, a browser's speech synthesis) **never goes into a final**: it

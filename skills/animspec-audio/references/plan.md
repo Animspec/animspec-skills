@@ -27,6 +27,8 @@ One file describes every sound in the piece. Providers fill it; `audio.mjs` chec
 | `duration` | seconds of the picture; the mix is cut to exactly this |
 | `bpm`, `offset` | lets cues use `beat`; `offset` is the second beat 0 falls on (a song's first downbeat) |
 | `rights` | required: one sentence on who may use every source. `check` fails without it |
+| `pronunciation` | Optional [written-to-spoken phrase map](pronunciation.md) on the plan, speaker or voice cue |
+| `cue.spoken` | Optional complete synthetic reading. Keep `cue.text` for captions. Omit the cue’s own map when using this field |
 | `speakers.<name>` | `provider`, plus `voice` and `speed` for a TTS. Voice cues name a `speaker`; switch voices per line |
 | `cue.layer` | `voice`, `music` or `sfx` |
 | `cue.at` / `cue.beat` | start in seconds, or in beats |

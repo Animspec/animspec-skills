@@ -1,0 +1,19 @@
+{
+  "format": "animspec-audio/1",
+  "title": "One spelling, two sounds",
+  "duration": 12,
+  "rights": "Original test dialogue for local synthetic voice review.",
+  "pronunciation": {"API": "A P I", "lead pipe": "led pipe"},
+  "speakers": {
+    "host": {"provider": "kokoro", "voice": "af_heart"},
+    "guest": {"provider": "kokoro", "voice": "am_michael"}
+  },
+  "cues": [
+    {"id": "pipe", "layer": "voice", "speaker": "host", "at": 0, "file": "takes/pipe.wav",
+     "text": "The lead engineer found a lead pipe."},
+    {"id": "log", "layer": "voice", "speaker": "guest", "at": 4, "file": "takes/log.wav",
+     "text": "Yesterday I read the API log.", "pronunciation": {"Yesterday I read": "Yesterday I red"}},
+    {"id": "limit", "layer": "voice", "speaker": "host", "at": 8, "file": "takes/limit.wav",
+     "text": "The timeout was 250 ms.", "spoken": "The timeout was two hundred fifty milliseconds."}
+  ]
+}

@@ -25,6 +25,7 @@
 //   (header) gaps: turn 0.3 same 0.12 head 0.6 tail 1   seconds between speakers, the same speaker going on, before the first line, after the last
 //   # Chapter title                a chapter starts with the next line (podcast chapters); // starts a comment
 import fs from "node:fs"; import path from "node:path"; import { ffmpegRun, ffprobeSync } from "./ff.mjs"; import { fileURLToPath } from "node:url";
+import { speechReader, captionTokens } from "./pronunciation.mjs";
 import { readPlan, measure } from "./audio.mjs";
 
 /** One "speaker <id>: <provider> <voice> [speed] [pan p] [name "Shown"]" line -> { id, speaker }, or null. Shared with
@@ -84,6 +85,7 @@ export function speechSpan(f) {
  *  `quick` 0.1, `slow` 0.8, plus any (pause); `over` starts 0.4 s before the previous line's speech ends. A small,
  *  seeded variation keeps the rhythm from sounding metronomic. Voice levels are matched (gain) to `level` LUFS. */
 export function layout(plan, { level = -20, seed = 7 } = {}) {
+  const read = speechReader(plan);
   const G = { turn: 0.3, same: 0.12, head: 0.6, tail: 1.0, ...(plan.dialogue?.gaps ?? {}) }, head = G.head, tail = G.tail;
   const voice = plan.cues.filter((c) => c.layer === "voice"), music = plan.dialogue?.music ?? {}; let prevEnd = null, prevSp = null, k = seed; const jitter = () => { k = (k * 9301 + 49297) % 233280; return (k / 233280 - 0.5) * 0.12; };
   const introLen = music.intro ? Math.min(probe(path.join(plan.dir, music.intro.file)), 6) : 0, segments = [];
@@ -95,7 +97,8 @@ export function layout(plan, { level = -20, seed = 7 } = {}) {
     c.at = +(start - sp.s).toFixed(3); if (c.at < 0) { c.trimStart = -c.at; c.at = 0; }
     const lv = (() => { try { return measure(f).lufs; } catch { return NaN; } })(); c.gain = Number.isFinite(lv) && lv > -70 ? +Math.max(-12, Math.min(12, level - lv)).toFixed(1) : 0;
     const s = plan.speakers?.[c.speaker]; if (s?.pan !== undefined) c.pan = s.pan;
-    const words = fs.existsSync(f + ".words.json") ? JSON.parse(fs.readFileSync(f + ".words.json", "utf8")).words.map((w) => ({ t0: +(c.at + w.t0).toFixed(3), t1: +(c.at + w.t1).toFixed(3), text: w.text })) : null;
+    const tokens = fs.existsSync(f + ".words.json") ? captionTokens(c, read(c), JSON.parse(fs.readFileSync(f + ".words.json", "utf8"))) : null;
+    const words = tokens ? tokens.map((w) => ({ t0: +(c.at + w.t0).toFixed(3), t1: +(c.at + w.t1).toFixed(3), text: w.text })) : null;
     segments.push({ id: c.id, speaker: c.speaker, name: s?.name ?? c.speaker, ...(c.chapter ? { chapter: c.chapter } : {}), t0: +(c.at + sp.s).toFixed(3), t1: +(c.at + sp.e).toFixed(3), text: c.text, ...(words ? { words } : {}), ...(t.over ? { over: true } : {}) });
     prevEnd = c.at + sp.e; prevSp = c.speaker;
   }

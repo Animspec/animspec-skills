@@ -12,7 +12,8 @@ install it. Two ways:
 
 Output: 24 kHz mono 16-bit WAV. Voices are files like af_heart, am_michael (a = American, b = British; f/m).
 """
-import argparse, json, os, sys
+import argparse, json, os, subprocess, sys
+from pathlib import Path
 
 
 def say(pipeline, text, voice, speed=1.0):
@@ -33,6 +34,21 @@ def main():
     ap.add_argument("--voice"); ap.add_argument("--text"); ap.add_argument("--out"); ap.add_argument("--speed", type=float, default=1.0)
     ap.add_argument("--lang", default=None, help="a = American English (default from the voice's first letter), b = British")
     o = ap.parse_args()
+    readings = {}
+    if o.plan:
+        plan = json.loads(Path(o.plan).read_text(encoding="utf-8"))
+        if ("pronunciation" in plan or any("pronunciation" in s for s in plan.get("speakers", {}).values())
+                or any("spoken" in c or "pronunciation" in c for c in plan.get("cues", []))):
+            # Use the same literal rules as the editor preview. Validate before writing audio.
+            script = Path(__file__).resolve().parents[1] / "scripts" / "audio.mjs"
+            preview = subprocess.run(["node", str(script), "speech", os.path.abspath(o.plan)],
+                                     stdout=subprocess.PIPE, text=True, encoding="utf-8")
+            if preview.returncode:
+                sys.exit(preview.returncode)
+            for row in json.loads(preview.stdout):
+                if row["id"] in readings:
+                    sys.exit(f"Duplicate voice cue {row['id']}")
+                readings[row["id"]] = row.get("spoken")
     # espeak-ng: Kokoro's English falls back to it for words it doesn't know. The espeakng-loader wheel that misaki pulls in
     # has a build machine's data path compiled in on macOS (0.1.6 to 0.2.4), so prefer a system espeak-ng when there is one:
     # `brew install espeak-ng` (macOS) or `apt install espeak-ng` (Linux), or set PHONEMIZER_ESPEAK_LIBRARY to its library.
@@ -55,19 +71,20 @@ def main():
         lang = o.lang or voice[0]
         if lang not in pipes: pipes[lang] = KPipeline(lang_code=lang, repo_id="hexgrad/Kokoro-82M")
         return pipes[lang]
-    def write(text, voice, speed, out):
+    def write(text, voice, speed, out, caption=None):
         audio, words = say(pipe(voice), text, voice, speed)
         os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
         sf.write(out, audio, 24000, subtype="PCM_16")
-        with open(out + ".words.json", "w") as f: json.dump({"text": text, "voice": voice, "speed": speed, "seconds": round(len(audio) / 24000, 3), "words": words}, f, indent=1)
+        with open(out + ".words.json", "w") as f: json.dump({"text": caption if caption is not None else text, "spoken": text, "voice": voice, "speed": speed, "seconds": round(len(audio) / 24000, 3), "words": words}, f, indent=1)
         print(f"{out}: {voice}, {len(audio) / 24000:.2f}s, {len(words)} timed words")
     if o.plan:
-        plan = json.load(open(o.plan)); base = os.path.dirname(os.path.abspath(o.plan)); only = set(filter(None, o.only.split(","))); n = 0
+        base = os.path.dirname(os.path.abspath(o.plan)); only = set(filter(None, o.only.split(","))); n = 0
         for c in plan.get("cues", []):
             sp = plan.get("speakers", {}).get(c.get("speaker", ""), {})
-            if c.get("layer") != "voice" or sp.get("provider") != "kokoro" or (only and c["id"] not in only): continue
+            if c.get("layer") != "voice" or (c.get("source") or {}).get("provider", sp.get("provider")) != "kokoro" or (only and c["id"] not in only): continue
             if not c.get("text") or not c.get("file") or not sp.get("voice"): sys.exit(f"cue {c.get('id')}: needs text, file and a speaker with a voice")
-            write(c["text"], sp["voice"], c.get("speed", sp.get("speed", 1.0)), os.path.join(base, c["file"])); n += 1
+            write(readings.get(c["id"], c["text"]), sp["voice"], c.get("speed", sp.get("speed", 1.0)),
+                  os.path.join(base, c["file"]), caption=c["text"]); n += 1
         print(f"{n} kokoro cue(s) written")
     elif o.voice and o.text and o.out:
         write(o.text, o.voice, o.speed, o.out)

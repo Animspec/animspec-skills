@@ -13,6 +13,10 @@ Speech is the one layer with no library substitute. Pick the provider by what th
 
 Kokoro is the default. Use another TTS only when it sounds at least as natural as Kokoro, and say which and why.
 
+## Review the reading
+
+Use [pronunciation rules](pronunciation.md) before voicing a plan. Preview a single cue with `node scripts/audio.mjs speech audio-plan.json intro`. Use the plan route for maps. Direct `--text` input is literal.
+
 ## Kokoro (Kokoro-82M, local)
 
 The caller provides the Python. A setup that works (macOS shown; Linux uses `apt install espeak-ng`):

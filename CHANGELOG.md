@@ -5,6 +5,8 @@ Each release names the animspec version every skill pins. Skills install one fol
 
 ## Unreleased: rig-file characters (animspec 1.1.0)
 
+- **Audio** previews [pronunciation rules](skills/animspec-audio/references/pronunciation.md) by plan, speaker and cue. Kokoro reads the corrected phrases while captions keep the original wording. Recheck revised takes before mixing.
+
 ### Added
 
 - Director recommends classic, enhanced or cinematic production per section. World prepares illustrated sprite grids with named pins, pose holds, review sheets and Forge selection files. See the [performance guide](skills/animspec-world/references/performance.md).

@@ -3,6 +3,7 @@
 // another TTS, a recording, a library, the built-in chip synth); this checks the plan, mixes it, finishes loudness, writes the
 // credits and word timings, and puts the result under a picture.
 //
+//   audio.mjs speech  <audio-plan.json> [cue-id]              preview written and spoken dialogue as JSON without rendering
 //   audio.mjs todo    <audio-plan.json>                       what each cue still needs, grouped by provider
 //   audio.mjs check   <audio-plan.json>                       every cue has a file and its rights paperwork (exit 1 on errors)
 //   audio.mjs mix     <audio-plan.json> <mix.wav>             place voice, music and SFX; duck music under voice; trim to duration
@@ -13,6 +14,8 @@
 //   audio.mjs words   <audio-plan.json> <timing.json>         word timings for captions and visemes, from <file>.words.json or estimated
 import fs from "node:fs"; import path from "node:path"; import crypto from "node:crypto"; import { ffmpegSync, ffmpegRun, ffprobeSync } from "./ff.mjs";
 import { fileURLToPath } from "node:url";
+
+import { speechReader, speechPreview, captionTokens } from "./pronunciation.mjs";
 
 export const LAYERS = ["voice", "music", "sfx"];
 export const PROVIDERS = ["suno", "kokoro", "tts", "recording", "library", "synth", "other"];
@@ -29,6 +32,8 @@ const sha = (f) => crypto.createHash("sha256").update(fs.readFileSync(f)).digest
 /** Problems with a plan: { errors, warns, todo }. final: every file must exist (false = a planning pass: missing files are to-dos). */
 export function checkPlan(plan, { final = true } = {}) {
   const errors = [], warns = [], todo = [], ids = new Set();
+  let read;
+  try { read = speechReader(plan); } catch (err) { errors.push(err.message); }
   if (plan.format !== "animspec-audio/1") errors.push(`format must be "animspec-audio/1"`);
   if (!(plan.duration > 0)) errors.push("duration (seconds of the picture) is required");
   if (!plan.rights) errors.push(`rights: say who holds the rights to use every source here (e.g. "user's own Suno account; library tracks licensed as listed")`);
@@ -41,21 +46,36 @@ export function checkPlan(plan, { final = true } = {}) {
     if (t0 < 0 || t0 >= plan.duration) errors.push(`${where}: starts at ${t0.toFixed(2)}s, outside 0..${plan.duration}s`);
     const prov = providerOf(plan, c); if (!PROVIDERS.includes(prov)) { errors.push(`${where}: no provider (set source.provider, or a speaker with one): ${PROVIDERS.join(", ")}`); continue; }
     if (c.layer === "voice" && !c.text && prov !== "recording") warns.push(`${where}: a voice cue without text has no captions or word timing`);
+    let spoken = c.text;
+    if (c.layer === "voice" && read) {
+      try { spoken = read(c); } catch (err) { errors.push(err.message); }
+    }
     const lic = c.source?.licence;
     if (prov === "library") { if (!lic?.name || !lic?.url) errors.push(`${where}: a library track needs source.licence { name, url } (the track page)`); if (!lic?.proof) errors.push(`${where}: save the licence proof (page, receipt or terms) in the project and set source.licence.proof`); else if (!fs.existsSync(path.join(plan.dir, lic.proof))) errors.push(`${where}: licence proof ${lic.proof} is missing`); if (/CC[- ]?BY/i.test(lic?.name ?? "") && !lic?.credit) errors.push(`${where}: ${lic.name} needs source.licence.credit (the attribution line)`); }
     if (prov === "suno" && !c.source?.id) warns.push(`${where}: record the Suno clip id in source.id so the track can be traced`);
     if (prov === "other" && !lic) warns.push(`${where}: say where this came from and on what terms (source.licence)`);
-    if (!c.file) { todo.push({ id: c.id, layer: c.layer, provider: prov, need: describe(plan, c) }); if (final) errors.push(`${where}: no file yet`); continue; }
+    if (!c.file) { todo.push({ id: c.id, layer: c.layer, provider: prov, need: describe(plan, c, spoken) }); if (final) errors.push(`${where}: no file yet`); continue; }
     const f = path.join(plan.dir, c.file);
-    if (!fs.existsSync(f)) { todo.push({ id: c.id, layer: c.layer, provider: prov, need: describe(plan, c), file: c.file }); if (final) errors.push(`${where}: ${c.file} does not exist`); continue; }
+    if (!fs.existsSync(f)) { todo.push({ id: c.id, layer: c.layer, provider: prov, need: describe(plan, c, spoken), file: c.file }); if (final) errors.push(`${where}: ${c.file} does not exist`); continue; }
+    if (c.layer === "voice" && spoken !== c.text && !fs.existsSync(f + ".words.json"))
+      warns.push(where + ": verify the existing recording against the spoken preview");
+    if (c.layer === "voice" && ["kokoro", "tts"].includes(prov) && fs.existsSync(f + ".words.json")) {
+      try {
+        const side = JSON.parse(fs.readFileSync(f + ".words.json", "utf8"));
+        if (typeof side.spoken === "string" && side.spoken !== spoken)
+          errors.push(where + ": pronunciation changed since synthesis. Regenerate this cue and its word timings.");
+        else if (spoken !== c.text && side.spoken === undefined)
+          warns.push(where + ": verify the existing recording against the spoken preview");
+      } catch { errors.push(where + ": unreadable word timings"); }
+    }
     const d = probe(f); if (!(d > 0)) errors.push(`${where}: ${c.file} is not readable audio`); else if (t0 + d > plan.duration + 0.05 && c.layer !== "music") warns.push(`${where}: runs ${(t0 + d - plan.duration).toFixed(2)}s past the end; it will be cut`);
     if (OWN.has(prov) || prov === "suno") { /* made by the caller or their account: fine */ }
   }
   return { errors, warns, todo };
 }
-function describe(plan, c) {
+function describe(plan, c, spoken) {
   const at = (() => { try { return `${cueStart(plan, c).toFixed(2)}s${c.beat !== undefined ? ` (beat ${c.beat})` : ""}`; } catch { return "?"; } })();
-  if (c.layer === "voice") { const sp = plan.speakers?.[c.speaker] ?? {}; return `${c.speaker ?? "voice"}${sp.voice ? ` (${sp.voice})` : ""} at ${at}: "${c.text ?? ""}"`; }
+  if (c.layer === "voice") { const sp = plan.speakers?.[c.speaker] ?? {}; return `${c.speaker ?? "voice"}${sp.voice ? ` (${sp.voice})` : ""} at ${at}: "${spoken ?? ""}"`; }
   return `${c.layer} at ${at}: ${c.brief ?? c.source?.detail ?? "(add a brief)"}`;
 }
 
@@ -115,13 +135,14 @@ export function credits(plan) {
 /** Words for captions and visemes: each voice cue's <file>.words.json (from the TTS) shifted to the cue's start; otherwise an
  *  estimate that spreads the cue's text over its audible span by syllables (marked estimated). Output matches timing.json's words. */
 export function words(plan) {
-  const out = [], notes = [];
+  const out = [], notes = [], read = speechReader(plan);
   for (const c of (plan.cues ?? []).filter((q) => q.layer === "voice" && q.file && q.text)) {
     const t0 = cueStart(plan, c), f = path.join(plan.dir, c.file), side = f + ".words.json";
-    if (fs.existsSync(side)) { for (const w of JSON.parse(fs.readFileSync(side, "utf8")).words) out.push({ t0: +(t0 + w.t0).toFixed(3), t1: +(t0 + w.t1).toFixed(3), text: w.text, cue: c.id }); continue; }
+    const timings = fs.existsSync(side) ? captionTokens(c, read(c), JSON.parse(fs.readFileSync(side, "utf8"))) : null;
+    if (timings) { for (const w of timings) out.push({ t0: +(t0 + w.t0).toFixed(3), t1: +(t0 + w.t1).toFixed(3), text: w.text, cue: c.id }); continue; }
     const span = audible(f), ws = c.text.split(/\s+/).filter(Boolean), syl = ws.map((w) => Math.max(1, (w.toLowerCase().match(/[aeiouy]+/g) ?? []).length)), tot = syl.reduce((a, b) => a + b, 0); let acc = 0;
     ws.forEach((w, i) => { const a = span[0] + ((span[1] - span[0]) * acc) / tot; acc += syl[i]; const b = span[0] + ((span[1] - span[0]) * acc) / tot; out.push({ t0: +(t0 + a).toFixed(3), t1: +(t0 + b).toFixed(3), text: w, cue: c.id, estimated: true }); });
-    notes.push(`${c.id}: estimated from syllables (no ${path.basename(side)})`);
+    notes.push(fs.existsSync(side) ? `${c.id}: estimated from syllables (spoken and written tokens differ)` : `${c.id}: estimated from syllables (no ${path.basename(side)})`);
   }
   return { words: out.sort((p, q) => p.t0 - q.t0), notes };
 }
@@ -136,7 +157,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const USAGE = fs.readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n").filter((l) => l.startsWith("//   audio.mjs")).map((l) => l.slice(3)).join("\n");
   const die = (m, c = 1) => { console.error(m); process.exit(c); };
   try {
-    if (cmd === "todo" && pos[0]) { const r = checkPlan(readPlan(pos[0]), { final: false }), by = {}; for (const t of r.todo) (by[t.provider] ??= []).push(t); for (const [p, ts] of Object.entries(by)) { console.log(`${p}:`); for (const t of ts) console.log(`  ${t.id.padEnd(10)} ${t.need}${t.file ? `  -> ${t.file}` : ""}`); } if (!r.todo.length) console.log("every cue has a file"); for (const e of r.errors) console.log("ERROR " + e); }
+    if (cmd === "speech" && (pos.length === 1 || pos.length === 2)) {
+      console.log(JSON.stringify(speechPreview(readPlan(pos[0]), pos[1]), null, 2));
+    }
+    else if (cmd === "todo" && pos[0]) { const r = checkPlan(readPlan(pos[0]), { final: false }), by = {}; for (const t of r.todo) (by[t.provider] ??= []).push(t); for (const [p, ts] of Object.entries(by)) { console.log(`${p}:`); for (const t of ts) console.log(`  ${t.id.padEnd(10)} ${t.need}${t.file ? `  -> ${t.file}` : ""}`); } if (!r.todo.length) console.log("every cue has a file"); for (const e of r.errors) console.log("ERROR " + e); }
     else if (cmd === "check" && pos[0]) { const r = checkPlan(readPlan(pos[0])); for (const w of r.warns) console.log("WARN  " + w); for (const e of r.errors) console.log("ERROR " + e); console.log(r.errors.length ? `${r.errors.length} error(s)` : `ok${r.warns.length ? ` with ${r.warns.length} warning(s)` : ""}`); process.exit(r.errors.length ? 1 : 0); }
     else if (cmd === "mix" && pos.length === 2) { const plan = readPlan(pos[0]), r = checkPlan(plan); if (r.errors.length) die(r.errors.map((e) => "ERROR " + e).join("\n") + "\nfix the plan first (audio.mjs check)"); const m = mixPlan(plan, pos[1]); console.log(`wrote ${pos[1]}: ${m.cues.length} cues, ${plan.duration}s (manifest ${pos[1].replace(/\.wav$/, "")}.mix.json)`); }
     else if (cmd === "finish" && pos.length === 2) { const r = finish(pos[0], pos[1], { lufs: Number(flag("lufs", -14)), tp: Number(flag("tp", -1)) }); console.log(JSON.stringify(r)); if (!r.ok) die(`not on target: ${r.after.lufs} LUFS, ${r.after.truePeak} dBTP`, 1); }
