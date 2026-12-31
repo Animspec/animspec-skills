@@ -9,6 +9,8 @@ Each release names the animspec version every skill pins. Skills install one fol
 
 ### Added
 
+- [Atelier](skills/animspec-atelier/) supports artist-led experiments, comparative studies and exhibition planning. Director includes it under abstract space and atmosphere.
+
 - Director recommends classic, enhanced or cinematic production per section. World prepares illustrated sprite grids with named pins, pose holds, review sheets and Forge selection files. See the [performance guide](skills/animspec-world/references/performance.md).
 
 - **World** plans reusable game locations and imports supported Agent Sprite Forge assets through the optional [Forge adapter](https://github.com/Animspec/Forge). Director can recommend a route per section, detect local availability and respect native-only requests. A three-frame preview follows a named road. Pixel Sprite keeps its native drawing workflow.

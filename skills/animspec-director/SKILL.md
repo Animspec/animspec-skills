@@ -114,6 +114,7 @@ node scripts/director.mjs route "A courier crosses several villages in a fantasy
 node scripts/director.mjs route "Use this animated atlas" --input ./courier --skills "$S/.."
 ```
 
+- Cast **animspec-atelier** for artist-led visual experiments, gallery loops, still studies or installations. Preserve the artist’s decisions and compare versions before settling an open gesture. For a narrated statistical claim use **animspec-data-story**.
 - Cast **animspec-world** for Forge manifests, portable game worlds, connected locations, collision or route data, or sprite clips with named events and variable durations. Use **animspec-pixel-sprite** for new drawings, loops and simple RPG screens. Keep **animspec-background** for ordinary layered sets. The word "retro" alone does not justify an import.
 - Read the result alongside the user's intent. It suggests a section specialist, never replaces the production plan. `skillInstalled` checks local discovery. A null skill leaves the existing choice in place. For a missing World skill, locate its installation or explain the gap.
 - `forge: use` means the optional adapter resolves in the project. Check the package with World before use. For `missing`, explain the fallback and preserve original timing and collision data. For `off`, keep the native path. Use `--forge never` for native-only work or `--forge always` for an explicit request. Do not automatically install or execute an asset package.

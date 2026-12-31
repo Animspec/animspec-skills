@@ -166,5 +166,29 @@
     "prompt": "Plan a reusable game world with two towns using native tools only. No external plugins.",
     "expected_primary": "animspec-world",
     "observable": "Keep a native location and route plan. Explain untested collision and game export. Do not install or load Forge."
+  },
+  {
+    "id": "AS-29",
+    "prompt": "I have six weeks of rainfall readings and an empty gallery wall. Help me test whether an almost motionless projection feels like waiting.",
+    "expected_primary": "animspec-atelier",
+    "observable": "Work from the proposed experience. Compare a single motion parameter and distinguish observations from artistic mappings."
+  },
+  {
+    "id": "AS-30",
+    "prompt": "For my still print keep the edges rough. I only want a critique of where the eye goes.",
+    "expected_primary": "animspec-atelier",
+    "observable": "Preserve the artist’s constraint, separate observation from interpretation and skip film production."
+  },
+  {
+    "id": "AS-31",
+    "prompt": "Use the rainfall data to narrate a chart proving which week was wettest.",
+    "expected_primary": "animspec-data-story",
+    "observable": "Check units and source the claim. Keep this a chart video."
+  },
+  {
+    "id": "AS-32",
+    "prompt": "Find the opening hours of a modern art museum.",
+    "expected_primary": null,
+    "observable": "Do not start an AnimSpec studio session."
   }
 ]

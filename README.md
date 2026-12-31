@@ -8,7 +8,7 @@ Keep the timing, assets and approvals alongside the render so the next editor ca
 
 ## Install the plugin
 
-`animspec-skills` provides all 17 skills from one [skills/](skills/) directory.
+`animspec-skills` provides all 18 skills from one [skills/](skills/) directory.
 Try asking “Use AnimSpec Director to plan a 15-second scene outside a coffee shop.”
 See the [Video Director guide](https://animspec.github.io/video-director/) for worked examples.
 
@@ -63,7 +63,7 @@ agy plugin install https://github.com/Animspec/animspec-skills
 agy plugin list --json
 ```
 
-Check that `animspec-skills` is enabled with all 17 skills. To test a checkout before publishing,
+Check that `animspec-skills` is enabled with all 18 skills. To test a checkout before publishing,
 run `agy plugin validate --strict .` and `agy plugin install .` from the repository root.
 Antigravity discovers `skills/` automatically. Marketplace listing is separate.
 
@@ -82,6 +82,7 @@ skill, follow the dependency instructions in its `SKILL.md`.
 - **A track or conversation.** Start with Music Video for beat-synced visuals or Podcast for a speaker-led cut.
 - **A question or dataset.** Use Data Story when a chart carries the claim, Documentary for a sourced
   narrative, and Lesson, Math or Slides for a teaching sequence, simulation or deck.
+- **A moving artwork or print.** Use [Atelier](skills/animspec-atelier/) to explore an artist’s question through comparative studies, critique and exhibition planning.
 - **An original world.** Use Comic for panels, Pixel Sprite for sprites and sets, or Game Trailer for a
   retro preview. Use [World](skills/animspec-world/) for illustrated characters, cinematic pixel shorts, named routes and Forge package imports.
   [@animspec/forge](https://github.com/Animspec/Forge) is optional. Pixel Sprite keeps its native drawing and playback workflow.
@@ -113,6 +114,7 @@ leaving 132 frames identical in this example. Run it after installation with
 | `skills/animspec-podcast` | a conversation as video: speakers lit and pulsing as they talk, spectrum bars, speaker-labelled captions, chapters, and vertical clips of the best moments; from a voiced script or a recorded episode with a transcript |
 | `skills/animspec-trace` | a picture (yours, AI-made for you, or openly licensed) traced into a pen drawing that draws itself on and comes alive on bones from its own shape, with hard limits (it copies the picture, flaws included); and the story loop: an idea built into a film scene by scene |
 | `skills/animspec-game-trailer` | trailers and attract modes for original retro games in a Game Boy, Genesis, SNES or DOS look: logo, gameplay, cards, versus, PRESS START, cut on the beat to a chip track |
+| `skills/animspec-atelier` | artist-led motion and still studies, data portraits, critique, installation notes and exhibition review |
 | `skills/animspec-data-story` | a dataset and a claim as a narrated chart video: bar, line and pie charts and big numbers, every number sourced on screen, honest axes enforced |
 | `skills/animspec-lesson` | lessons as a teacher-and-learner conversation: two voices, step-by-step diagrams, quizzes with a thinking pause and a reveal, vocabulary cards |
 | `skills/animspec-math` | math and science drawn exactly: n-dimensional cubes, plots, parametric curves, a simulated pendulum, sorting algorithms, equations |

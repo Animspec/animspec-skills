@@ -45,6 +45,7 @@ const KIT = {
 };
 /** The animspec skills a production can cast, by the groups they cover. Unknown installed skills go under "other". */
 const SKILLS = {
+  "animspec-atelier": ["abstract space", "atmosphere"],
   "animspec-world": ["places", "performers", "camera"],
   "animspec-background": ["places", "camera"],
   "animspec-staging": ["performers", "places"],
