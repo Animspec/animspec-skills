@@ -43,6 +43,8 @@ These are options. An artist can supply another tradition, disagree with the art
 
 ## Handoff
 
+If the artist brings a track for a music video, pass the chosen visual rule, reference stills, rights, cue times and open questions to **animspec-music-video**. It owns song timing, lyric placement and final cuts. Keep Atelier in the lead for a moving artwork with an accompanying score.
+
 For a directed production, give animspec-director the artist's decisions, open questions, agreed scope, approved material and any requested technical collaborators. Use animspec-data-story when the artist wants to argue a factual claim. For poetic mappings, document source measurements separately from artistic transformations. Use animspec-audio for sound production when relevant. Carry forward existing music choices and applicable review steps.
 
 Check the actual projection or a stated simulation for scale, black levels, sound, loop boundary, flashes and visitors arriving midway. Document what was tested and what remains untested. Offer a clean master, editable spec, source and rights notes, installation instructions and an optional label in the artist's chosen voice. Get explicit agreement before public release. Never silently apply a code license to an artist's work.

@@ -1,11 +1,11 @@
 ---
 name: animspec-music-video
-description: "Create beat-synced music videos, lyric videos, visualizers and vertical song clips from a track. Use for timing visuals to music, lyrics or sections, including a full 16:9 video or a 9:16 excerpt. For a shared plan across several formats, use animspec-director."
+description: "Create beat-synced music videos, lyric videos, visualizers and vertical song clips from a track. Use for timing visuals to music, lyrics or sections, including a full 16:9 video or a 9:16 excerpt. Consult animspec-atelier for artist-led, generative or gallery visuals. For a shared plan across several formats, use animspec-director."
 license: Apache-2.0
 compatibility: Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux. The Suno connector is optional.
 metadata:
   author: tosin2013
-  version: "0.1"
+  version: "0.2"
   animspec: "1.1.0"
 ---
 
@@ -14,6 +14,15 @@ metadata:
 Turn a song into a full 16:9 video and a recomposed 9:16 short. The aim is a
 video people choose to keep watching and remember, not one that tricks them
 into staying. References (`references/…`) are in this skill's folder; commands run from your project.
+
+## When to bring in Atelier
+
+For a song-led film, keep **animspec-music-video** in charge of the track, timing, lyric legibility, edits and delivery.
+If the artist asks for visual experimentation, an installation, generative art, a mathematical or data portrait,
+or a comparison of visual ideas, consult **animspec-atelier** during creative direction. Follow the
+[artist collaboration guide](references/atelier.md) even when only this skill is installed.
+For a gallery work that starts from an artistic question and uses a score for accompaniment, let Atelier lead.
+A routine lyric edit, resize or request to sync an existing cut needs no extra studio session.
 
 ## Before a standalone final
 

@@ -10,6 +10,10 @@ images the words already supply, and what the last line leaves behind. Quote tim
 aligner flagged. Ask at most four questions: what it means to them, references they love, **what to avoid**,
 and anything sensitive (real names, deaths, religion, violence).
 
+For an instrumental, identify the change in sound that carries the turn. Avoid inventing a lyric or speaker.
+If the artist wants to explore how the work feels, read [Atelier collaboration](atelier.md) here. Fold its
+question into the existing conversation. Preserve decisions already made.
+
 ## 2. Three directions that differ in kind
 
 Not one idea in three colours. Take each from a different family:
@@ -18,6 +22,7 @@ Not one idea in three colours. Take each from a different family:
 |---|---|---|
 | Object or place | one thing that changes | `image` with your art, `led`, `dither`, `gridhorizon` |
 | Words | type, scale, rhythm, silence | `type-reveal`, `quote-card`, `chapter-card`, `text` |
+| Artist-led study | an artist’s material or a visual rule changing at the song’s turn | [animspec-atelier](atelier.md), original drawings or verified computed geometry |
 | Abstract space | shape, light, depth | `tunnel`, `plasma`, `mesh3d` ([3d.md](3d.md)), `rings`, `emitter` |
 | Data or machine | a system watching or failing | `barcode`, `scan`, `crosshair`, `noise`, `graph` |
 | Drawn pixels | anything you can draw at 64 × 36, animated | `grid` patterns ([pixel-art.md](pixel-art.md)) |

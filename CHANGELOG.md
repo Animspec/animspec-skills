@@ -9,6 +9,8 @@ Each release names the animspec version every skill pins. Skills install one fol
 
 ### Added
 
+- Music Video can consult Atelier for artist-led visuals and compare a gesture at the same musical cue. The guide also works in standalone installations.
+
 - [Atelier](skills/animspec-atelier/) supports artist-led experiments, comparative studies and exhibition planning. Director includes it under abstract space and atmosphere.
 
 - Director recommends classic, enhanced or cinematic production per section. World prepares illustrated sprite grids with named pins, pose holds, review sheets and Forge selection files. See the [performance guide](skills/animspec-world/references/performance.md).

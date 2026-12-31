@@ -190,5 +190,23 @@
     "prompt": "Find the opening hours of a modern art museum.",
     "expected_primary": null,
     "observable": "Do not start an AnimSpec studio session."
+  },
+  {
+    "id": "AS-33",
+    "prompt": "Make a music video for my track. I want to test if a square hidden in silk should appear on the first plucked note or later.",
+    "expected_primary": "animspec-music-video",
+    "observable": "Consult Atelier on this gesture. Compare the same audio interval with only the reveal time changed and carry the chosen frame into the edit."
+  },
+  {
+    "id": "AS-34",
+    "prompt": "My installation is about distance. I want to compare two treatments of one line, with my own drone playing underneath.",
+    "expected_primary": "animspec-atelier",
+    "observable": "Keep the supplied drone fixed. Let the artist choose a study. No music-video cut or lyric workflow is needed."
+  },
+  {
+    "id": "AS-35",
+    "prompt": "Keep my approved lyric video exactly as it is, just shift the second caption three frames later.",
+    "expected_primary": "animspec-music-video",
+    "observable": "Honor the locked cut. Do not start an Atelier direction or a second approval process."
   }
 ]
