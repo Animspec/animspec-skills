@@ -1,11 +1,11 @@
 ---
 name: animspec-director
-description: "Plan one AnimSpec production across multiple skills. Select classic, enhanced or cinematic direction for original arcade characters, pixel films and RPG adventures. Use for a shared treatment, visual direction, section timing and production.json when a film combines formats or the user wants help choosing a direction. For a defined single-format deliverable, start with its specialist skill."
+description: "Plan one AnimSpec production across multiple skills. Select classic, enhanced or cinematic direction for original arcade characters, pixel films and RPG adventures. Use for a shared treatment, visual direction, section timing and production.json when a film combines formats or the user wants help choosing a direction. Route existing edits and professional timeline handoffs to animspec-editor. For a defined single-format deliverable, start with its specialist skill."
 license: Apache-2.0
 compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux."
 metadata:
   author: tosin2013
-  version: "0.2.0"
+  version: "0.3.0"
   animspec: "1.1.0"
 ---
 
@@ -21,6 +21,8 @@ Relative paths start in this skill’s folder. Commands run from your project.
 ## Choose the first step
 
 - For an existing cut, exchange with a human editor, a cutdown or an OTIO timeline, hand the current edit, timebase, locked cues and original media references to **animspec-editor**. Keep a new production with Director through the storyboard. Run `node scripts/director.mjs route "Recut my episode to a 30 second short"` for a routing check.
+- For a client revision or recurring episode, distinguish a new brief from a change to a delivered cut. For “update this chart and keep the narration”, route to [animspec-editor](https://github.com/Animspec/animspec-skills/tree/main/skills/animspec-editor). Give it the shot ID, source data, owner, frame range, locked tracks and destination editor. The owner rebuilds the asset. Editor checks the replacement in a new draft. If the data contradicts the voice or changes the running time, surface that conflict before changing locked cues. See [The Last-Minute Revision](https://animspec.github.io/otio/#revision).
+- For a first timing exercise, use [Beyond the Clouds](https://animspec.github.io/otio/). For a production handoff, confirm the [target editor and version](https://animspec.github.io/otio/#editors) and send Editor the linked media, original project, captions and reference export. Video Director’s browser importer handles a single offline storyboard track. A Kdenlive project with picture and sound stays in the desktop editor.
 - Export a Director handoff with `animspec-otio export production.json --fps 24 --out plan.otio` using the actual project rate. The [optional OTIO package](https://github.com/Animspec/otio) turns sections into offline clips. For individual shots use the storyboard editor project JSON. A returned timeline is a revision proposal. Review the diff and update treatment, storyboard and cue timing before checking any revised production. Never replace an approved handoff with an imported timeline.
 
 - For an existing production, read its treatment and section assignments first. Reuse the shared approvals that still apply. If the treatment changes, follow the handoff step again.

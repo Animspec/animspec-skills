@@ -1,16 +1,22 @@
 ---
 name: animspec-editor
-description: "Edit an existing AnimSpec production, assemble selects, review pacing and continuity, compare revisions, shorten a cut, or exchange OpenTimelineIO (.otio) timelines with human editors. Use Director for new productions and the original specialist for isolated cue fixes."
+description: "Edit an existing AnimSpec production, replace a scene or update a chart while preserving narration and timing, prepare a handoff to a video editor, assemble selects, review pacing and continuity, compare revisions, shorten a cut, or exchange OpenTimelineIO (.otio) timelines with human editors. Use Director for new productions and the original specialist for isolated cue fixes."
 license: Apache-2.0
 compatibility: "Node.js 22+ for the local audit and cut tools. Optional @animspec/otio for interchange. FFmpeg and FFprobe for picture and sound review."
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
   animspec: "1.1.0"
 ---
 
 # AnimSpec Editor
 
 Start with the current cut and the viewer's decision. Preserve originals, locked moments, credits, captions and the creator's constraints. Carry existing sound choices forward. Ask only for information essential to the requested change.
+
+## Choose the edit
+
+- **Replace a shot.** For “update this chart”, “swap the scene but keep the voice” or a recurring episode refresh, follow [The Last-Minute Revision](references/revision.md). Start with the current cut. Keep the approved edit intact, have the originating specialist regenerate only the affected asset, and check the replacement in context. When the request is for a standalone graphic, use its specialist directly.
+- **Change timing.** Try [Beyond the Clouds](https://animspec.github.io/otio/) for a six-shot storyboard trim. Use the [worked exchange](references/exchange.md) for synchronized cutdowns.
+- **Hand off to a human editor.** Confirm the target application, version and whether it needs offline timing or linked media. Check the [OTIO guide](https://animspec.github.io/otio/#editors). Supply the media and verify relinking for a playable project. Open native projects in their editor. The browser storyboard importer accepts one offline picture track with matching IDs, not a linked picture and sound project.
 
 ## Review before cutting
 

@@ -198,11 +198,19 @@ async function main(argv) {
   if (cmd === "route") {
     if (flags.forge?.length && !flags.forge[0]) die("Missing --forge policy", 2);
     if (flags.level?.length && !flags.level[0]) die("Missing --level choice", 2);
-    const brief = pos.join(" ");
-    const editing = /\b(otio|opentimelineio|recut|re-cut|cutdown|rough cut|edit decision list)\b|\b(trim|shorten|reorder|revise|recut|edit|tighten|compare|cut down|re-cut|swap)\b.{0,55}\b(timeline|cut|shots?|clips?|episode|footage|edit|sequence|film|documentary)\b/i.test(brief)
-      || flags.input?.some(f => /\.otio$/i.test(f));
-    const advice = editing ? {skill:"animspec-editor",reason:"Review an existing cut or exchange a timeline",next:"Preserve the original, inspect frame rates and compare a proposed revision."}
-      : worldRoute(brief, { inputs: flags.input, policy: flags.forge?.[0], level: flags.level?.[0] });
+    const brief = pos.join(" ").replace(/\s+/g, " ");
+    const replacement = /\b(update|refresh|replace|revise|swap|correct)\b.{0,60}\b(charts?|graphics?|scenes?|shots?|clips?|lower thirds?|title cards?)\b/i.test(brief);
+    const handoff = /\b(hand off|handoff|send|prepare|export|deliver|open|import)\b.{0,80}\b((human|video|picture) editor|(to|for) (my|our|the|an) editor|kdenlive|premiere( pro)?|davinci resolve|avid media composer|blender sequencer|nle)\b/i.test(brief);
+    const editing = replacement || handoff || /\b(otio|opentimelineio|recut|re-cut|cutdown|rough cut|revised (version|cut)|edit decision list)\b|\b(trim|shorten|reorder|revise|recut|edit|tighten|compare|cut down|re-cut|swap)\b.{0,55}\b(timeline|cut|shots?|clips?|episode|footage|edit|sequence|film|documentary)\b/i.test(brief)
+      || flags.input?.some(f => /\.(otio|kdenlive)$/i.test(f));
+    const advice = editing ? {
+      skill: "animspec-editor",
+      reason: replacement ? "Revise a shot in an existing cut" : "Review an existing cut or exchange a timeline",
+      next: replacement
+        ? "Identify the source cut and locked cues. Regenerate only the affected asset, then compare picture, timing and sound in a new draft."
+        : "Preserve the original. Check the project rate and whether the editor needs storyboard timing or linked media.",
+      guide: "https://animspec.github.io/otio/" + (replacement ? "#revision" : ""),
+    } : worldRoute(brief, { inputs: flags.input, policy: flags.forge?.[0], level: flags.level?.[0] });
     const installed = installedSkills(skillDirs(flags.skills));
     const skillInstalled = advice.skill ? installed.some(s => s.name === advice.skill) : null;
     return console.log(JSON.stringify({ ...advice, skillInstalled }, null, 2));

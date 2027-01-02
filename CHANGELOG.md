@@ -7,6 +7,8 @@ Each release names the animspec version every skill pins. Skills install one fol
 
 - **Audio** previews [pronunciation rules](skills/animspec-audio/references/pronunciation.md) by plan, speaker and cue. Kokoro reads the corrected phrases while captions keep the original wording. Recheck revised takes before mixing.
 
+- **Director 0.3.0 and Editor 0.2.0** route shot replacements and desktop editor handoffs. [The Last-Minute Revision](skills/animspec-editor/references/revision.md) demonstrates a chart update with locked narration, score and timing.
+
 ### Added
 
 - Music Video can consult Atelier for artist-led visuals and compare a gesture at the same musical cue. The guide also works in standalone installations.

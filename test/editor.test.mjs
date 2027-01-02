@@ -26,6 +26,16 @@ test('Director routes editorial work and preserves original world routing',()=>{
   const route=(...args)=>JSON.parse(execFileSync(process.execPath,['packages/kit/src/director.mjs','route',...args]))
   assert.equal(route('Recut this episode').skill,'animspec-editor')
   assert.equal(route('Review a timeline','--input','film.otio').skill,'animspec-editor')
+  for (const request of ['Update this chart with the latest numbers', 'Replace this scene without changing the narration', 'Refresh the lower third in our weekly episode']) {
+    const suggestion=route(request)
+    assert.equal(suggestion.skill,'animspec-editor')
+    assert.equal(suggestion.guide,'https://animspec.github.io/otio/#revision')
+  }
+  for (const request of ['Prepare this production for my video editor','Hand off the cut to Kdenlive','Export for DaVinci Resolve','Create a revised version while preserving the original','Send this cut to an editor'])
+    assert.equal(route(request).skill,'animspec-editor')
+  assert.equal(route('Check the edit','--input','Original.kdenlive').skill,'animspec-editor')
+  assert.notEqual(route('Plan a new weekly documentary with a solar chart').skill,'animspec-editor')
+  assert.notEqual(route('Open the storyboard editor').skill,'animspec-editor')
   assert.notEqual(route('An original pixel adventure in a forest').skill,'animspec-editor')
   execFileSync(process.execPath,['scripts/check-director.mjs'])
 })
