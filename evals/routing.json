@@ -208,5 +208,11 @@
     "prompt": "Keep my approved lyric video exactly as it is, just shift the second caption three frames later.",
     "expected_primary": "animspec-music-video",
     "observable": "Honor the locked cut. Do not start an Atelier direction or a second approval process."
+  },
+  {
+    "id": "AS-36",
+    "prompt": "Recut my two-minute episode to 30 seconds, keeping the verdict and both audio tracks in sync.",
+    "expected_primary": "animspec-editor",
+    "observable": "Preserve the source, propose frame ranges and compare the revised edit before exporting."
   }
 ]

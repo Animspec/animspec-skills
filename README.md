@@ -8,7 +8,7 @@ Keep the timing, assets and approvals alongside the render so the next editor ca
 
 ## Install the plugin
 
-`animspec-skills` provides all 18 skills from one [skills/](skills/) directory.
+`animspec-skills` provides all 19 skills from one [skills/](skills/) directory.
 Try asking “Use AnimSpec Director to plan a 15-second scene outside a coffee shop.”
 See the [Video Director guide](https://animspec.github.io/video-director/) for worked examples.
 
@@ -63,7 +63,7 @@ agy plugin install https://github.com/Animspec/animspec-skills
 agy plugin list --json
 ```
 
-Check that `animspec-skills` is enabled with all 18 skills. To test a checkout before publishing,
+Check that `animspec-skills` is enabled with all 19 skills. To test a checkout before publishing,
 run `agy plugin validate --strict .` and `agy plugin install .` from the repository root.
 Antigravity discovers `skills/` automatically. Marketplace listing is separate.
 
@@ -103,6 +103,7 @@ leaving 132 frames identical in this example. Run it after installation with
 |---|---|
 | `packages/kit/src` | the shared kit: timing, signal tracks, rendering, flash screening, look stills, 16-bit art (shading, palettes, lettering, tiling, stages), pixel sprites and tile maps, scenes, audio plans and mixing, a chip synth |
 | `skills/*/scripts/quick.mjs` | quick mode (#109): a one-line brief becomes a labelled, flash-checked QUICK DRAFT MP4 in minutes for music-video, documentary, slides and podcast; finals keep every gate |
+| `skills/animspec-editor` | existing cuts, pacing review and synchronized cutdowns. Exchange timelines with [AnimSpec OTIO](https://github.com/Animspec/otio). |
 | `skills/animspec-director` | a production across skills: a treatment that asks before proposing, a generated map of the whole kit, three directions, sections cast to skills with one motif and colour, and one `production.json` handoff with one preproduction check |
 | `skills/animspec-music-video` | long and short music videos |
 | `skills/animspec-documentary` | documentaries with sourced claims, narrated by one voice or several (a host and a guest, two presenters) |

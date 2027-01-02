@@ -54,7 +54,7 @@ const SKILLS = {
   "animspec-comic": ["comic language", "words"], "animspec-music-video": ["the song made visible", "abstract space", "camera", "atmosphere"],
   "animspec-trace": ["performers", "places"], "animspec-math": ["abstract space"], "animspec-data-story": ["words"], "animspec-slides": ["words"],
   "animspec-documentary": ["words", "places"], "animspec-lesson": ["performers", "words"], "animspec-podcast": ["performers", "the song made visible"],
-  "animspec-audio": [], "animspec-director": [],
+  "animspec-editor": [], "animspec-audio": [], "animspec-director": [],
 };
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -198,7 +198,11 @@ async function main(argv) {
   if (cmd === "route") {
     if (flags.forge?.length && !flags.forge[0]) die("Missing --forge policy", 2);
     if (flags.level?.length && !flags.level[0]) die("Missing --level choice", 2);
-    const advice = worldRoute(pos.join(" "), { inputs: flags.input, policy: flags.forge?.[0], level: flags.level?.[0] });
+    const brief = pos.join(" ");
+    const editing = /\b(otio|opentimelineio|recut|re-cut|cutdown|rough cut|edit decision list)\b|\b(trim|shorten|reorder|revise|recut|edit|tighten|compare|cut down|re-cut|swap)\b.{0,55}\b(timeline|cut|shots?|clips?|episode|footage|edit|sequence|film|documentary)\b/i.test(brief)
+      || flags.input?.some(f => /\.otio$/i.test(f));
+    const advice = editing ? {skill:"animspec-editor",reason:"Review an existing cut or exchange a timeline",next:"Preserve the original, inspect frame rates and compare a proposed revision."}
+      : worldRoute(brief, { inputs: flags.input, policy: flags.forge?.[0], level: flags.level?.[0] });
     const installed = installedSkills(skillDirs(flags.skills));
     const skillInstalled = advice.skill ? installed.some(s => s.name === advice.skill) : null;
     return console.log(JSON.stringify({ ...advice, skillInstalled }, null, 2));

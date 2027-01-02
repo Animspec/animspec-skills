@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: "Requires Node.js 22+, npm, ffmpeg and ffprobe on macOS or Linux."
 metadata:
   author: tosin2013
-  version: "0.2"
+  version: "0.2.0"
   animspec: "1.1.0"
 ---
 
@@ -16,9 +16,12 @@ the piece to the skill that fits, and hands one plan, `production.json`, to the 
 has one set of approvals and one preproduction check, however many skills build it. It never renders a section
 itself, and it never proposes a direction before the user has answered its questions.
 
-References (`references/…`) are in this skill's folder. Commands run from your project.
+Relative paths start in this skill’s folder. Commands run from your project.
 
 ## Choose the first step
+
+- For an existing cut, exchange with a human editor, a cutdown or an OTIO timeline, hand the current edit, timebase, locked cues and original media references to **animspec-editor**. Keep a new production with Director through the storyboard. Run `node scripts/director.mjs route "Recut my episode to a 30 second short"` for a routing check.
+- Export a Director handoff with `animspec-otio export production.json --fps 24 --out plan.otio` using the actual project rate. The [optional OTIO package](https://github.com/Animspec/otio) turns sections into offline clips. For individual shots use the storyboard editor project JSON. A returned timeline is a revision proposal. Review the diff and update treatment, storyboard and cue timing before checking any revised production. Never replace an approved handoff with an imported timeline.
 
 - For an existing production, read its treatment and section assignments first. Reuse the shared approvals that still apply. If the treatment changes, follow the handoff step again.
 - For an explicit quick preview in a supported format, use the draft path below. A preview grants no approvals.
@@ -95,7 +98,7 @@ Select a production level per section. Run the router on what the user wants to 
 | Enhanced | Detailed 16-bit characters, a timed block, spell or illustrated pose set | World and Character stage a windup, contact and recovery. Compare [the four Arcade studies](https://animspec.github.io/arcade/) and inspect one pose strip. |
 | Cinematic | A pixel adventure with cuts, recurring locations or a moving camera | World adds a shot list, foreground and depth planes, entrance and exit directions, and a consequence. Compare [The Lantern Migration](https://animspec.github.io/video-director/#watch-lantern), [Sunwake](https://animspec.github.io/arcade/#sunwake) and [The Tide Machine](https://animspec.github.io/arcade/#the-tide-machine). |
 
-For enhanced and cinematic sections hand World the original design, target size, support foot, prop or hand attachment, clip start and action cue. Ask for the registered pose strip, one in-scene rehearsal and the frames before, on and after the cue. Use the World skill's `references/performance.md` and `scripts/poses.mjs`. Give Staging the actual sampled anchors. Keep the existing specialist in charge of the complete film. Reuse the approved art direction across cuts. When the user values a simple mascot, preserve its shape and invest detail in the set, motion and lighting.
+For enhanced and cinematic sections hand World the original design, target size, support foot, prop or hand attachment, clip start and action cue. Ask for the registered pose strip, one in-scene rehearsal and the frames before, on and after the cue. Use the [World performance guide](https://github.com/Animspec/animspec-skills/blob/main/skills/animspec-world/references/performance.md) and `scripts/poses.mjs`. Give Staging the actual sampled anchors. Keep the existing specialist in charge of the complete film. Reuse the approved art direction across cuts. When the user values a simple mascot, preserve its shape and invest detail in the set, motion and lighting.
 
 Example check from a project with the kit copied beside its dependencies
 
